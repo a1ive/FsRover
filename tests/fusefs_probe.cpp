@@ -5,8 +5,10 @@
 #include <rover.h>
 #include "../common/fusefs.h"
 #include <atomic>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <map>
 #include <mutex>
@@ -189,10 +191,22 @@ resolved oracle (const std::string &device, const std::string &path, fusefs_link
 	return oracle_walk (device, path, links == fusefs_links::follow);
 }
 
+/* Like the products, Rover runs on one thread only: the one that called
+   rover_init().  Other threads queue their work and wait; the owner serves
+   the queue (serve_until) the way FsRover's backend serves backend_call.  */
 struct mount
 {
+	struct job
+	{
+		const std::function<void ()> *fn;
+		bool done = false;
+	};
+
 	fusefs fs;
-	std::mutex backend;	/* stands in for the single Rover thread */
+	std::thread::id owner = std::this_thread::get_id ();
+	std::mutex lock;
+	std::condition_variable wake;
+	std::deque<job *> queue;
 	std::atomic<unsigned> dispatches { 0 };
 
 	mount (const std::string &device, fusefs_links links,
@@ -201,11 +215,40 @@ struct mount
 		fusefs_init (&fs, device, "probe", ~0ULL, 0,
 			[this] (const std::function<void ()> &fn)
 			{
-				std::lock_guard<std::mutex> hold (backend);
 				dispatches++;
-				fn ();
+				if (std::this_thread::get_id () == owner)
+				{
+					fn ();
+					return true;
+				}
+				job j { &fn };
+				std::unique_lock<std::mutex> hold (lock);
+				queue.push_back (&j);
+				wake.notify_all ();
+				wake.wait (hold, [&j] { return j.done; });
 				return true;
 			}, cache_max, links);
+	}
+
+	/* Owner thread: run queued jobs until FINISHED holds and none remain.
+	   FINISHED is read under LOCK; change its inputs under LOCK too.  */
+	template <typename F>
+	void serve_until (F finished)
+	{
+		std::unique_lock<std::mutex> hold (lock);
+		for (;;)
+		{
+			wake.wait (hold, [&] { return !queue.empty () || finished (); });
+			if (queue.empty ())
+				return;
+			job *j = queue.front ();
+			queue.pop_front ();
+			hold.unlock ();
+			(*j->fn) ();
+			hold.lock ();
+			j->done = true;
+			wake.notify_all ();
+		}
 	}
 
 	result getattr (const std::string &path)
@@ -421,6 +464,7 @@ void run_device (const std::string &device, fusefs_links links,
 		std::string failure;
 		std::mutex failure_lock;
 		std::vector<std::thread> workers;
+		unsigned running = 4;
 		for (unsigned t = 0; t < 4; t++)
 			workers.emplace_back ([&, t]
 			{
@@ -449,7 +493,11 @@ void run_device (const std::string &device, fusefs_links links,
 						failed = true;
 					}
 				}
+				std::lock_guard<std::mutex> hold (m.lock);
+				running--;
+				m.wake.notify_all ();
 			});
+		m.serve_until ([&running] { return running == 0; });
 		for (std::thread &worker : workers)
 			worker.join ();
 		require (!failed, "concurrent: " + failure);
