@@ -1521,7 +1521,7 @@ ewf_scan_segment (struct ewf_image *image, grub_uint32_t segment, int *has_next)
 			|| next <= off || next > file_size)
 			return grub_error (GRUB_ERR_BAD_DEVICE, "invalid EWF section layout");
 
-		if (ewf_type_is (desc, "volume"))
+		if (ewf_type_is (desc, "volume") || ewf_type_is (desc, "disk"))
 		{
 			if (segment != 0)
 				return grub_error (GRUB_ERR_BAD_DEVICE, "EWF volume in later segment");

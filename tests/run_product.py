@@ -124,6 +124,13 @@ class Suite:
         self.extract(image, image, [""])
         check_tree(self.root / image / "img0", files, dirs)
 
+    def ewf(self):
+        for image in ("volume.E01", "disk.E01"):
+            self.basic(image, FAT_FILES, {"dir"})
+        result = self.cli_run("bad-disk.E01", "--list=(img0)/", expected=1)
+        require("bad EWF volume checksum" in result.stderr,
+                f"unexpected EWF failure: {result.stderr}")
+
     def existing(self):
         target = self.root / "existing"
         target.mkdir()
@@ -342,6 +349,7 @@ class Suite:
         self.case("zip list/extract", lambda: self.basic("basic.zip", FILES, DIRS))
         self.case("tar list/extract", lambda: self.basic("basic.tar", FILES, DIRS))
         self.case("fat12 list/extract", lambda: self.basic("basic.img", FAT_FILES, {"dir"}))
+        self.case("EWF volume and disk sections", self.ewf)
         self.case("ext2 list/extract", lambda: self.basic("basic.ext2", EXT2_FILES, EXT2_DIRS, EXT2_LINKS))
         for name, function in [("existing destinations and repeated sources", self.existing),
                                ("file/directory collisions", self.type_collisions),

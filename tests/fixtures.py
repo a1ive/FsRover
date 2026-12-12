@@ -8,6 +8,7 @@ import pathlib
 import struct
 import tarfile
 import zipfile
+import zlib
 
 MTIME = 946684800  # 2000-01-01 00:00:00 UTC
 FILES = {
@@ -273,6 +274,40 @@ def make_ext2(path, links=EXT2_LINKS):
     path.write_bytes(image)
 
 
+def make_ewf(path, disk, volume_type, bad_checksum=False):
+    # Single-segment E01 with zlib-compressed 32 KiB chunks.
+    image = bytearray(b"EVF\t\r\n\xff\x00\x01\x01\x00\x00\x00")
+
+    def checked(data):
+        return data + struct.pack("<I", zlib.adler32(data))
+
+    def section(name, payload):
+        size = 76 + len(payload)
+        next_offset = len(image) if name == b"done" else len(image) + size
+        image.extend(checked(struct.pack("<16sQQ40x", name, next_offset, size)))
+        image.extend(payload)
+
+    chunk_size = 64 * 512
+    count = (len(disk) + chunk_size - 1) // chunk_size
+    volume = bytearray(1048)
+    struct.pack_into("<IIIQ", volume, 4, count, 64, 512, len(disk) // 512)
+    volume = checked(volume)
+    if bad_checksum:
+        volume[-1] ^= 1
+    section(volume_type, volume)
+
+    base = len(image)
+    chunks, entries = bytearray(), bytearray()
+    for offset in range(0, len(disk), chunk_size):
+        # Offsets include the sectors descriptor. Bit 31 marks compression.
+        entries.extend(struct.pack("<I", 0x80000000 | (76 + len(chunks))))
+        chunks.extend(zlib.compress(disk[offset:offset + chunk_size]))
+    section(b"sectors", chunks)
+    section(b"table", checked(struct.pack("<I4xQ4x", count, base)) + checked(entries))
+    section(b"done", b"")
+    path.write_bytes(image)
+
+
 def archive_bytes(files):
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w", format=tarfile.USTAR_FORMAT) as archive:
@@ -309,7 +344,11 @@ def generate(root):
             archive.writestr(info, data)
     make_fat(root / "basic.img")
     make_fat(root / "broken.img", broken=True)
-    (root / "basic.img.gz").write_bytes(gzip.compress((root / "basic.img").read_bytes()))
+    disk = (root / "basic.img").read_bytes()
+    (root / "basic.img.gz").write_bytes(gzip.compress(disk))
+    make_ewf(root / "volume.E01", disk, b"volume")
+    make_ewf(root / "disk.E01", disk, b"disk")
+    make_ewf(root / "bad-disk.E01", disk, b"disk", bad_checksum=True)
     (root / "unknown.img").write_bytes(bytes(4096))
     make_tar(root / "collisions.tar", COLLISIONS)
     make_tar(root / "links.tar", {"hello.txt": FILES["hello.txt"]}, links=True)
