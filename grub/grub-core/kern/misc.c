@@ -674,12 +674,16 @@ grub_strdup (const char *s)
 char *
 grub_strndup (const char *s, grub_size_t n)
 {
+  const char *end;
   grub_size_t len;
   char *p;
 
-  len = grub_strlen (s);
-  if (len > n)
-    len = n;
+  /*
+   * Do not read beyond n bytes: s need not be NUL-terminated within them,
+   * e.g. a fixed-size on-disk label or a length-delimited protocol field.
+   */
+  end = grub_memchr (s, '\0', n);
+  len = end ? (grub_size_t) (end - s) : n;
   p = (char *) grub_malloc (len + 1);
   if (! p)
     return 0;

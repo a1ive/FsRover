@@ -25,6 +25,7 @@
 #include <grub/disk.h>
 #include <grub/crypto.h>
 #include <grub/partition.h>
+#include <grub/safemath.h>
 #include <grub/i18n.h>
 
 GRUB_MOD_LICENSE ("GPLv3+");
@@ -147,8 +148,10 @@ luks_recover_key (grub_disk_t source,
   grub_uint8_t candidate_digest[sizeof (header.mkDigest)];
   unsigned i;
   grub_size_t length;
+  grub_size_t split_key_size;
   grub_err_t err;
   grub_size_t max_stripes = 1;
+  const grub_size_t sector_size = (grub_size_t) 1 << GRUB_LUKS1_LOG_SECTOR_SIZE;
 
   if (cargs->key_data == NULL || cargs->key_len == 0)
     return grub_error (GRUB_ERR_BAD_ARGUMENT, "no key data");
@@ -167,7 +170,19 @@ luks_recover_key (grub_disk_t source,
 	&& grub_be_to_cpu32 (header.keyblock[i].stripes) > max_stripes)
       max_stripes = grub_be_to_cpu32 (header.keyblock[i].stripes);
 
-  split_key = grub_calloc (keysize, max_stripes);
+  /*
+   * grub_cryptodisk_decrypt() always processes whole sectors, so the split-key
+   * buffer must be rounded up to a sector boundary.  keysize * stripes is not
+   * always a sector multiple, even for valid headers (e.g. 192-bit keys with
+   * 4000 stripes), and the final sector would otherwise be read and written
+   * past the end of the allocation.
+   */
+  if (grub_mul (keysize, max_stripes, &split_key_size)
+      || grub_add (split_key_size, sector_size - 1, &split_key_size))
+    return grub_error (GRUB_ERR_OUT_OF_RANGE, "LUKS key material size overflow");
+  split_key_size &= ~(sector_size - 1);
+
+  split_key = grub_zalloc (split_key_size);
   if (!split_key)
     return grub_errno;
 

@@ -739,12 +739,19 @@ fill_vdev_info_real (struct grub_zfs_data *data,
       return GRUB_ERR_NONE;
     }
 
+  /*
+   * "replacing" and "spare" are transient vdevs that exist while a device is
+   * being replaced or a hot spare is in use. ZFS reads them like a mirror, and
+   * the original device is always the first child, so do the same.
+   */
   if (grub_strcmp (type, VDEV_TYPE_MIRROR) == 0
+      || grub_strcmp (type, VDEV_TYPE_REPLACING) == 0
+      || grub_strcmp (type, VDEV_TYPE_SPARE) == 0
       || grub_strcmp (type, VDEV_TYPE_RAIDZ) == 0)
     {
       int nelm, i;
 
-      if (grub_strcmp (type, VDEV_TYPE_MIRROR) == 0)
+      if (grub_strcmp (type, VDEV_TYPE_RAIDZ) != 0)
 	fill->type = DEVICE_MIRROR;
       else
 	{
@@ -1821,21 +1828,37 @@ zio_read_gang (blkptr_t * bp, grub_zfs_endian_t endian, dva_t * dva, void *buf,
       return err;
     }
 
-  endian = (grub_zfs_to_cpu64 (bp->blk_prop, endian) >> 63) & 1;
+  {
+    grub_size_t outer_psize = get_psize (bp, endian);
+    grub_size_t total = 0;
 
-  for (i = 0; i < SPA_GBH_NBLKPTRS; i++)
-    {
-      if (BP_IS_HOLE(&zio_gb->zg_blkptr[i]))
-	continue;
+    endian = (grub_zfs_to_cpu64 (bp->blk_prop, endian) >> 63) & 1;
 
-      err = zio_read_data (&zio_gb->zg_blkptr[i], endian, buf, data);
-      if (err)
-	{
-	  grub_free (zio_gb);
-	  return err;
-	}
-      buf = (char *) buf + get_psize (&zio_gb->zg_blkptr[i], endian);
-    }
+    for (i = 0; i < SPA_GBH_NBLKPTRS; i++)
+      {
+	grub_size_t sub_psize;
+
+	if (BP_IS_HOLE(&zio_gb->zg_blkptr[i]))
+	  continue;
+
+	sub_psize = get_psize (&zio_gb->zg_blkptr[i], endian);
+	if (sub_psize > outer_psize - total)
+	  {
+	    grub_free (zio_gb);
+	    return grub_error (GRUB_ERR_BAD_FS,
+			       "gang block sub-block sizes exceed outer block psize");
+	  }
+	total += sub_psize;
+
+	err = zio_read_data (&zio_gb->zg_blkptr[i], endian, buf, data);
+	if (err)
+	  {
+	    grub_free (zio_gb);
+	    return err;
+	  }
+	buf = (char *) buf + sub_psize;
+      }
+  }
   grub_free (zio_gb);
   return GRUB_ERR_NONE;
 }
@@ -1875,18 +1898,16 @@ zio_read_data (blkptr_t * bp, grub_zfs_endian_t endian, void *buf,
 }
 
 /*
- * buf must be at least BPE_GET_PSIZE(bp) bytes long (which will never be
- * more than BPE_PAYLOAD_SIZE bytes).
+ * buf must be at least psize bytes long.  The caller passes the psize it
+ * sized buf against, so the bytes written here always match that check.
  */
 static grub_err_t
-decode_embedded_bp_compressed(const blkptr_t *bp, void *buf)
+decode_embedded_bp_compressed(const blkptr_t *bp, void *buf, grub_size_t psize)
 {
-  grub_size_t psize, i;
+  grub_size_t i;
   grub_uint8_t *buf8 = buf;
   grub_uint64_t w = 0;
   const grub_uint64_t *bp64 = (const grub_uint64_t *)bp;
-
-  psize = BPE_GET_PSIZE(bp);
 
   /*
    * Decode the words of the block pointer into the byte array.
@@ -1962,6 +1983,24 @@ zio_read (blkptr_t *bp, grub_zfs_endian_t endian, void **buf,
   if (size)
     *size = lsize;
 
+  /*
+   * The physical (on-disk) size can never exceed the logical size -- ZFS
+   * stores a block uncompressed if compression would grow it.  Both fields
+   * come straight from the block pointer, and the read buffer below is sized
+   * from lsize (uncompressed) or psize (compressed); a crafted psize > lsize
+   * would make zio_read_data() overrun the lsize-sized buffer.
+   */
+  if (psize > lsize)
+    return grub_error (GRUB_ERR_BAD_FS, "invalid block pointer sizes");
+
+  /*
+   * An uncompressed block is stored at its logical size. Only psize bytes
+   * are read (and checksummed), so a crafted psize < lsize would leave the
+   * tail of the lsize-sized buffer uninitialised.
+   */
+  if (!BP_IS_EMBEDDED (bp) && comp == ZIO_COMPRESS_OFF && psize != lsize)
+    return grub_error (GRUB_ERR_BAD_FS, "invalid block pointer sizes");
+
   if (comp >= ZIO_COMPRESS_FUNCTIONS)
     return grub_error (GRUB_ERR_NOT_IMPLEMENTED_YET,
 		       "compression algorithm %u not supported\n", (unsigned int) comp);
@@ -1974,13 +2013,17 @@ zio_read (blkptr_t *bp, grub_zfs_endian_t endian, void **buf,
     /* It's not really necessary to align to 16, just for safety.  */
     compbuf = grub_malloc (ALIGN_UP (psize, 16));
   else
-    compbuf = *buf = grub_malloc (lsize);
+    /*
+     * Zeroed because an uncompressed embedded block only fills psize of
+     * the lsize bytes.
+     */
+    compbuf = *buf = grub_zalloc (lsize);
   if (! compbuf)
     return grub_errno;
 
   grub_dprintf ("zfs", "endian = %d\n", endian);
   if (BP_IS_EMBEDDED(bp))
-    err = decode_embedded_bp_compressed(bp, compbuf);
+    err = decode_embedded_bp_compressed(bp, compbuf, psize);
   else
     {
       err = zio_read_data (bp, endian, compbuf, data);
@@ -2526,13 +2569,17 @@ fzap_iterate (dnode_end_t * zap_dnode, zap_phys_t * zap,
 	  struct zap_leaf_entry *le;
 	  char *val;
 	  grub_size_t val_length;
+	  grub_uint16_t name_length, value_length;
 	  le = ZAP_LEAF_ENTRY (l, blksft, chunk);
 
 	  /* Verify the chunk entry */
 	  if (le->le_type != ZAP_CHUNK_ENTRY)
 	    continue;
 
-	  if (grub_mul (grub_zfs_to_cpu16 (le->le_name_length, endian), name_elem_length, &sz) ||
+	  name_length = grub_zfs_to_cpu16 (le->le_name_length, endian);
+	  value_length = grub_zfs_to_cpu16 (le->le_value_length, endian);
+
+	  if (grub_mul (name_length, name_elem_length, &sz) ||
 	      grub_add (sz, 1, &sz))
 	    {
 	      grub_error (GRUB_ERR_OUT_OF_RANGE, N_("buffer size overflow"));
@@ -2548,18 +2595,21 @@ fzap_iterate (dnode_end_t * zap_dnode, zap_phys_t * zap,
 	  if (zap_leaf_array_get (l, endian, blksft,
 				  grub_zfs_to_cpu16 (le->le_name_chunk,
 						     endian),
-				  grub_zfs_to_cpu16 (le->le_name_length,
-						     endian)
-				  * name_elem_length, buf))
+				  sz - 1, buf))
 	    {
 	      grub_free (buf);
 	      continue;
 	    }
-	  buf[le->le_name_length * name_elem_length] = 0;
+	  buf[sz - 1] = 0;
 
-	  val_length = ((int) le->le_value_length
-			* (int) le->le_int_size);
-	  val = grub_malloc (grub_zfs_to_cpu16 (val_length, endian));
+	  if (grub_mul (value_length, le->le_int_size, &val_length))
+	    {
+	      grub_error (GRUB_ERR_OUT_OF_RANGE, N_("buffer size overflow"));
+	      grub_free (l);
+	      grub_free (buf);
+	      return grub_errno;
+	    }
+	  val = grub_malloc (val_length);
 	  if (!val)
 	    {
 	      grub_free (l);
@@ -2576,10 +2626,12 @@ fzap_iterate (dnode_end_t * zap_dnode, zap_phys_t * zap,
 	      continue;
 	    }
 
-	  if (hook (buf, le->le_name_length,
-		    val, le->le_value_length, le->le_int_size, hook_data))
+	  if (hook (buf, name_length,
+		    val, value_length, le->le_int_size, hook_data))
 	    {
 	      grub_free (l);
+	      grub_free (buf);
+	      grub_free (val);
 	      return 1;
 	    }
 	  grub_free (buf);

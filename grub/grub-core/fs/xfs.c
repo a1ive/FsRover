@@ -37,6 +37,8 @@ GRUB_MOD_LICENSE ("GPLv3+");
 #define XFS_INODE_FORMAT_EXT	2
 #define XFS_INODE_FORMAT_BTREE	3
 #define XFS_MAX_BTREE_LEVEL	16
+#define XFS_DINODE_MIN_LOG	8
+#define XFS_DINODE_MAX_LOG	11
 
 /* Superblock version field flags */
 #define XFS_SB_VERSION_NUMBITS		0x000f
@@ -311,7 +313,8 @@ static int grub_xfs_sb_valid(struct grub_xfs_data *data)
       || ((int) data->sblock.log2_bsize
 	  + (int) data->sblock.log2_dirblk) >= 27
       || grub_be_to_cpu32 (data->sblock.bsize) != (1U << data->sblock.log2_bsize)
-      || data->sblock.log2_inode < 8
+      || data->sblock.log2_inode < XFS_DINODE_MIN_LOG
+      || data->sblock.log2_inode > XFS_DINODE_MAX_LOG
       || data->sblock.log2_inode > data->sblock.log2_bsize)
     {
       grub_error (GRUB_ERR_BAD_FS, "not a XFS filesystem");
@@ -342,7 +345,7 @@ static int grub_xfs_sb_valid(struct grub_xfs_data *data)
 	}
       if (data->sblock.version & grub_cpu_to_be16_compile_time(~XFS_SB_VERSION_BITS_SUPPORTED) ||
 	  (data->sblock.version & grub_cpu_to_be16_compile_time(XFS_SB_VERSION_MOREBITSBIT) &&
-	   data->sblock.features2 & grub_cpu_to_be16_compile_time(~XFS_SB_VERSION2_BITS_SUPPORTED)))
+	   data->sblock.features2 & grub_cpu_to_be32_compile_time(~XFS_SB_VERSION2_BITS_SUPPORTED)))
 	{
 	  grub_error (GRUB_ERR_BAD_FS, "XFS filesystem has unsupported version "
 		      "bits");
@@ -770,19 +773,33 @@ grub_xfs_read_file (grub_fshelp_node_t node,
 static char *
 grub_xfs_read_symlink (grub_fshelp_node_t node)
 {
-  grub_ssize_t size = grub_be_to_cpu64 (node->inode.size);
+	grub_uint64_t disk_size = grub_be_to_cpu64 (node->inode.size);
+	grub_ssize_t size;
   grub_size_t sz;
 
-  if (size < 0)
+  if (disk_size > GRUB_SSIZE_MAX)
     {
       grub_error (GRUB_ERR_BAD_FS, "invalid symlink");
       return 0;
     }
 
+	size = (grub_ssize_t) disk_size;
   switch (node->inode.format)
     {
     case XFS_INODE_FORMAT_INO:
-      return grub_strndup (grub_xfs_inode_data(&node->inode), size);
+      {
+	char *fork;
+	grub_size_t bytes;
+
+	if (grub_xfs_data_fork (node->data, &node->inode, &fork, &bytes))
+	  return 0;
+	if (disk_size > bytes)
+	  {
+	    grub_error (GRUB_ERR_BAD_FS, "invalid symlink");
+	    return 0;
+	  }
+	return grub_strndup (fork, size);
+      }
 
     case XFS_INODE_FORMAT_EXT:
       {
@@ -802,11 +819,13 @@ grub_xfs_read_symlink (grub_fshelp_node_t node)
 	if (!symlink)
 	  return 0;
 
-	node->inode.size = grub_be_to_cpu64 (size + off);
+	node->inode.size = grub_cpu_to_be64 (disk_size + off);
 	numread = grub_xfs_read_file (node, 0, 0, off, size, symlink, off);
 	if (numread != size)
 	  {
 	    grub_free (symlink);
+	    if (!grub_errno)
+	      grub_error (GRUB_ERR_BAD_FS, "invalid symlink");
 	    return 0;
 	  }
 	symlink[size] = '\0';
@@ -814,6 +833,9 @@ grub_xfs_read_symlink (grub_fshelp_node_t node)
       }
     }
 
+  grub_error (GRUB_ERR_NOT_IMPLEMENTED_YET,
+	      "XFS does not support symlink inode format %d yet",
+	      node->inode.format);
   return 0;
 }
 
@@ -1012,13 +1034,25 @@ grub_xfs_iterate_dir (grub_fshelp_node_t dir,
 	    if (grub_xfs_get_inode_nextents (&dir->inode) == 1)
 	      {
 		struct grub_xfs_dirblock_tail *tail = grub_xfs_dir_tail (dir->data, dirblock);
+		grub_uint32_t leaf_count = grub_be_to_cpu32 (tail->leaf_count);
+		grub_uint32_t leaf_stale = grub_be_to_cpu32 (tail->leaf_stale);
 
 		end = (char *) tail;
 
-		/* Subtract the space used by leaf nodes. */
-		end -= grub_be_to_cpu32 (tail->leaf_count) * sizeof (struct grub_xfs_dir_leaf_entry);
+		if (leaf_stale > leaf_count ||
+		    leaf_count > (grub_size_t) (end - (char *) direntry) /
+				 sizeof (struct grub_xfs_dir_leaf_entry))
+		  {
+		    grub_error (GRUB_ERR_BAD_FS,
+				"invalid XFS directory leaf count");
+		    grub_free (dirblock);
+		    return 0;
+		  }
 
-		entries = grub_be_to_cpu32 (tail->leaf_count) - grub_be_to_cpu32 (tail->leaf_stale);
+		/* Subtract the space used by leaf nodes. */
+		end -= leaf_count * sizeof (struct grub_xfs_dir_leaf_entry);
+
+		entries = leaf_count - leaf_stale;
 
 		if (!entries)
 		  continue;
@@ -1035,11 +1069,23 @@ grub_xfs_iterate_dir (grub_fshelp_node_t dir,
 		if (grub_get_unaligned16 (freetag) == 0XFFFF)
 		  {
 		    grub_uint8_t *skip = (freetag + sizeof (grub_uint16_t));
+		    grub_uint16_t skiplen = 0;
+
+		    if ((char *) skip + sizeof (grub_uint16_t) <= end)
+		      skiplen = grub_be_to_cpu16 (grub_get_unaligned16 (skip));
+
+		    /* The skip must advance and stay inside the block.  */
+		    if (skiplen < 2 * sizeof (grub_uint16_t) ||
+			skiplen > end - (char *) direntry)
+		      {
+			grub_error (GRUB_ERR_BAD_FS, "invalid XFS directory entry");
+			grub_free (dirblock);
+			return 0;
+		      }
 
 		    /* This entry is not used, go to the next one.  */
 		    direntry = (struct grub_xfs_dir2_entry *)
-				(((char *)direntry) +
-				grub_be_to_cpu16 (grub_get_unaligned16 (skip)));
+				(((char *)direntry) + skiplen);
 
 		    continue;
 		  }
@@ -1048,6 +1094,7 @@ grub_xfs_iterate_dir (grub_fshelp_node_t dir,
 		if (filename + direntry->len + 1 > (char *) end)
 		  {
 		    grub_error (GRUB_ERR_BAD_FS, "invalid XFS directory entry");
+		    grub_free (dirblock);
 		    return 0;
 		  }
 
@@ -1095,6 +1142,7 @@ static struct grub_xfs_data *
 grub_xfs_mount (grub_disk_t disk)
 {
   struct grub_xfs_data *data = 0;
+  struct grub_xfs_data *tmp;
   grub_size_t sz;
 
   data = grub_zalloc (sizeof (struct grub_xfs_data));
@@ -1117,10 +1165,10 @@ grub_xfs_mount (grub_disk_t disk)
       sizeof (struct grub_xfs_data) - sizeof (struct grub_xfs_inode) + 1, &sz))
     goto fail;
 
-  data = grub_realloc (data, sz);
-
-  if (! data)
-    goto fail;
+	tmp = grub_realloc (data, sz);
+	if (!tmp)
+		goto fail;
+	data = tmp;
 
   data->diropen.data = data;
   data->diropen.ino = grub_be_to_cpu64(data->sblock.rootino);

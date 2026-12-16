@@ -90,7 +90,7 @@ decomp_block (struct grub_ntfs_comp *cc, grub_uint8_t *dest)
 	  bits = copied = tag = 0;
 	  while (cnt > 0)
 	    {
-	      if (copied > GRUB_NTFS_COM_LEN)
+	      if (copied >= GRUB_NTFS_COM_LEN)
 		return grub_error (GRUB_ERR_BAD_FS,
 				   "compression block too large");
 
@@ -117,8 +117,7 @@ decomp_block (struct grub_ntfs_comp *cc, grub_uint8_t *dest)
 
 		  if (!copied)
 		    {
-		      grub_error (GRUB_ERR_BAD_FS, "nontext window empty");
-		      return 0;
+		      return grub_error (GRUB_ERR_BAD_FS, "nontext window empty");
 		    }
 
 		  for (i = copied - 1, lmask = 0xFFF, dshift = 12; i >= 0x10;
@@ -130,6 +129,14 @@ decomp_block (struct grub_ntfs_comp *cc, grub_uint8_t *dest)
 
 		  delta = code >> dshift;
 		  len = (code & lmask) + 3;
+
+		  if (delta >= copied)
+		    return grub_error (GRUB_ERR_BAD_COMPRESSED_DATA,
+				       "invalid back-reference");
+
+		  if (len > GRUB_NTFS_COM_LEN - copied)
+		    return grub_error (GRUB_ERR_BAD_COMPRESSED_DATA,
+				       "compression block too large");
 
 		  for (i = 0; i < len; i++)
 		    {

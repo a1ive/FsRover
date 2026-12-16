@@ -171,14 +171,18 @@ struct xz_dec {
 };
 
 /*
- * Fill s->temp by copying data starting from b->in[b->in_pos]. Caller
- * must have set s->temp.pos to indicate how much data we are supposed
- * to copy into s->temp.buf. Return true once s->temp.pos has reached
- * s->temp.size.
+ * Fill s->temp from b->in[b->in_pos]. Returns XZ_STREAM_END once s->temp is
+ * full, XZ_OK if more input is needed, XZ_DATA_ERROR if the setup is bogus.
  */
-static bool fill_temp(struct xz_dec *s, struct xz_buf *b)
+static enum xz_ret fill_temp(struct xz_dec *s, struct xz_buf *b)
 {
-	size_t copy_size = min_t(size_t,
+	size_t copy_size;
+
+	/* Defence in depth: a bogus pair would make the memcpy() below OOB. */
+	if (s->temp.size > sizeof (s->temp.buf) || s->temp.pos > s->temp.size)
+		return XZ_DATA_ERROR;
+
+	copy_size = min_t(size_t,
 			b->in_size - b->in_pos, s->temp.size - s->temp.pos);
 
 	memcpy(s->temp.buf + s->temp.pos, b->in + b->in_pos, copy_size);
@@ -187,10 +191,10 @@ static bool fill_temp(struct xz_dec *s, struct xz_buf *b)
 
 	if (s->temp.pos == s->temp.size) {
 		s->temp.pos = 0;
-		return true;
+		return XZ_STREAM_END;
 	}
 
-	return false;
+	return XZ_OK;
 }
 
 /* Decode a variable-length integer (little-endian base-128 encoding) */
@@ -635,12 +639,20 @@ static enum xz_ret dec_stream_footer(struct xz_dec *s)
 static enum xz_ret dec_block_header(struct xz_dec *s)
 {
 	enum xz_ret ret;
+	size_t hdr_size;
+	size_t pos;
+
+	/* A Block Header is at least 8 bytes and never exceeds s->temp.buf. */
+	if (s->temp.size < 8 || s->temp.size > sizeof (s->temp.buf))
+		return XZ_DATA_ERROR;
 
 	/*
-	 * Validate the CRC32. We know that the temp buffer is at least
-	 * eight bytes so this is safe.
+	 * Parse through locals: the decoder is reused, so every error return
+	 * below must leave s->temp exactly as the caller set it up.
 	 */
-	s->temp.size -= 4;
+	hdr_size = s->temp.size - 4;
+
+	/* Validate the CRC32 over the Block Header. */
 #ifndef GRUB_EMBED_DECOMPRESSOR
 	if (s->crc32)
 	{
@@ -650,12 +662,12 @@ static enum xz_ret dec_block_header(struct xz_dec *s)
 			return XZ_DATA_ERROR;
 
 		grub_crypto_hash (s->crc32, computed_hash,
-				  s->temp.buf, s->temp.size);
+				  s->temp.buf, hdr_size);
 
-		readhash[3] = s->temp.buf[s->temp.size];
-		readhash[2] = s->temp.buf[s->temp.size + 1];
-		readhash[1] = s->temp.buf[s->temp.size + 2];
-		readhash[0] = s->temp.buf[s->temp.size + 3];
+		readhash[3] = s->temp.buf[hdr_size];
+		readhash[2] = s->temp.buf[hdr_size + 1];
+		readhash[1] = s->temp.buf[hdr_size + 2];
+		readhash[0] = s->temp.buf[hdr_size + 3];
 
 		if(grub_memcmp (readhash, computed_hash,
 				s->crc32->mdlen) != 0)
@@ -663,7 +675,7 @@ static enum xz_ret dec_block_header(struct xz_dec *s)
 	}
 #endif
 
-	s->temp.pos = 2;
+	pos = 2;
 
 	/*
 	 * Catch unsupported Block Flags. We support only one or two filters
@@ -678,7 +690,7 @@ static enum xz_ret dec_block_header(struct xz_dec *s)
 
 	/* Compressed Size */
 	if (s->temp.buf[1] & 0x40) {
-		if (dec_vli(s, s->temp.buf, &s->temp.pos, s->temp.size)
+		if (dec_vli(s, s->temp.buf, &pos, hdr_size)
 					!= XZ_STREAM_END)
 			return XZ_DATA_ERROR;
 
@@ -689,7 +701,7 @@ static enum xz_ret dec_block_header(struct xz_dec *s)
 
 	/* Uncompressed Size */
 	if (s->temp.buf[1] & 0x80) {
-		if (dec_vli(s, s->temp.buf, &s->temp.pos, s->temp.size)
+		if (dec_vli(s, s->temp.buf, &pos, hdr_size)
 				!= XZ_STREAM_END)
 			return XZ_DATA_ERROR;
 
@@ -702,10 +714,10 @@ static enum xz_ret dec_block_header(struct xz_dec *s)
 	/* If there are two filters, the first one must be a BCJ filter. */
 	s->bcj_active = s->temp.buf[1] & 0x01;
 	if (s->bcj_active) {
-		if (s->temp.size - s->temp.pos < 2)
+		if (hdr_size - pos < 2)
 			return XZ_OPTIONS_ERROR;
 
-		ret = xz_dec_bcj_reset(s->bcj, s->temp.buf[s->temp.pos++]);
+		ret = xz_dec_bcj_reset(s->bcj, s->temp.buf[pos++]);
 		if (ret != XZ_OK)
 			return ret;
 
@@ -713,37 +725,36 @@ static enum xz_ret dec_block_header(struct xz_dec *s)
 		 * We don't support custom start offset,
 		 * so Size of Properties must be zero.
 		 */
-		if (s->temp.buf[s->temp.pos++] != 0x00)
+		if (s->temp.buf[pos++] != 0x00)
 			return XZ_OPTIONS_ERROR;
 	}
 #endif
 
 	/* Valid Filter Flags always take at least two bytes. */
-	if (s->temp.size - s->temp.pos < 2)
+	if (hdr_size - pos < 2)
 		return XZ_DATA_ERROR;
 
 	/* Filter ID = LZMA2 */
-	if (s->temp.buf[s->temp.pos++] != 0x21)
+	if (s->temp.buf[pos++] != 0x21)
 		return XZ_OPTIONS_ERROR;
 
 	/* Size of Properties = 1-byte Filter Properties */
-	if (s->temp.buf[s->temp.pos++] != 0x01)
+	if (s->temp.buf[pos++] != 0x01)
 		return XZ_OPTIONS_ERROR;
 
 	/* Filter Properties contains LZMA2 dictionary size. */
-	if (s->temp.size - s->temp.pos < 1)
+	if (hdr_size - pos < 1)
 		return XZ_DATA_ERROR;
 
-	ret = xz_dec_lzma2_reset(s->lzma2, s->temp.buf[s->temp.pos++]);
+	ret = xz_dec_lzma2_reset(s->lzma2, s->temp.buf[pos++]);
 	if (ret != XZ_OK)
 		return ret;
 
 	/* The rest must be Header Padding. */
-	while (s->temp.pos < s->temp.size)
-		if (s->temp.buf[s->temp.pos++] != 0x00)
+	while (pos < hdr_size)
+		if (s->temp.buf[pos++] != 0x00)
 			return XZ_OPTIONS_ERROR;
 
-	s->temp.pos = 0;
 	s->block.compressed = 0;
 	s->block.uncompressed = 0;
 
@@ -771,8 +782,9 @@ static enum xz_ret dec_main(struct xz_dec *s, struct xz_buf *b)
 			 * simple. Similar approach is used in many places
 			 * in this file.
 			 */
-			if (!fill_temp(s, b))
-				return XZ_OK;
+			ret = fill_temp(s, b);
+			if (ret != XZ_STREAM_END)
+				return ret;
 
 			ret = dec_stream_header(s);
 			if (ret != XZ_OK)
@@ -806,8 +818,9 @@ static enum xz_ret dec_main(struct xz_dec *s, struct xz_buf *b)
 
 			/* FALLTHROUGH */
 		case SEQ_BLOCK_HEADER:
-			if (!fill_temp(s, b))
-				return XZ_OK;
+			ret = fill_temp(s, b);
+			if (ret != XZ_STREAM_END)
+				return ret;
 
 			ret = dec_block_header(s);
 			if (ret != XZ_OK)
@@ -903,8 +916,9 @@ static enum xz_ret dec_main(struct xz_dec *s, struct xz_buf *b)
 
 			/* FALLTHROUGH */
 		case SEQ_STREAM_FOOTER:
-			if (!fill_temp(s, b))
-				return XZ_OK;
+			ret = fill_temp(s, b);
+			if (ret != XZ_STREAM_END)
+				return ret;
 
 			return dec_stream_footer(s);
 		}

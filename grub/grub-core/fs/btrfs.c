@@ -50,6 +50,27 @@ GRUB_MOD_LICENSE ("GPLv3+");
 
 #define GRUB_BTRFS_SIGNATURE "_BHRfS_M"
 
+/*
+ * Maximum height of a btrfs B-tree.  The node level is stored in the header
+ * and must strictly decrease from the root down to the leaves, so a valid
+ * tree never has more than this many levels.  Used to bound the descent in
+ * lower_bound() against cyclic/self-referential node pointers.
+ */
+#define GRUB_BTRFS_MAX_LEVEL 8
+
+/*
+ * Largest metadata node btrfs supports (nodesize is at most 64 KiB).  The
+ * node header stores nitems, which is attacker-controlled and is used as the
+ * bound of the per-item read loops in lower_bound() and next().  No node can
+ * hold more items than fit, after the header, in a maximum-size node, so this
+ * caps nitems and prevents those loops from spinning up to 2^32 times (each
+ * doing a logical read) on a crafted image -- a denial-of-service hang.
+ */
+#define GRUB_BTRFS_MAX_NODE_SIZE 65536
+
+/* Tree blocks carry metadata_uuid instead of the fsid when this is set. */
+#define GRUB_BTRFS_FEATURE_INCOMPAT_METADATA_UUID (1ULL << 10)
+
 /* From http://www.oberhumer.com/opensource/lzo/lzofaq.php
  * LZO will expand incompressible data by a little amount. I still haven't
  * computed the exact values, but I suggest using these formulas for
@@ -88,12 +109,18 @@ struct grub_btrfs_superblock
   grub_uint64_t bytes_used;
   grub_uint64_t root_dir_objectid;
   grub_uint64_t num_devices;
-  grub_uint8_t dummy3a[0x10];
+  grub_uint32_t sectorsize;
+  grub_uint32_t nodesize;
+  grub_uint8_t dummy3a[0x8];
   grub_uint32_t sys_chunk_array_size;
-  grub_uint8_t dummy3b[0x25];
+  grub_uint8_t dummy3b[0x18];
+  grub_uint64_t incompat_flags;
+  grub_uint8_t dummy3c[0x5];
   struct grub_btrfs_device this_device;
   char label[0x100];
-  grub_uint8_t dummy4[0x100];
+  grub_uint8_t dummy4a[0x10];
+  grub_btrfs_uuid_t metadata_uuid;
+  grub_uint8_t dummy4b[0xe0];
   grub_uint8_t bootstrap_mapping[0x800];
 } GRUB_PACKED;
 
@@ -201,6 +228,8 @@ struct grub_btrfs_leaf_descriptor
 	grub_size_t maxiter;
     int leaf;
   } *data;
+	struct grub_btrfs_key last_key;
+	int have_last_key;
 };
 
 PRAGMA_BEGIN_PACKED
@@ -311,7 +340,25 @@ read_sblock (grub_disk_t disk, struct grub_btrfs_superblock *sb)
   if (err == GRUB_ERR_OUT_OF_RANGE)
     grub_errno = err = GRUB_ERR_NONE;
 
-  return err;
+  if (err)
+    return err;
+
+  /*
+   * nodesize bounds the per-item traversal loops via check_btrfs_header().
+   * Reject implausible values here so that bound is meaningful: it must be at
+   * least large enough for a header plus one item and no larger than the
+   * format's maximum, and (like every btrfs metadata block) a power of two.
+   */
+  {
+    grub_uint32_t nodesize = grub_le_to_cpu32 (sb->nodesize);
+
+    if (nodesize < sizeof (struct btrfs_header) + sizeof (struct grub_btrfs_leaf_node)
+	|| nodesize > GRUB_BTRFS_MAX_NODE_SIZE
+	|| (nodesize & (nodesize - 1)) != 0)
+      return grub_error (GRUB_ERR_BAD_FS, "invalid btrfs nodesize");
+  }
+
+  return GRUB_ERR_NONE;
 }
 
 static int
@@ -344,44 +391,73 @@ static grub_err_t
 check_btrfs_header (struct grub_btrfs_data *data, struct btrfs_header *header,
                     grub_disk_addr_t addr)
 {
+  const void *fsid = data->sblock.uuid;
+
   if (grub_le_to_cpu64 (header->bytenr) != addr)
     {
       grub_dprintf ("btrfs", "btrfs_header.bytenr is not equal node addr\n");
       return grub_error (GRUB_ERR_BAD_FS,
 			 "header bytenr is not equal node addr");
     }
-  if (grub_memcmp (data->sblock.uuid, header->uuid, sizeof(grub_btrfs_uuid_t)))
+
+  /*
+   * With the METADATA_UUID feature the superblock fsid can be changed
+   * without rewriting the tree blocks, which keep the original uuid.
+   */
+  if (grub_le_to_cpu64 (data->sblock.incompat_flags)
+      & GRUB_BTRFS_FEATURE_INCOMPAT_METADATA_UUID)
+    fsid = data->sblock.metadata_uuid;
+
+  if (grub_memcmp (fsid, header->uuid, sizeof(grub_btrfs_uuid_t)))
     {
       grub_dprintf ("btrfs", "btrfs_header.uuid doesn't match sblock uuid\n");
       return grub_error (GRUB_ERR_BAD_FS,
 			 "header uuid doesn't match sblock uuid");
+    }
+  /*
+   * Bound nitems so the per-item traversal loops cannot be driven billions of
+   * times by a crafted node.  Every item lives, after the header, inside the
+   * single nodesize-byte block (validated in read_sblock); the smallest item
+   * is a leaf-node entry, so this is the tightest limit that never rejects a
+   * valid node of either kind.
+   */
+  if (grub_le_to_cpu32 (header->nitems)
+      > (grub_le_to_cpu32 (data->sblock.nodesize) - sizeof (struct btrfs_header))
+	/ sizeof (struct grub_btrfs_leaf_node))
+    {
+      grub_dprintf ("btrfs", "btrfs_header.nitems is implausibly large\n");
+      return grub_error (GRUB_ERR_BAD_FS, "btrfs node has too many items");
     }
   return GRUB_ERR_NONE;
 }
 
 static grub_err_t
 save_ref (struct grub_btrfs_leaf_descriptor *desc,
-	  grub_disk_addr_t addr, unsigned i, unsigned m, int l)
+	  grub_disk_addr_t addr, grub_size_t i, unsigned m, int l)
 {
-  desc->depth++;
-  if (desc->allocated < desc->depth)
+  grub_size_t depth = desc->depth + 1;
+
+  if (desc->allocated < depth)
     {
       void *newdata;
+      grub_size_t allocated;
       grub_size_t sz;
 
-      if (grub_mul (desc->allocated, 2, &desc->allocated) ||
-	  grub_mul (desc->allocated, sizeof (desc->data[0]), &sz))
+      if (grub_mul (desc->allocated, 2, &allocated) ||
+	  grub_mul (allocated, sizeof (desc->data[0]), &sz))
 	return GRUB_ERR_OUT_OF_RANGE;
 
       newdata = grub_realloc (desc->data, sz);
       if (!newdata)
 	return grub_errno;
       desc->data = newdata;
+      desc->allocated = allocated;
     }
-  desc->data[desc->depth - 1].addr = addr;
-  desc->data[desc->depth - 1].iter = i;
-  desc->data[desc->depth - 1].maxiter = m;
-  desc->data[desc->depth - 1].leaf = l;
+  desc->depth = depth;
+  desc->data[depth - 1].addr = addr;
+  desc->data[depth - 1].iter = i;
+  desc->data[depth - 1].maxiter = m;
+  desc->data[depth - 1].leaf = l;
   return GRUB_ERR_NONE;
 }
 
@@ -393,6 +469,7 @@ next_map (struct grub_btrfs_data *data,
 {
   grub_err_t err;
   struct grub_btrfs_leaf_node leaf;
+  unsigned prev_level = GRUB_BTRFS_MAX_LEVEL;
 
   for (; desc->depth > 0; desc->depth--)
     {
@@ -424,10 +501,17 @@ next_map (struct grub_btrfs_data *data,
 				     &head, sizeof (head), 0);
       if (err)
 	return -err;
-      check_btrfs_header (data, &head, grub_le_to_cpu64 (node.addr));
+      err = check_btrfs_header (data, &head, grub_le_to_cpu64 (node.addr));
+      if (err)
+	return -err;
+      if (head.level >= prev_level)
+	return -(int) grub_error (GRUB_ERR_BAD_FS, "btrfs node level does not decrease");
+      prev_level = head.level;
 
-      save_ref (desc, grub_le_to_cpu64 (node.addr), 0,
-		grub_le_to_cpu32 (head.nitems), !head.level);
+      err = save_ref (desc, grub_le_to_cpu64 (node.addr), 0,
+		      grub_le_to_cpu32 (head.nitems), !head.level);
+      if (err)
+	return -err;
     }
   err = grub_btrfs_read_logical (data, desc->data[desc->depth - 1].iter
 				 * sizeof (leaf)
@@ -436,6 +520,20 @@ next_map (struct grub_btrfs_data *data,
 				 sizeof (leaf), 0);
   if (err)
     return -err;
+
+  /*
+   * An in-order walk must produce strictly increasing keys.  If it does not,
+   * the tree is cyclic (node pointers reuse an already-visited block); stop
+   * rather than loop forever emitting the same entries.
+   */
+  if (desc->have_last_key && key_cmp (&leaf.key, &desc->last_key) <= 0)
+    {
+      grub_error (GRUB_ERR_BAD_FS, "btrfs tree keys are not increasing");
+      return -GRUB_ERR_BAD_FS;
+    }
+  desc->last_key = leaf.key;
+  desc->have_last_key = 1;
+
   *outsize = grub_le_to_cpu32 (leaf.size);
   *outaddr = desc->data[desc->depth - 1].addr + sizeof (struct btrfs_header)
     + grub_le_to_cpu32 (leaf.offset);
@@ -461,11 +559,19 @@ lower_bound_map (struct grub_btrfs_data *data,
 {
   grub_disk_addr_t addr = grub_le_to_cpu64 (root);
   int depth = -1;
+  /*
+   * Level of the node visited in the previous descent step.  The B-tree is
+   * walked from the root towards the leaves, so each node's level must be
+   * strictly smaller than its parent's.  Initialised one above the maximum
+   * valid level so the first (root) node is only required to be in range.
+   */
+  unsigned prev_level = GRUB_BTRFS_MAX_LEVEL;
 
   if (desc)
     {
       desc->allocated = 16;
       desc->depth = 0;
+      desc->have_last_key = 0;
       desc->data = grub_calloc (desc->allocated, sizeof (desc->data[0]));
       if (!desc->data)
 	return grub_errno;
@@ -495,13 +601,38 @@ lower_bound_map (struct grub_btrfs_data *data,
 				     recursion_depth + 1);
       if (err)
 	return err;
-      check_btrfs_header (data, &head, addr);
+      err = check_btrfs_header (data, &head, addr);
+      if (err)
+	return err;
+
+      /*
+       * Enforce that the level strictly decreases as we descend.  This both
+       * rejects an out-of-range root level and breaks cycles: a node whose
+       * child pointer refers back to itself or to an ancestor would otherwise
+       * make this loop (via "goto reiter") run forever, since on-disk
+       * checksums are not verified and check_btrfs_header() does not validate
+       * the level.  A valid tree descends at most GRUB_BTRFS_MAX_LEVEL times.
+       */
+      if (head.level >= prev_level)
+	return grub_error (GRUB_ERR_BAD_FS,
+			   "btrfs node level does not decrease");
+      prev_level = head.level;
+
       addr += sizeof (head);
       if (head.level)
 	{
 	  unsigned i;
 	  struct grub_btrfs_internal_node node, node_last;
 	  int have_last = 0;
+	  /*
+	   * Items within a node are stored in strictly increasing key order.
+	   * Enforcing that rejects crafted nodes whose disordered keys would
+	   * otherwise force this search to scan all nitems entries on every
+	   * call (a per-lookup cost an attacker can multiply by the number of
+	   * lookups), and it lets the ordered search below terminate early.
+	   */
+	  struct grub_btrfs_key prev_key;
+	  int have_prev = 0;
 	  grub_memset (&node_last, 0, sizeof (node_last));
 	  for (i = 0; i < grub_le_to_cpu32 (head.nitems); i++)
 	    {
@@ -512,6 +643,12 @@ lower_bound_map (struct grub_btrfs_data *data,
 					     recursion_depth + 1);
 	      if (err)
 		return err;
+
+	      if (have_prev && key_cmp (&node.key, &prev_key) <= 0)
+		return grub_error (GRUB_ERR_BAD_FS,
+				   "btrfs node keys are not increasing");
+	      prev_key = node.key;
+	      have_prev = 1;
 
 	      grub_dprintf ("btrfs",
 			    "internal node (depth %d) %" PRIxGRUB_UINT64_T
@@ -557,6 +694,8 @@ lower_bound_map (struct grub_btrfs_data *data,
       {
 	unsigned i;
 	struct grub_btrfs_leaf_node leaf, leaf_last;
+	struct grub_btrfs_key prev_key;
+	int have_prev = 0;
 	int have_last = 0;
 	for (i = 0; i < grub_le_to_cpu32 (head.nitems); i++)
 	  {
@@ -567,6 +706,12 @@ lower_bound_map (struct grub_btrfs_data *data,
 					   recursion_depth + 1);
 	    if (err)
 	      return err;
+
+	    if (have_prev && key_cmp (&leaf.key, &prev_key) <= 0)
+	      return grub_error (GRUB_ERR_BAD_FS,
+				 "btrfs node keys are not increasing");
+	    prev_key = leaf.key;
+	    have_prev = 1;
 
 	    grub_dprintf ("btrfs",
 			  "leaf (depth %d) %" PRIxGRUB_UINT64_T
@@ -687,30 +832,31 @@ find_device (struct grub_btrfs_data *data, grub_uint64_t id)
 
   grub_device_iterate (find_device_iter, &ctx);
 
-  data->n_devices_attached++;
-  if (data->n_devices_attached > data->n_devices_allocated)
+  if (data->n_devices_attached + 1 > data->n_devices_allocated)
     {
       void *tmp;
+      grub_size_t allocated;
       grub_size_t sz;
 
-      if (grub_mul (data->n_devices_attached, 2, &data->n_devices_allocated) ||
-	  grub_add (data->n_devices_allocated, 1, &data->n_devices_allocated) ||
-	  grub_mul (data->n_devices_allocated, sizeof (data->devices_attached[0]), &sz))
+      if (grub_mul (data->n_devices_attached + 1, 2, &allocated) ||
+	  grub_add (allocated, 1, &allocated) ||
+	  grub_mul (allocated, sizeof (data->devices_attached[0]), &sz))
 	goto fail;
 
-      data->devices_attached = grub_realloc (tmp = data->devices_attached, sz);
-      if (!data->devices_attached)
+      tmp = grub_realloc (data->devices_attached, sz);
+      if (!tmp)
 	{
-	  data->devices_attached = tmp;
-
  fail:
 	  if (ctx.dev_found)
 	    grub_device_close (ctx.dev_found);
 	  return NULL;
 	}
+      data->devices_attached = tmp;
+      data->n_devices_allocated = allocated;
     }
-  data->devices_attached[data->n_devices_attached - 1].id = id;
-  data->devices_attached[data->n_devices_attached - 1].dev = ctx.dev_found;
+  data->devices_attached[data->n_devices_attached].id = id;
+  data->devices_attached[data->n_devices_attached].dev = ctx.dev_found;
+  data->n_devices_attached++;
   return ctx.dev_found;
 }
 
@@ -766,7 +912,7 @@ rebuild_raid5 (char *dest, struct raid56_buffer *buffers,
   grub_uint64_t i;
   int first;
 
-  for(i = 0; buffers[i].data_is_valid && i < nstripes; i++);
+  for (i = 0; i < nstripes && buffers[i].data_is_valid; i++);
 
   if (i == nstripes)
     {
@@ -957,15 +1103,20 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
       struct grub_btrfs_key key_in;
       grub_size_t chsize;
       grub_disk_addr_t chaddr;
+      /* Number of valid bytes backing the chunk item pointed to by chunk. */
+      grub_size_t chunk_avail = 0;
 
       grub_dprintf ("btrfs", "searching for laddr %" PRIxGRUB_UINT64_T "\n",
 		    addr);
 
       for (ptr = data->sblock.bootstrap_mapping;
-	   ptr < data->sblock.bootstrap_mapping
-	   + sys_chunk_array_size
-	   - sizeof (struct grub_btrfs_key);)
+	   ptr < data->sblock.bootstrap_mapping + sys_chunk_array_size;)
 	{
+	  grub_size_t remaining = data->sblock.bootstrap_mapping + sys_chunk_array_size - ptr;
+	  grub_uint16_t stripes;
+
+	  if (remaining < sizeof (*key) + sizeof (*chunk))
+	    return grub_error (GRUB_ERR_BAD_FS, "truncated bootstrap chunk");
 	  key = (struct grub_btrfs_key *) ptr;
 	  if (key->type != GRUB_BTRFS_ITEM_TYPE_CHUNK)
 	    {
@@ -973,17 +1124,20 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 	      return grub_error (GRUB_ERR_BAD_FS, "invalid chunk type");
 	    }
 	  chunk = (struct grub_btrfs_chunk_item *) (key + 1);
+	  chunk_avail = remaining - sizeof (*key);
+	  stripes = grub_le_to_cpu16 (chunk->nstripes);
+	  if (stripes > (chunk_avail - sizeof (*chunk)) / sizeof (struct grub_btrfs_chunk_stripe))
+	    return grub_error (GRUB_ERR_BAD_FS, "chunk item too short for its stripes");
 	  grub_dprintf ("btrfs",
 			"%" PRIxGRUB_UINT64_T " %" PRIxGRUB_UINT64_T " \n",
 			grub_le_to_cpu64 (key->offset),
 			grub_le_to_cpu64 (chunk->size));
 	  if (grub_le_to_cpu64 (key->offset) <= addr
-	      && addr < grub_le_to_cpu64 (key->offset)
-	      + grub_le_to_cpu64 (chunk->size))
+	      && addr - grub_le_to_cpu64 (key->offset) < grub_le_to_cpu64 (chunk->size))
 	    goto chunk_found;
 	  ptr += sizeof (*key) + sizeof (*chunk)
 	    + sizeof (struct grub_btrfs_chunk_stripe)
-	    * grub_le_to_cpu16 (chunk->nstripes);
+	    * stripes;
 	}
 
       key_in.object_id = grub_cpu_to_le64_compile_time (GRUB_BTRFS_OBJECT_ID_CHUNK);
@@ -1009,11 +1163,15 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 
       /*
        * The space being allocated for a chunk should at least be able to
-       * contain one chunk item.
+       * contain one chunk item.  It is a single item stored in a chunk-tree
+       * leaf, so it also cannot be larger than a node; bounding it here stops
+       * a crafted size from driving a multi-gigabyte allocation and read loop
+       * (a denial-of-service hang) in the recursive read_logical() below.
        */
-      if (chsize < sizeof (struct grub_btrfs_chunk_item))
+      if (chsize < sizeof (struct grub_btrfs_chunk_item)
+	  || chsize > grub_le_to_cpu32 (data->sblock.nodesize))
        {
-         grub_dprintf ("btrfs", "chunk-size too small\n");
+         grub_dprintf ("btrfs", "invalid chunk size\n");
          return grub_error (GRUB_ERR_BAD_FS,
                             "got an invalid chunk size");
        }
@@ -1022,6 +1180,7 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 	return grub_errno;
 
       challoc = 1;
+      chunk_avail = chsize;
       err = grub_btrfs_read_logical (data, chaddr, chunk, chsize,
 				     recursion_depth);
       if (err)
@@ -1049,11 +1208,17 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 	if (grub_le_to_cpu64 (chunk->size) <= off)
 	  {
 	    grub_dprintf ("btrfs", "no chunk\n");
-	    return grub_error (GRUB_ERR_BAD_FS,
-			       "couldn't find the chunk descriptor");
+	    err = grub_error (GRUB_ERR_BAD_FS, "couldn't find the chunk descriptor");
+	    goto out;
 	  }
 
 	nstripes = grub_le_to_cpu16 (chunk->nstripes) ? grub_le_to_cpu16(chunk->nstripes) : 1;
+	/* Check the effective count against the bytes backing this item. */
+	if (nstripes > (chunk_avail - sizeof (*chunk)) / sizeof (struct grub_btrfs_chunk_stripe))
+	  {
+	    err = grub_error (GRUB_ERR_BAD_FS, "chunk item too short for its stripes");
+	    goto out;
+	  }
 	chunk_stripe_length = grub_le_to_cpu64 (chunk->stripe_length) ? grub_le_to_cpu64(chunk->stripe_length) : 512;
 	grub_dprintf ("btrfs", "chunk 0x%" PRIxGRUB_UINT64_T
 		      "+0x%" PRIxGRUB_UINT64_T
@@ -1081,9 +1246,10 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 		{
 		  grub_dprintf ("btrfs", "invalid RAID_SINGLE: nstripes != 1 (%u)\n",
 				grub_le_to_cpu16 (chunk->nstripes));
-		  return grub_error (GRUB_ERR_BAD_FS,
-				     "invalid RAID_SINGLE: nstripes != 1 (%u)",
-				      grub_le_to_cpu16 (chunk->nstripes));
+		  err = grub_error (GRUB_ERR_BAD_FS,
+				    "invalid RAID_SINGLE: nstripes != 1 (%u)",
+				    grub_le_to_cpu16 (chunk->nstripes));
+		  goto out;
 		}
 	      if (stripe_length == 0)
 		stripe_length = 512;
@@ -1113,9 +1279,10 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
                {
                  grub_dprintf ("btrfs", "invalid RAID1: nstripes != %u (%u)\n",
                                redundancy, grub_le_to_cpu16 (chunk->nstripes));
-                 return grub_error (GRUB_ERR_BAD_FS,
-                                    "invalid RAID1: nstripes != %u (%u)",
-                                    redundancy, grub_le_to_cpu16 (chunk->nstripes));
+                 err = grub_error (GRUB_ERR_BAD_FS,
+                                   "invalid RAID1: nstripes != %u (%u)",
+                                   redundancy, grub_le_to_cpu16 (chunk->nstripes));
+                 goto out;
                }
 	      break;
 	    }
@@ -1157,14 +1324,19 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 	      /*
 	       * Substripes only apply to RAID10, and there
 	       * should be exactly 2 sub-stripes.
+	       * A RAID10 chunk requires at least 2 stripes.
 	       */
-	      if (grub_le_to_cpu16 (chunk->nsubstripes) != 2)
+	      if (grub_le_to_cpu16 (chunk->nsubstripes) != 2
+		  || grub_le_to_cpu16 (chunk->nstripes) < 2)
 		{
-		  grub_dprintf ("btrfs", "invalid RAID10: nsubstripes != 2 (%u)",
-				grub_le_to_cpu16 (chunk->nsubstripes));
-		  return grub_error (GRUB_ERR_BAD_FS,
-				     "invalid RAID10: nsubstripes != 2 (%u)",
-				     grub_le_to_cpu16 (chunk->nsubstripes));
+		  grub_dprintf ("btrfs", "invalid RAID10: nsubstripes != 2 (%u) or nstripes < 2 (%u)\n",
+				grub_le_to_cpu16 (chunk->nsubstripes),
+				grub_le_to_cpu16 (chunk->nstripes));
+		  err = grub_error (GRUB_ERR_BAD_FS,
+				    "invalid RAID10: nsubstripes != 2 (%u) or nstripes < 2 (%u)",
+				    grub_le_to_cpu16 (chunk->nsubstripes),
+				    grub_le_to_cpu16 (chunk->nstripes));
+		  goto out;
 		}
 
 	      break;
@@ -1226,8 +1398,11 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 	       * (0 for A0, A1, A2, 1 for B0, B1, B2, etc.).
 	       */
 	      if (nparities >= nstripes)
-		return grub_error (GRUB_ERR_BAD_FS,
-				   "invalid RAID5/6: nparities >= nstripes");
+		{
+		  err = grub_error (GRUB_ERR_BAD_FS,
+				    "invalid RAID5/6: nparities >= nstripes");
+		  goto out;
+		}
 	      high = grub_divmod64 (stripe_nr, nstripes - nparities, &stripen);
 
 	      /*
@@ -1254,15 +1429,31 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 	    }
 	  default:
 	    grub_dprintf ("btrfs", "unsupported RAID\n");
-	    return grub_error (GRUB_ERR_NOT_IMPLEMENTED_YET,
-			       "unsupported RAID flags %" PRIxGRUB_UINT64_T,
-			       grub_le_to_cpu64 (chunk->type));
+	    err = grub_error (GRUB_ERR_NOT_IMPLEMENTED_YET,
+			      "unsupported RAID flags %" PRIxGRUB_UINT64_T,
+			      grub_le_to_cpu64 (chunk->type));
+	    goto out;
 	  }
 	if (csize == 0)
-	  return grub_error (GRUB_ERR_BUG,
-			     "couldn't find the chunk descriptor");
+	  {
+	    err = grub_error (GRUB_ERR_BUG,
+			      "couldn't find the chunk descriptor");
+	    goto out;
+	  }
 	if (csize > (grub_uint64_t) size)
 	  csize = size;
+
+	/*
+	 * Stripes stripen to stripen + redundancy - 1 are read below, so they
+	 * must all exist (e.g. RAID10 with fewer stripes than substripes).
+	 */
+	if (stripen + redundancy > nstripes)
+	  {
+	    if (challoc)
+	      grub_free (chunk);
+	    return grub_error (GRUB_ERR_BAD_FS,
+			       "chunk stripe index out of range");
+	  }
 
 	/*
 	 * The space for a chunk stripe is limited to the space provide in the super-block's
@@ -1273,8 +1464,6 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 
 	for (j = 0; j < 2; j++)
 	  {
-	    grub_size_t est_chunk_alloc = 0;
-
 	    grub_dprintf ("btrfs", "chunk 0x%" PRIxGRUB_UINT64_T
 			  "+0x%" PRIxGRUB_UINT64_T
 			  " (%d stripes (%d substripes) of %"
@@ -1286,16 +1475,6 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 			  grub_le_to_cpu64 (chunk->stripe_length));
 	    grub_dprintf ("btrfs", "reading laddr 0x%" PRIxGRUB_UINT64_T "\n",
 			  addr);
-
-	    if (grub_mul (sizeof (struct grub_btrfs_chunk_stripe),
-			  grub_le_to_cpu16 (chunk->nstripes), &est_chunk_alloc) ||
-		grub_add (est_chunk_alloc,
-			  sizeof (struct grub_btrfs_chunk_item), &est_chunk_alloc) ||
-		est_chunk_alloc > chunk->size)
-	      {
-		err = GRUB_ERR_BAD_FS;
-		break;
-	      }
 
 	   if (grub_le_to_cpu16 (chunk->nstripes) > avail_stripes)
              {
@@ -1329,13 +1508,20 @@ grub_btrfs_read_logical (struct grub_btrfs_data *data, grub_disk_addr_t addr,
 	      break;
 	  }
 	if (err)
-	  return grub_errno = err;
+	  {
+	    grub_errno = err;
+	    goto out;
+	  }
       }
       size -= csize;
       buf = (grub_uint8_t *) buf + csize;
       addr += csize;
+
+    out:
       if (challoc)
 	grub_free (chunk);
+      if (err)
+	return err;
     }
   return GRUB_ERR_NONE;
 }
@@ -1618,8 +1804,15 @@ grub_btrfs_extent_read (struct grub_btrfs_data *data,
 	  struct grub_btrfs_key key_in, key_out;
 	  grub_disk_addr_t elemaddr;
 	  grub_size_t elemsize;
+	  int r;
 
 	  grub_free (data->extent);
+	  /*
+	   * Clear the pointer so an error return below does not leave it
+	   * dangling: grub_btrfs_unmount() would free it again, and a retried
+	   * read could reuse it through the cached extent check above.
+	   */
+	  data->extent = NULL;
 	  key_in.object_id = ino;
 	  key_in.type = GRUB_BTRFS_ITEM_TYPE_EXTENT_ITEM;
 	  key_in.offset = grub_cpu_to_le64 (pos);
@@ -1627,34 +1820,61 @@ grub_btrfs_extent_read (struct grub_btrfs_data *data,
 			     &elemaddr, &elemsize, &desc, 0);
 	  if (err)
 	    {
-	      grub_free (desc.data);
+	      free_iterator (&desc);
 	      return -1;
 	    }
 	  if (key_out.object_id != ino
 	      || key_out.type != GRUB_BTRFS_ITEM_TYPE_EXTENT_ITEM)
 	    {
+	      free_iterator (&desc);
 	      grub_error (GRUB_ERR_BAD_FS, "extent not found");
 	      return -1;
 	    }
-	  if ((grub_ssize_t) elemsize < ((char *) &data->extent->inl
-					 - (char *) data->extent))
+	  if ((grub_ssize_t) elemsize
+	      < (grub_ssize_t) __builtin_offsetof (struct grub_btrfs_extent_data, inl))
 	    {
+	      free_iterator (&desc);
 	      grub_error (GRUB_ERR_BAD_FS, "extent descriptor is too short");
 	      return -1;
 	    }
-	  data->extstart = grub_le_to_cpu64 (key_out.offset);
-	  data->extsize = elemsize;
 	  data->extent = grub_malloc (elemsize);
-	  data->extino = ino;
-	  data->exttree = tree;
 	  if (!data->extent)
-	    return grub_errno;
+	    {
+	      free_iterator (&desc);
+	      return -1;
+	    }
 
 	  err = grub_btrfs_read_logical (data, elemaddr, data->extent,
 					 elemsize, 0);
 	  if (err)
-	    return err;
+	    {
+	      free_iterator (&desc);
+	      /* Do not leave a partly read extent cached for a later read. */
+	      grub_free (data->extent);
+	      data->extent = NULL;
+	      return -1;
+	    }
 
+	  /*
+	   * The size check above only covers the fields up to inl.  A regular
+	   * extent also uses laddr, compressed_size and offset, so the item
+	   * must be large enough to hold them (filled is optional).
+	   */
+	  if (data->extent->type == GRUB_BTRFS_EXTENT_REGULAR
+	      && elemsize < __builtin_offsetof (struct grub_btrfs_extent_data, filled))
+	    {
+	      free_iterator (&desc);
+	      grub_free (data->extent);
+	      data->extent = NULL;
+	      grub_error (GRUB_ERR_BAD_FS, "regular extent descriptor is too short");
+	      return -1;
+	    }
+
+	  /* Only describe the cache entry once its buffer is fully loaded. */
+	  data->extstart = grub_le_to_cpu64 (key_out.offset);
+	  data->extsize = elemsize;
+	  data->extino = ino;
+	  data->exttree = tree;
 	  data->extend = data->extstart + grub_le_to_cpu64 (data->extent->size);
 	  if (data->extent->type == GRUB_BTRFS_EXTENT_REGULAR
 	      && (char *) data->extent + elemsize
@@ -1683,11 +1903,12 @@ grub_btrfs_extent_read (struct grub_btrfs_data *data,
 	   */
 	  if (data->extend <= pos)
 	    {
-	      err = next (data, &desc, &elemaddr, &elemsize, &key_out);
-	      if (err < 0)
+	      r = next (data, &desc, &elemaddr, &elemsize, &key_out);
+	      free_iterator (&desc);
+	      if (r < 0)
 		return -1;
 	      /* No next item for the inode, we hit the end. */
-	      if (err == 0 || key_out.object_id != ino ||
+	      if (r == 0 || key_out.object_id != ino ||
 		  key_out.type != GRUB_BTRFS_ITEM_TYPE_EXTENT_ITEM)
 		      return pos - pos0;
 
@@ -1701,6 +1922,7 @@ grub_btrfs_extent_read (struct grub_btrfs_data *data,
 	      len -= csize;
 	      continue;
 	    }
+	  free_iterator (&desc);
 	}
       csize = data->extend - pos;
       extoff = pos - data->extstart;
@@ -1767,7 +1989,24 @@ grub_btrfs_extent_read (struct grub_btrfs_data *data,
 		return -1;
 	    }
 	  else
-	    grub_memcpy (buf, data->extent->inl + extoff, csize);
+	    {
+	      /*
+	       * Bound the copy to the bytes actually present in the inline
+	       * extent.  extoff/csize derive from the attacker-controlled
+	       * extent->size, so a short inline item with a large size field
+	       * would otherwise read past data->extent (heap overflow).
+	       */
+	      grub_size_t inl_size = data->extsize
+		- ((grub_uint8_t *) data->extent->inl
+		   - (grub_uint8_t *) data->extent);
+
+	      if (extoff >= inl_size || csize > inl_size - extoff)
+		{
+		  grub_error (GRUB_ERR_BAD_FS, "inline extent too short");
+		  return -1;
+		}
+	      grub_memcpy (buf, data->extent->inl + extoff, csize);
+	    }
 	  break;
 	case GRUB_BTRFS_EXTENT_REGULAR:
 	  if (!data->extent->laddr)
@@ -2324,6 +2563,18 @@ grub_btrfs_dir (grub_device_t device, const char *path,
 	  || key_out.object_id != key_in.object_id)
 	{
 	  r = 0;
+	  break;
+	}
+      /*
+       * elemsize is the directory item's data length taken from the leaf and
+       * is attacker-controlled.  A single item cannot be larger than a node;
+       * reject oversized values so the per-entry loop below (one read_inode
+       * per contained dir entry) and the read into direl stay bounded.
+       */
+      if (elemsize > grub_le_to_cpu32 (data->sblock.nodesize))
+	{
+	  grub_error (GRUB_ERR_BAD_FS, "btrfs directory item too large");
+	  r = -grub_errno;
 	  break;
 	}
       if (elemsize > allocated)
@@ -3178,6 +3429,15 @@ static grub_command_t cmd_info;
 
 GRUB_MOD_INIT (btrfs)
 {
+  /* These fields must land at their on-disk superblock offsets. */
+  COMPILE_TIME_ASSERT (__builtin_offsetof (struct grub_btrfs_superblock,
+					   nodesize) == 0x94);
+  COMPILE_TIME_ASSERT (__builtin_offsetof (struct grub_btrfs_superblock,
+					   incompat_flags) == 0xbc);
+  COMPILE_TIME_ASSERT (__builtin_offsetof (struct grub_btrfs_superblock,
+					   metadata_uuid) == 0x23b);
+  COMPILE_TIME_ASSERT (__builtin_offsetof (struct grub_btrfs_superblock,
+					   bootstrap_mapping) == 0x32b);
   grub_btrfs_fs.mod = mod;
   grub_fs_register (&grub_btrfs_fs);
   cmd_info = grub_register_command ("btrfs-info",

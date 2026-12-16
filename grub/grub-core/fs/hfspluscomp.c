@@ -133,16 +133,29 @@ hfsplus_read_compressed_real (struct grub_hfsplus_file *node,
 
   while (len)
     {
-      grub_uint32_t block = pos / HFSPLUS_COMPRESS_BLOCK_SIZE;
+      grub_off_t block = pos / HFSPLUS_COMPRESS_BLOCK_SIZE;
       grub_size_t curlen = HFSPLUS_COMPRESS_BLOCK_SIZE
 	- (pos % HFSPLUS_COMPRESS_BLOCK_SIZE);
 
       if (curlen > len)
 	curlen = len;
 
+      if (block >= node->compress_index_size)
+	{
+	  grub_error (GRUB_ERR_BAD_COMPRESSED_DATA, "compressed block index out of range");
+	  grub_free (tmp_buf);
+	  return -1;
+	}
       if (node->cbuf_block != block)
 	{
 	  grub_uint32_t sz = grub_le_to_cpu32 (node->compress_index[block].size);
+	  if (sz > HFSPLUS_COMPRESS_BLOCK_SIZE)
+	    {
+	      grub_error (GRUB_ERR_BAD_COMPRESSED_DATA,
+			  "compressed chunk too large");
+	      grub_free (tmp_buf);
+	      return -1;
+	    }
 	  grub_size_t ts;
 	  if (!tmp_buf)
 	    tmp_buf = grub_malloc (HFSPLUS_COMPRESS_BLOCK_SIZE);
@@ -169,7 +182,7 @@ hfsplus_read_compressed_real (struct grub_hfsplus_file *node,
 	      grub_free (tmp_buf);
 	      return -1;
 	    }
-	  node->cbuf_block = block;
+	  node->cbuf_block = (grub_uint32_t) block;
 	}
       grub_memcpy (buf, node->cbuf + (pos % HFSPLUS_COMPRESS_BLOCK_SIZE),
 		   curlen);

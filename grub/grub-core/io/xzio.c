@@ -41,6 +41,8 @@ struct grub_xzio
   grub_uint8_t inbuf[XZBUFSIZ];
   grub_uint8_t outbuf[XZBUFSIZ];
   grub_off_t saved_offset;
+  /* Set once the decoder has rejected the stream. */
+  int failed;
 };
 
 typedef struct grub_xzio *grub_xzio_t;
@@ -242,11 +244,19 @@ grub_xzio_read (grub_file_t file, char *buf, grub_size_t len)
   if (file->offset < xzio->saved_offset)
     {
       xz_dec_reset (xzio->dec);
+      xzio->failed = 0;
       xzio->saved_offset = 0;
       xzio->buf.out_pos = 0;
       xzio->buf.in_pos = 0;
       xzio->buf.in_size = 0;
       grub_file_seek (xzio->file, 0);
+    }
+
+  if (xzio->failed)
+    {
+      grub_error (GRUB_ERR_BAD_COMPRESSED_DATA,
+		  N_("xz file corrupted or unsupported block options"));
+      return -1;
     }
 
   current_offset = xzio->saved_offset;
@@ -274,6 +284,7 @@ grub_xzio_read (grub_file_t file, char *buf, grub_size_t len)
 	case XZ_OPTIONS_ERROR:
 	case XZ_DATA_ERROR:
 	case XZ_BUF_ERROR:
+	  xzio->failed = 1;
 	  grub_error (GRUB_ERR_BAD_COMPRESSED_DATA,
 		      N_("xz file corrupted or unsupported block options"));
 	  return -1;
