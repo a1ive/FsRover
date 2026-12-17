@@ -108,7 +108,9 @@ struct grub_fshelp_node
 {
   struct grub_affs_data *data;
   grub_uint32_t block;
-  struct grub_fshelp_node *parent;
+  int has_parent;
+  grub_uint32_t parent_block;
+  struct grub_affs_time parent_mtime;
   struct grub_affs_file di;
   grub_uint32_t *block_cache;
   grub_uint32_t last_block_cache;
@@ -262,7 +264,7 @@ grub_affs_mount (grub_disk_t disk)
 	      data->htsize = grub_be_to_cpu32 (rblock->htsize);
 	      data->diropen.data = data;
 	      data->diropen.block = grub_be_to_cpu32 (data->bblock.rootblock);
-	      data->diropen.parent = NULL;
+	      data->diropen.has_parent = 0;
 	      grub_memcpy (&data->diropen.di, rootblock,
 			   sizeof (data->diropen.di));
 	      grub_free (rootblock);
@@ -338,7 +340,9 @@ grub_affs_create_node (grub_fshelp_node_t dir,
 
   (*node)->data = data;
   (*node)->block = block;
-  (*node)->parent = dir;
+  (*node)->has_parent = 1;
+  (*node)->parent_block = dir->block;
+  (*node)->parent_mtime = dir->di.mtime;
 
   len = fil->namelen;
   if (len > sizeof (fil->name))
@@ -420,12 +424,14 @@ grub_affs_iterate_dir (grub_fshelp_node_t dir,
   *node = *dir;
   if (hook (".", GRUB_FSHELP_DIR, node, hook_data))
     return 1;
-  if (dir->parent)
+  if (dir->has_parent)
     {
       node = grub_zalloc (sizeof (*node));
       if (!node)
 	goto fail;
-      *node = *dir->parent;
+      node->data = data;
+      node->block = dir->parent_block;
+      node->di.mtime = dir->parent_mtime;
       if (hook ("..", GRUB_FSHELP_DIR, node, hook_data))
 	return 1;
     }
