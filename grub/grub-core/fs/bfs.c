@@ -1039,28 +1039,39 @@ read_bfs_attr (grub_disk_t disk,
 {
   grub_uint8_t *ptr = (grub_uint8_t *) ino->small_data;
   grub_uint8_t *end = ((grub_uint8_t *) ino + grub_bfs_to_cpu32 (sb->bsize));
+  grub_size_t name_len = grub_strlen (name);
 
-  while (ptr + sizeof (struct grub_bfs_small_data_element_header) < end)
+  while ((grub_size_t) (end - ptr)
+	 >= sizeof (struct grub_bfs_small_data_element_header))
     {
       struct grub_bfs_small_data_element_header *el;
       char *el_name;
       grub_uint8_t *data;
+      grub_size_t el_name_len, el_value_len, el_size;
+
       el = (struct grub_bfs_small_data_element_header *) ptr;
-      if (el->name_len == 0)
+      el_name_len = grub_bfs_to_cpu16 (el->name_len);
+      if (el_name_len == 0)
+	break;
+      el_value_len = grub_bfs_to_cpu16 (el->value_len);
+      el_size = sizeof (*el) + el_name_len + 3 + el_value_len;
+      if (el_size > (grub_size_t) (end - ptr))
 	break;
       el_name = (char *) (el + 1);
-      data = (grub_uint8_t *) el_name + grub_bfs_to_cpu16 (el->name_len) + 3;
-      ptr = data + grub_bfs_to_cpu16 (el->value_len) + 1;
-      if (grub_memcmp (name, el_name, grub_bfs_to_cpu16 (el->name_len)) == 0
-	  && name[el->name_len] == 0)
+      data = (grub_uint8_t *) el_name + el_name_len + 3;
+      if (el_name_len == name_len
+	  && grub_memcmp (name, el_name, el_name_len) == 0)
 	{
-	  grub_size_t copy;
-	  copy = len;
-	  if (grub_bfs_to_cpu16 (el->value_len) > copy)
-	    copy = grub_bfs_to_cpu16 (el->value_len);
+	  grub_size_t copy = len;
+
+	  if (el_value_len < copy)
+	    copy = el_value_len;
 	  grub_memcpy (buf, data, copy);
 	  return copy;
 	}
+      if (el_size + 1 > (grub_size_t) (end - ptr))
+	break;
+      ptr += el_size + 1;
     }
 
   if (ino->attr.len != 0)
