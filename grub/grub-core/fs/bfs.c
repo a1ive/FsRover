@@ -549,6 +549,12 @@ iterate_in_b_tree (grub_disk_t disk,
 	  end = grub_bfs_to_cpu16 (keylen_idx[i]);
 	  if (grub_bfs_to_cpu_treehead (node->total_key_len) <= end)
 	    end = grub_bfs_to_cpu_treehead (node->total_key_len);
+	  if (start > end)
+	    {
+	      grub_free (node);
+	      grub_error (GRUB_ERR_BAD_FS, "corrupt btree key offsets");
+	      return 0;
+	    }
 	  c = key_data[end];
 	  key_data[end] = 0;
 	  if (hook (key_data + start, grub_bfs_to_cpu64 (key_values[i].val),
@@ -639,8 +645,16 @@ find_in_b_tree (grub_disk_t disk,
 	    continue;
 	  start = grub_bfs_to_cpu16 (keylen_idx[(i | (1 << j)) - 1]);
 	  end = grub_bfs_to_cpu16 (keylen_idx[(i | (1 << j))]);
+	  if (grub_bfs_to_cpu_treehead (node->total_key_len) <= start)
+	    start = grub_bfs_to_cpu_treehead (node->total_key_len);
 	  if (grub_bfs_to_cpu_treehead (node->total_key_len) <= end)
 	    end = grub_bfs_to_cpu_treehead (node->total_key_len);
+	  if (start > end)
+	    {
+	      grub_free (node);
+	      return grub_error (GRUB_ERR_BAD_FS,
+				 "corrupt btree key offsets");
+	    }
 	  cmp = bfs_strcmp (key_data + start, name, end - start);
 	  if (cmp == 0 && level == 0)
 	    {
