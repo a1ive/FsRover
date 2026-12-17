@@ -73,6 +73,7 @@
 	mod (ldm)	\
 	mod (lvm)	\
 	mod (lp)	\
+	mod (spaces)	\
 	mod (dm_nv)	\
 	mod (mdraid09)	\
 	mod (mdraid09_be)	\

@@ -1431,6 +1431,7 @@ devices listed in its properties.
 | `lp` | Android 10+ dynamic partitions (`super.img`) |
 | `lvm` | Linux LVM2 logical volumes |
 | `ldm` | Windows Logical Disk Manager (dynamic disks) |
+| `spaces` | Microsoft Storage Spaces standalone pools |
 | `mdraid09`, `mdraid09_be` | Linux md RAID, superblock format 0.90 (little- and big-endian) |
 | `mdraid1x` | Linux md RAID, superblock formats 1.0 / 1.1 / 1.2 |
 | `dmraid_nv` | NVIDIA MediaShield (dmraid) fake RAID |
@@ -1445,13 +1446,43 @@ as long as enough members are visible.
 **LVM segment types:** linear, striped, mirror, and `raid1` / `raid4` / `raid5` /
 `raid6`. Thin provisioning, cache volumes and snapshots are not assembled.
 
+**Microsoft Storage Spaces**
+
+Open the available members of a single snapshot together. Each image may be a
+whole disk with one Storage Spaces partition in its primary GPT (512-byte or
+4096-byte blocks), or the partition starting at its member header. Avoid
+adding the same member twice. Only user virtual disks appear as
+`spaces/<pool-guid>/<space-guid>`. Each can contain its own partition table.
+Use the device name from the listing, including any partition suffix.
+
+- Fixed allocations require full coverage. A wholly unallocated group of a
+  thin virtual disk reads as zero. A missing disk or column record is not a hole.
+- Simple stripes need each data column. Two- and three-way mirrors require a
+  clean dirty-region table at both locations and matching readable copies.
+  Single and dual parity can recover up to one and two missing columns per
+  stripe respectively, provided the necessary metadata and update data survive.
+- The reader uses the highest committed generation with a valid header.
+  It rejects conflicts and never falls back to older records when that
+  generation is unreadable. Pool version 29 also requires space metadata
+  to identify stale extents. Older pools have fewer checks for returning members.
+- Parity is checked before applying pending writes in memory. The reader
+  requires one usable write-back cache or journal. It checks live cache
+  page CRCs even with a checkpoint, and requires two valid journal controls
+  and a non-wrapping active interval. A failed check can hide a volume or
+  produce a read error. No changes are written to the pool.
+- Only standalone, single parity-group layouts are covered. Storage Spaces
+  Direct, tiered user data, dirty mirror recovery, journal wraparound and
+  pool repair are unsupported. Limits include 256 members, 64 columns,
+  15 data columns for parity, and a 1 MiB maximum interleave. Testing so
+  far uses synthetic member metadata and a formatted FAT filesystem.
+
 **Android LP:** the primary and backup geometry/metadata copies are checked with
 SHA-256, then each enabled logical partition is exposed as an `lp/...` device.
 Multi-extent partitions and both LINEAR and ZERO targets are supported. LP layouts
 whose extents refer to an external block device are not assembled; all extents in
 a standalone `super.img` must use its first block-device entry.
 
-All members must be visible to FsRover at the same time. Physical disks are only
+Open all available members together in FsRover. Physical disks are only
 enumerated when the program runs elevated, so assembling an array that spans
 physical drives requires **File ▸ Run as Administrator**.
 

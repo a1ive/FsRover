@@ -247,7 +247,9 @@ scan_devices (const char *arname)
 
       /* check the devices other than crytodisk */
       for (p = grub_disk_dev_list; p; p = p->next)
-	if (p->id != GRUB_DISK_DEVICE_DISKFILTER_ID && p->disk_iterate)
+	/* Storage Spaces has its own rescan and transient member handles. */
+	if (p->id != GRUB_DISK_DEVICE_DISKFILTER_ID
+	    && p->id != GRUB_DISK_DEVICE_SPACES_ID && p->disk_iterate)
 	  {
 	    if ((p->disk_iterate) (scan_disk_hook, NULL, pull))
 	      return;

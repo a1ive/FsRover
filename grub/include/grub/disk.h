@@ -53,6 +53,7 @@ enum grub_disk_dev_id
     GRUB_DISK_DEVICE_XEN,
     GRUB_DISK_DEVICE_OBDISK_ID,
     GRUB_DISK_DEVICE_LOST_ID,
+    GRUB_DISK_DEVICE_SPACES_ID,
   };
 
 struct grub_disk;
@@ -257,6 +258,7 @@ grub_disk_dev_iterate (grub_disk_dev_iterate_hook_t hook, void *hook_data)
 
 grub_disk_t EXPORT_FUNC(grub_disk_open) (const char *name);
 void EXPORT_FUNC(grub_disk_close) (grub_disk_t disk);
+char *grub_spaces_parents (grub_disk_t disk);
 grub_err_t EXPORT_FUNC(grub_disk_read) (grub_disk_t disk,
 					grub_disk_addr_t sector,
 					grub_off_t offset,

@@ -287,7 +287,7 @@ struct backend_progress
 constexpr int BACKEND_DEV_OTHER = 0;
 constexpr int BACKEND_DEV_WINDISK = 1;	/* physical disk/volume */
 constexpr int BACKEND_DEV_LOOPBACK = 2;	/* loopdisk image mount */
-constexpr int BACKEND_DEV_DISKFILTER = 3;	/* lvm/ldm/mdraid/dmraid volume */
+constexpr int BACKEND_DEV_DISKFILTER = 3;	/* volume manager or RAID device */
 constexpr int BACKEND_DEV_CRYPTODISK = 4;	/* unlocked crypto volume */
 constexpr int BACKEND_DEV_PROCFS = 5;	/* (proc) pseudo-device */
 constexpr int BACKEND_DEV_WINFILE = 6;	/* winfile host image mount */

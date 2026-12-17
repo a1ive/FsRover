@@ -95,7 +95,7 @@ int rover_last_errno (void);
 #define ROVER_DEV_OTHER	0
 #define ROVER_DEV_WINDISK	1	/* physical disk/volume (windisk) */
 #define ROVER_DEV_LOOPBACK	2	/* loopdisk image mount */
-#define ROVER_DEV_DISKFILTER	3	/* lvm/ldm/mdraid/dmraid volume */
+#define ROVER_DEV_DISKFILTER	3	/* volume manager or RAID device */
 #define ROVER_DEV_CRYPTODISK	4	/* unlocked crypto volume */
 #define ROVER_DEV_PROCFS	5	/* (proc) pseudo-device */
 #define ROVER_DEV_WINFILE	6	/* winfile host image mount */

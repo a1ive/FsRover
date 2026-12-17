@@ -207,6 +207,18 @@
     <ClCompile Include="grub-core\disk\lp.c">
       <Filter>grub-core\disk</Filter>
     </ClCompile>
+    <ClCompile Include="grub-core\disk\spaces.c">
+      <Filter>grub-core\disk</Filter>
+    </ClCompile>
+    <ClCompile Include="grub-core\disk\spaces_db.c">
+      <Filter>grub-core\disk</Filter>
+    </ClCompile>
+    <ClCompile Include="grub-core\disk\spaces_read.c">
+      <Filter>grub-core\disk</Filter>
+    </ClCompile>
+    <ClCompile Include="grub-core\disk\spaces_updates.c">
+      <Filter>grub-core\disk</Filter>
+    </ClCompile>
     <ClCompile Include="grub-core\disk\lvm.c">
       <Filter>grub-core\disk</Filter>
     </ClCompile>
@@ -887,6 +899,9 @@
     </ClInclude>
     <ClInclude Include="include\grub\diskfilter.h">
       <Filter>include\grub</Filter>
+    </ClInclude>
+    <ClInclude Include="grub-core\disk\spaces.h">
+      <Filter>grub-core\disk</Filter>
     </ClInclude>
     <ClInclude Include="include\grub\dl.h">
       <Filter>include\grub</Filter>

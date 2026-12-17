@@ -500,6 +500,30 @@ corruption must fail both blocklist and normal reading. `cancel:4` in the STOP
 argument polls cancellation independently of extent output and checks both the
 native and public Rover APIs, then verifies a normal read after cancellation.
 
+## Microsoft Storage Spaces
+
+Use Linux or WSL with dosfstools and mtools to prepare a new FAT12 image.
+The same FAT image can be reused for both CLIs. The test builds temporary
+sparse member files with GiB-scale logical lengths. Use a sparse-capable
+temporary filesystem and avoid copying the expanded images.
+
+```sh
+python3 tests/storage_spaces.py --prepare --fat build/spaces.fat
+python3 tests/storage_spaces.py --fat build/spaces.fat --cli build/linux/LinuxRover
+```
+
+```powershell
+python tests/storage_spaces.py --fat build/spaces.fat --cli build/x64/CliRover.exe
+```
+
+The suite checks enumeration, listing, extraction and SHA-256 against the
+original file bytes. It includes a partition crossing a thin allocation
+boundary, legacy record encodings, 512-byte and 4 KiB GPT blocks, mirrors,
+single and dual parity, missing disks, stale copies, cache bitmaps and runs,
+overlapping journal writes and damaged metadata. The Storage Spaces layer
+is synthetic. The suite does not establish compatibility with a Windows
+pool, physical devices or mounted filesystems.
+
 ## Optional NTFS reparse-point fixture
 
 `rover_readlink` on NTFS junctions and symbolic links needs a real NTFS image,

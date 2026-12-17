@@ -406,6 +406,11 @@ enum_disk_shim (const char *name, void *data)
 			info.dev_id = ROVER_DEV_LOOPBACK;
 			info.parent_file = rover_loopback_get_file (name);
 			break;
+		case GRUB_DISK_DEVICE_SPACES_ID:
+			info.dev_id = ROVER_DEV_DISKFILTER;
+			parents = grub_spaces_parents (dev->disk);
+			info.parents = parents;
+			break;
 		case GRUB_DISK_DEVICE_DISKFILTER_ID:
 			info.dev_id = ROVER_DEV_DISKFILTER;
 			parents = rover_diskfilter_parents (dev->disk);
@@ -940,6 +945,8 @@ rover_enum_support (int category, rover_support_hook cb, void *data)
 	case ROVER_SUPPORT_DISKFILTER:
 	{
 		grub_diskfilter_t df;
+		if (support_shim (cb, "spaces", data))
+			return 1;
 		FOR_LIST_ELEMENTS (df, grub_diskfilter_list)
 			if (support_shim (cb, df->name, data))
 				return 1;
