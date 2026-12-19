@@ -34,10 +34,15 @@ def compile_probes():
         run(*flags, "/LD", *options, HERE / "inspector.c", f"/Fe{name}.dll")
         exports = subprocess.check_output(["dumpbin", "/exports", OUT / f"{name}.dll"])
         assert b" rover_plugin_init" in exports
-    run(*flags, "/std:c++20", "/EHsc", f"/I{ROOT / 'FsRover'}", f"/I{ROOT / 'grub/rover'}",
-        HERE / "host.cpp", "/Fehost.exe", "/link", "/ltcg", "/subsystem:console",
+    compile_host("host", OUT)
+
+
+def compile_host(name, out):
+    run("cl", "/nologo", "/MT", "/W4", "/WX", "/utf-8", "/std:c++20", "/EHsc",
+        f"/I{ROOT / 'FsRover'}", f"/I{ROOT / 'grub/rover'}", HERE / f"{name}.cpp",
+        f"/Fe{name}.exe", "/link", "/ltcg", "/subsystem:console",
         *sorted((BUILD / "FsRover").glob("*.obj")), BUILD / "grub.lib", BUILD / "filetype.lib",
-        "shell32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "uuid.lib")
+        "shell32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "uuid.lib", cwd=out)
 
 
 def images():

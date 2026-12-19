@@ -4,6 +4,7 @@
 #include "resource.h"
 #include "strconv.h"
 #include <algorithm>
+#include <charconv>
 
 namespace mainwnd
 {
@@ -112,7 +113,12 @@ std::string display (const plugins::cell &v)
 	case RP_I64:
 		return std::to_string (v.integer);
 	case RP_F64:
-		return std::to_string (v.real);
+	{
+		/* Preserve small non-zero measurements and near-uniform entropy. */
+		char text[64];
+		auto result = std::to_chars (text, text + sizeof (text), v.real, std::chars_format::general, 12);
+		return std::string (text, result.ptr);
+	}
 	case RP_RANGE:
 		return std::to_string (v.number) + " + " + std::to_string (v.length);
 	default:

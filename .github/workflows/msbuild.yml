@@ -97,6 +97,11 @@ jobs:
           if (Test-Path -LiteralPath $libcdiPath) {
             Copy-Item -LiteralPath $libcdiPath -Destination $artifactDirectory
           }
+          $entropy = Join-Path $artifactDirectory 'plugins\entropy'
+          New-Item -ItemType Directory -Path $entropy -Force | Out-Null
+          foreach ($file in 'entropy.dll', 'plugin.json') {
+            Copy-Item -LiteralPath "build\${{ matrix.output_directory }}\plugins\entropy\$file" -Destination $entropy
+          }
           Copy-Item -LiteralPath LICENSE -Destination $artifactDirectory
           Copy-Item -LiteralPath THIRD_PARTY_NOTICES.txt -Destination $artifactDirectory
 
@@ -191,6 +196,14 @@ jobs:
                 -not (Test-Path -LiteralPath $licensePath) -or
                 -not (Test-Path -LiteralPath $noticesPath)) {
               throw "Incomplete release input for $architecture."
+            }
+
+            $entropy = Join-Path $sourceDirectory 'plugins\entropy'
+            $manifest = Get-Content -LiteralPath (Join-Path $entropy 'plugin.json') -Raw | ConvertFrom-Json
+            if ($manifest.target -cne "windows-$($architecture.ToLowerInvariant())" -or
+                $manifest.module -cne 'entropy.dll' -or
+                -not (Test-Path -LiteralPath (Join-Path $entropy 'entropy.dll') -PathType Leaf)) {
+              throw "Invalid Entropy Inspector package for $architecture."
             }
 
             $assetPath = Join-Path $releaseDirectory "Rover-$safeTagName-$architecture.zip"

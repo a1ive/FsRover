@@ -44,3 +44,34 @@ Copy-Item tests/plugin/plugin.json,build/p1/sample.c.dll "$demo/plugins/sample"
 4. Start a test process with `P1_CASE=wait` in its environment. Cancel a
    running inspection, then repeat and exit the main window via the tray.
    The dialog should drain outstanding reads before the process exits.
+
+## Entropy Inspector (P2)
+
+Build `Rover.slnx` in Release x64 and keep the restored NuGet packages.
+Run `python tests/plugin/entropy.py` from the same developer prompt. This
+test copies the built DLL and manifest into an isolated plugin directory.
+It uses the Release backend, a generated TAR, the built CliRover executable
+and the restored YY.NuGet.Import.Helper archive. Allow about 550 MiB of
+temporary disk space for fixture creation.
+
+- The Python reference reads archive members independently and computes
+  Shannon entropy from byte counts using natural logarithms. The absolute
+  tolerance is 1e-12 bits per byte. An empty input must return text.
+- The DLL is also called with injected short reads, unknown length, mid-read
+  failure, cancellation, early EOF, excess data and a report quota failure.
+  In the real host, three cancellations alternate with another backend read
+  and an inspection of a different file.
+- Each measured file runs in a fresh host process. In
+  `build/p2/measurements.json`, `ms` covers submission through completion,
+  including first DLL load and stream open/close. `reads` counts backend
+  `rover_file_read` calls by this job. `peak_ws` is the whole process peak
+  working set in bytes, including the filesystem and its caches. The GUI
+  timer and painting are outside this measurement.
+
+For the GUI check, launch `build/x64/FsRover.exe --file build/p2/entropy.tar`.
+Enable Entropy Inspector under **Settings → Plugins**. Start inspecting
+`large.bin` and alternate **Cancel** and closing the dialog while progress
+is visible. After each interruption inspect a different member. Check the
+file name, byte count and result for `empty.bin` (No data), `zero.bin` (0),
+`uniform.bin` (8) and `skew.bin` (about 0.811278). Exit the main window
+during a final scan and verify that the process terminates.

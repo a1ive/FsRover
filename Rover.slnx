@@ -9,4 +9,5 @@
   <Project Path="FsRover/FsRover.vcxproj" Id="05d7bee5-9336-4d00-b242-330023967c60" />
   <Project Path="filetype/filetype.vcxproj" Id="e1dde022-9296-44d6-bb36-b83b6ee3d362" />
   <Project Path="grub/grub.vcxproj" Id="430bee0d-4066-42b9-bbc8-5fff43a75ad3" />
+  <Project Path="plugins/entropy/entropy.vcxproj" Id="b58256d7-7346-458a-9320-fcdf93de4298" />
 </Solution>

@@ -1,8 +1,8 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1 已接入实验性 Inspector。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.0 尚未冻结。Viewer、DeviceTool、Linux 前端和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1 已接入实验性 Inspector，P2 已实现 [Entropy Inspector](plugins/entropy/entropy.c)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.0 尚未冻结。Viewer、DeviceTool、Linux 前端和进程隔离仍在计划中。冻结条件见第 8 节。
 
-**试用**　按[测试说明](tests/plugin/README.md)构建示例，启动后在“设置 → 插件”中核对路径并启用。选中一个文件，右键选择“检查”。用 `--no-plugins` 启动会跳过发现和加载。
+**试用**　构建 Windows Release 解决方案或解压完整发布包，以普通用户启动。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
 **信任边界**　首版仅运行受信任的本机 DLL / SO。进程内插件与宿主共享权限、地址空间和崩溃风险。只读 API 约束合规插件，不能隔离任意原生代码。管理员会话尤其需要限制加载来源。
 
@@ -491,7 +491,7 @@ shutdown   释放本模块资源
 
 ## 7. 分阶段实施与验收
 
-P1 已提供 Windows 实验性基础，P2、P3 检查报告和流语义，P4 验证长寿命 Viewer，P5 验证设备访问。P6 复用已验证的接口，P7 独立演进。每阶段保留可禁用的新路径，达到替换条件前保留原有入口。
+P1 已提供 Windows 实验性基础，P2 已验证连续读取和报告语义，P3 将扩展结构化检查，P4 验证长寿命 Viewer，P5 验证设备访问。P6 复用已验证的接口，P7 独立演进。每阶段保留可禁用的新路径，达到替换条件前保留原有入口。
 
 ### P1　SDK、管理器与后端桥接
 
@@ -507,6 +507,18 @@ P1 已提供 Windows 实验性基础，P2、P3 检查报告和流语义，P4 验
 - 通过宿主打开镜像内文件，对照独立提取的原始字节核验乱序读、短读、零长度、未知长度、超过 4 GiB 的偏移、溢出和取消。覆盖挂载读取与插件读取交错、退出时在途读、卸载后同名来源复用。禁用插件后内置查看器仍工作。
 
 ### P2　Entropy Inspector
+
+[独立 DLL 项目](plugins/entropy/entropy.vcxproj)随 `Rover.slnx` 构建到
+`build/<平台>/plugins/entropy/`，从清单模板写出对应架构的 `plugin.json`。
+发行包包含 DLL 与清单。与 P1 相同，必须按会话确认启用，不根据包名自动授信。
+处理器 `org.fsrover.entropy/file` 不设置扩展名和探测回调，选择后从偏移 0 连续读取，
+按 `min(max_read, 256 KiB)` 分块，使用 256 个 64 位计数器。非空文件输出
+`RP_SIZE` 和 `RP_F64`，空文件第二项为本地化的 `RP_TEXT`。长度不符返回
+`RP_E_IO` 并说明读取不完整，底层错误原样传递，不发布部分结果。
+
+[回归脚本](tests/plugin/entropy.py)和[宿主测试](tests/plugin/entropy_host.cpp)
+按以下要求验证。计时从提交检查任务到收到完整报告，读取次数统计插件流在后端发起的
+`rover_file_read`，峰值工作集包含整个宿主进程。
 
 - 实现第 6 节的连续读取、进度、取消及报告展示。GUI 提供“检查”入口，显示插件名称和实际读取量。
 - 用三类已知分布、真实文件、归档内部文件及注入中途错误的流验证。与独立统计结果比较。记录峰值内存、后端读取次数和耗时。重复取消、切换文件和关窗，确认无过期报告，其他任务不被取消。

@@ -1774,6 +1774,15 @@ The Windows GUI can run a native Inspector against one file, including a file
 inside a virtual disk or archive. This experimental release includes no
 pre-enabled plugins. Viewer and DeviceTool plugins are not available yet.
 
+**Entropy Inspector** ships in `plugins\entropy`. To use it, skip to step 2.
+Select **Inspect → Entropy Inspector** to scan all logical bytes of the
+selected file. For an archive member, this measures its extracted content
+without writing it to a temporary file. The dialog shows bytes read and
+Shannon entropy in bits per byte. A single repeated byte gives 0, a uniform
+distribution over all 256 byte values gives 8, and an empty file shows
+**No data**. High entropy alone cannot identify encryption or compression.
+A cancelled scan, read failure or size mismatch produces no complete report.
+
 1. Place a trusted package in `plugins\<package>\` next to `FsRover.exe`.
    Each package has a UTF-8 `plugin.json`, its matching DLL and any private DLL
    dependencies. Use the same architecture as the running application.

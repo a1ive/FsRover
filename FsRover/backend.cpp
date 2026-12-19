@@ -1643,6 +1643,7 @@ read_at (rp_stream stream, rp_job job, uint64_t offset, void *buffer,
 				status = io_error (job);
 				return;
 			}
+			++job->backend_reads;
 			long long n = rover_file_read (f, buffer, count);
 			if (n < 0)
 				status = io_error (job);

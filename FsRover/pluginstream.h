@@ -9,6 +9,7 @@ struct rp_job_impl
 {
 	std::atomic<bool> cancelled { false };
 	std::atomic<uint64_t> done { 0 }, total { RP_UNKNOWN };
+	uint64_t backend_reads = 0; /* backend only until the job completes */
 	std::string error;
 };
 
