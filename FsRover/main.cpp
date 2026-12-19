@@ -28,6 +28,7 @@
 #include <windows.h>
 #include <commctrl.h>
 #include <shellapi.h>
+#include <dbt.h>
 #include <shlobj.h>
 #include <uxtheme.h>
 #include <wchar.h>
@@ -457,6 +458,7 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 				res_str (IDS_APP_TITLE).c_str (), MB_ICONERROR | MB_OK);
 			return -1;
 		}
+		plugins_start ();
 		dokanfs_init (wnd);
 		g_tray.add (wnd, do_dokan_unmount);
 		enable_file_drop (wnd);
@@ -598,6 +600,10 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 			ShellExecuteW (nullptr, L"open", (dokanfs_letter (m) + L"\\").c_str (), nullptr, nullptr, SW_SHOWNORMAL);
 		return 0;
 	}
+	case WM_DEVICECHANGE:
+		if (wp == DBT_DEVICEREMOVECOMPLETE)
+			plugins_removed ();
+		return TRUE;
 	case WM_CLOSE:
 		/* The tray Exit can arrive while a modal dialog holds
 		   the main window disabled; destroying the owner under
@@ -605,7 +611,10 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		   registers itself (gui.h), so this stays right without
 		   anyone having to remember to extend it.  */
 		if (modal_open ())
+		{
+			plugins_request_exit ();
 			return 0;
+		}
 		if (dokanfs_count () > 0)
 		{
 			modal_scope hold;
@@ -618,6 +627,7 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		return 0;
 	case WM_DESTROY:
 		g_tray.remove ();
+		plugins_stop ();
 		dokanfs_shutdown ();
 #if FSROVER_ENABLE_ADMIN_FEATURES
 		smart_shutdown ();

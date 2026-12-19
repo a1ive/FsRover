@@ -279,6 +279,9 @@ on_list_rclick (NMITEMACTIVATE *ia)
 		AppendMenuW (menu, MF_STRING | busy, IDM_MARKDOWN, res_str (IDS_MENU_MARKDOWN).c_str ());
 	AppendMenuW (menu, MF_STRING | busy | (file_item >= 0 ? 0u : MF_GRAYED), IDM_TEXT, res_str (IDS_MENU_TEXT).c_str ());
 	AppendMenuW (menu, MF_STRING | busy | (file_item >= 0 ? 0u : MF_GRAYED), IDM_HEX, res_str (IDS_MENU_HEX).c_str ());
+	UINT view = g_view_seq;
+	if (file_item >= 0)
+		append_inspectors (menu, g_entries[(size_t) file_item].name);
 	AppendMenuW (menu, MF_STRING | busy | (file_item >= 0 ? 0u : MF_GRAYED), IDM_FILE_MAP, res_str (IDS_MAP_TITLE).c_str ());
 	AppendMenuW (menu, MF_STRING | busy | (file_item >= 0 ? 0u : MF_GRAYED), IDM_PROPS, res_str (IDS_MENU_PROPS).c_str ());
 	AppendMenuW (menu, MF_SEPARATOR, 0, nullptr);
@@ -286,6 +289,12 @@ on_list_rclick (NMITEMACTIVATE *ia)
 	AppendMenuW (menu, MF_STRING, IDM_COPY_PATH, res_str (IDS_MENU_COPY_PATH).c_str ());
 	int cmd = track_popup_menu (menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, g_main);
 	DestroyMenu (menu);
+	if (cmd >= IDM_INSPECT_BASE && file_item >= 0)
+	{
+		if (view == g_view_seq && view == g_seq_list && file_item == selected_single_file ())
+			show_inspector (cmd - IDM_INSPECT_BASE, join_path (g_path, g_entries[(size_t) file_item].name));
+		return;
+	}
 	if (cmd == IDM_EXTRACT)
 		start_extract (std::move (paths));
 	else if ((cmd == IDM_MOUNT || cmd == IDM_MOUNT_DECOMP) && file_item >= 0)

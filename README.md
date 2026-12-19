@@ -16,6 +16,10 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   Linux FUSE mount.
 - Open nested and compressed disk images as virtual disks.
 - Inspect files with built-in properties, hashes, text, image, hex, and storage-map views.
+- Run trusted Inspector DLLs in the Windows GUI with the [experimental plugin SDK](sdk/rover_plugin.h).
+  Enable a package under **Settings → Plugins** for one session. Start with
+  `--no-plugins` to skip discovery. See [plugin setup](FsRover/help.md#inspector-plugins)
+  and the [ABI design and roadmap](plugin.md).
 - Read S.M.A.R.T. health data from physical disks.
 - Unlock LUKS1, LUKS2, BitLocker, GELI, VeraCrypt/TrueCrypt, and plain dm-crypt volumes.
 - Search a disk or image for lost partitions (NTFS, FAT, exFAT, ext2/3/4, XFS, Btrfs, HFS/HFS+,

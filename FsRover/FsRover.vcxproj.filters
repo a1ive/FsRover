@@ -40,6 +40,18 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\common\plugin\manifest.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\plugin\report.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="plugindlg.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
+    <ClCompile Include="pluginhost.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
     <ClCompile Include="backend.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
@@ -160,6 +172,21 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="build_config.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="..\sdk\rover_plugin.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\common\plugin\manifest.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\common\plugin\report.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="pluginhost.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="pluginstream.h">
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="backend.h">

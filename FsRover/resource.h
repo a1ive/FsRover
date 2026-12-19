@@ -83,6 +83,19 @@
 /* About-box easter egg: software-rendered 8-bit Mars runner.  */
 #define IDD_GAME		114
 
+/* Session plugin settings and inspector results. */
+#define IDD_PLUGINS		115
+#define IDD_INSPECT		116
+#define IDC_PLUGIN_LIST		1600
+#define IDC_PLUGIN_DETAIL	1601
+#define IDC_PLUGIN_TOGGLE	1602
+#define IDS_PLUGINS		1610
+#define IDS_INSPECT		1611
+#define IDS_PLUGIN_ENABLE	1612
+#define IDS_PLUGIN_DISABLE	1613
+#define IDS_PLUGIN_TRUST	1614
+#define IDS_PLUGIN_LOCATION	1615
+
 #define IDC_TEXT_EDIT		1301
 #define IDC_TEXT_ENC_LABEL	1302
 #define IDC_TEXT_ENCODING	1303

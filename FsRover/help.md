@@ -1768,6 +1768,30 @@ Standard Windows conventions apply everywhere else: <kbd>F10</kbd> or
 context-menu key opens the right-click menu for the current selection, and
 <kbd>Esc</kbd> closes the viewer and property dialogs.
 
+### Inspector plugins
+
+The Windows GUI can run a native Inspector against one file, including a file
+inside a virtual disk or archive. This experimental release includes no
+pre-enabled plugins. Viewer and DeviceTool plugins are not available yet.
+
+1. Place a trusted package in `plugins\<package>\` next to `FsRover.exe`.
+   Each package has a UTF-8 `plugin.json`, its matching DLL and any private DLL
+   dependencies. Use the same architecture as the running application.
+2. Restart FsRover without elevation. Choose **Settings → Plugins**, select
+   the package, check its location and enable it for this session. A leading
+   `!` indicates a problem. Select the entry to see the diagnostic.
+3. Right-click a single file and choose **Inspect** and the handler. The
+   plugin runs on demand. The dialog shows its report or an error. **Cancel**
+   asks it to stop at the next checkpoint. A blocking read may take time.
+4. Disable a package to stop new requests. Restart before updating or
+   removing installed DLLs. Use `--no-plugins` to skip discovery entirely.
+
+**Trust the entire package before enabling it.** Native code runs inside
+FsRover with your account's access, including access to files outside the
+image. The read-only stream is not a sandbox. A faulty plugin can hang or
+crash the application. Elevated sessions skip plugins. Start FsRover from
+a fixed local drive outside the temporary folder to use this feature.
+
 ---
 
 ## 9. Command line
@@ -1783,6 +1807,7 @@ FsRover.exe [options]
 | `-d`, `--file-dec=FILE` | path | The same, but run the compression filters over the image first (a `.img.gz`, `.iso.xz`, …). |
 | `-n`, `--no-times` | — | Start with **Settings → Preserve Timestamps** turned off. |
 | `-c`, `--fs-encoding=ENCODING` | name | Select the byte-oriented file name encoding: `UTF-8`, `GBK`, `Big5`, `Shift-JIS`, or `EUC-KR`. |
+| `--no-plugins` | — | Skip discovery and loading of external plugins. Built-in viewers remain available. |
 | `--efivars` | — | Show the [UEFI variables](#uefi-variables--efivarfs) as `(efivars)` from the start, without the confirmation the menu item asks for. Needs an elevated token. Long form only. |
 | `-h`, `--help` | — | Show the usage box and exit. |
 

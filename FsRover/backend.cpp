@@ -22,6 +22,7 @@
  */
 
 #include "backend.h"
+#include "pluginstream.h"
 #include "../common/filemap_format.h"
 
 #include <bcrypt.h>
@@ -33,6 +34,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <map>
 #include <memory>
 #include <mutex>
 
@@ -52,10 +54,22 @@
 namespace
 {
 
+/* A synchronous worker request in the ordinary FIFO. Its caller owns
+   the request until completion under g_lock, including during shutdown. */
+struct stream_request
+{
+	std::function<void ()> fn;
+	rp_job job;
+	bool finished = false;
+	std::exception_ptr error;
+	std::condition_variable wake;
+};
+
 struct queued_task
 {
 	backend_task task;
 	UINT seq;
+	stream_request *stream = nullptr;
 };
 
 struct sync_request
@@ -117,6 +131,42 @@ service_requests (void)
 		req->fn ();
 		SetEvent (req->done);
 	}
+}
+
+std::atomic<uint64_t> source_generation { 1 };
+std::map<rp_stream, rover_file *> stream_files; /* owner only */
+
+void
+drop_streams ()
+{
+	++source_generation;
+	for (auto &entry : stream_files)
+		rover_file_close (entry.second);
+	stream_files.clear ();
+}
+
+/* No plugin code runs here. Only the small host operations below may
+   submit work. Never use the priority lane reserved for mounts. */
+bool
+stream_call (rp_job job, std::function<void ()> fn)
+{
+	stream_request request { std::move (fn), job };
+	std::unique_lock<std::mutex> lock (g_lock);
+	if (g_state != backend_state::running || (job && job->cancelled))
+		return false;
+	g_queue.push_back ({ {}, 0, &request });
+	g_wake.notify_one ();
+	request.wake.wait (lock, [&] { return request.finished; });
+	if (request.error)
+		std::rethrow_exception (request.error);
+	return true;
+}
+
+void
+complete_stream (stream_request *request)
+{
+	request->finished = true;
+	request->wake.notify_one ();
 }
 
 /* Task handlers */
@@ -953,6 +1003,7 @@ run_payload (const loopback_del_task &task, UINT, backend_result *res)
 {
 	res->type = backend_task_type::loopback_del;
 	res->path = task.path;
+	drop_streams ();
 	if (rover_loopback_del (task.path.c_str ()))
 		set_error (res, "cannot unmount device");
 }
@@ -982,6 +1033,7 @@ run_payload (const winfile_del_task &task, UINT, backend_result *res)
 {
 	res->type = backend_task_type::winfile_del;
 	res->path = task.path;
+	drop_streams ();
 	if (rover_winfile_del (task.path.c_str ()))
 		set_error (res, "cannot unmount device");
 }
@@ -1073,6 +1125,7 @@ run_payload (const lost_del_task &task, UINT, backend_result *res)
 {
 	res->type = backend_task_type::lost_del;
 	res->path = task.path;
+	drop_streams ();
 	if (rover_lost_del (task.path.c_str ()))
 		set_error (res, "cannot unmount device");
 }
@@ -1232,6 +1285,14 @@ backend_main (void *)
 		service_requests ();
 		if (!have_task)
 			continue;
+		if (item.stream)
+		{
+			try { item.stream->fn (); }
+			catch (...) { item.stream->error = std::current_exception (); }
+			std::lock_guard<std::mutex> hold (g_lock);
+			complete_stream (item.stream);
+			continue;
+		}
 		g_cancel.store (false, std::memory_order_relaxed);
 		backend_result *res = run_task (item);
 		if (!PostMessageW (g_notify, WM_APP_TASK_DONE, res->seq, (LPARAM) res))
@@ -1240,6 +1301,7 @@ backend_main (void *)
 
 	/* Unblock any straggler before grub state goes away.  */
 	service_requests ();
+	drop_streams ();
 	rover_fini ();
 	filetype_shutdown ();
 	{
@@ -1297,6 +1359,7 @@ backend_set_efivars (bool on)
 
 		if (!on)
 		{
+			drop_streams ();
 			rover_efivars_disable ();
 			return;
 		}
@@ -1343,6 +1406,9 @@ backend_stop (void)
 		{
 			g_state = backend_state::stopping;
 			g_stop = true;
+			for (auto &item : g_queue)
+				if (item.stream)
+					complete_stream (item.stream);
 			g_queue.clear ();
 		}
 	}
@@ -1422,3 +1488,200 @@ backend_call (const std::function<void ()> &fn)
 	}
 	return false;
 }
+
+namespace plugins
+{
+uint64_t
+generation ()
+{
+	return source_generation.load ();
+}
+
+void
+invalidate ()
+{
+	/* Physical removal. Never dereference file objects on the GUI thread. */
+	++source_generation;
+}
+
+void
+cancel (rp_job job)
+{
+	std::lock_guard<std::mutex> lock (g_lock);
+	job->cancelled = true;
+	for (auto it = g_queue.begin (); it != g_queue.end ();)
+	{
+		if (it->stream && it->stream->job == job)
+		{
+			complete_stream (it->stream);
+			it = g_queue.erase (it);
+		}
+		else
+			++it;
+	}
+}
+
+static rp_status
+io_error (rp_job job)
+{
+	int code = rover_last_errno ();
+	const char *msg = rover_last_error ();
+	job->error = std::to_string (code) + ": " + (msg ? msg : "read error");
+	return RP_E_IO;
+}
+
+rp_status
+open (rp_stream stream, rp_job job, const std::string &path,
+	uint64_t source, uint64_t limit)
+{
+	stream->generation = source;
+	stream->owner = job;
+	stream->name = path.substr (path.rfind ('/') + 1);
+	rp_status status = RP_E_GONE;
+	stream_call (job, [&]
+	{
+		if (generation () != source || job->cancelled)
+			return;
+		auto [it, inserted] = stream_files.emplace (stream, nullptr);
+		if (!inserted)
+		{
+			status = RP_E_BUSY;
+			return;
+		}
+		it->second = rover_file_open (path.c_str ());
+		if (!it->second)
+		{
+			stream_files.erase (it);
+			status = io_error (job);
+			return;
+		}
+		stream->size = (std::min<uint64_t>) (limit, rover_file_size (it->second));
+		status = RP_OK;
+	});
+	if (job->cancelled || generation () != source)
+	{
+		if (status == RP_OK)
+			close (stream);
+		return job->cancelled ? RP_E_CANCELLED : RP_E_GONE;
+	}
+	return status;
+}
+
+void
+close (rp_stream stream)
+{
+	stream_call (nullptr, [stream]
+	{
+		auto it = stream_files.find (stream);
+		if (it != stream_files.end ())
+		{
+			rover_file_close (it->second);
+			stream_files.erase (it);
+		}
+	});
+}
+
+static constexpr uint32_t max_read = 1024 * 1024;
+
+static rp_status RP_CALL
+get_info (rp_stream stream, rp_stream_info *info)
+{
+	if (!stream || !info)
+		return RP_E_INVALID;
+	if (info->struct_size < RP_END (rp_stream_info, max_read)
+		|| (info->abi_version >> 16) != 1)
+		return RP_E_ABI;
+	if (stream->generation != generation ())
+		return RP_E_GONE;
+	info->struct_size = RP_END (rp_stream_info, max_read);
+	info->abi_version = RP_ABI_1_0;
+	info->name = stream->name.c_str ();
+	info->size = stream->size;
+	info->flags = RP_STREAM_RANDOM;
+	info->max_read = max_read;
+	return RP_OK;
+}
+
+static rp_status RP_CALL
+read_at (rp_stream stream, rp_job job, uint64_t offset, void *buffer,
+	uint32_t length, uint32_t *got)
+{
+	if (!got)
+		return RP_E_INVALID;
+	*got = 0;
+	if (!stream || !job || job != stream->owner || (!buffer && length)
+		|| offset > UINT64_MAX - length)
+		return RP_E_INVALID;
+	if (length > max_read)
+		return RP_E_LIMIT;
+	if (job->cancelled)
+		return RP_E_CANCELLED;
+	if (generation () != stream->generation)
+		return RP_E_GONE;
+	if (stream->reading.test_and_set ())
+		return RP_E_BUSY;
+	struct read_scope
+	{
+		rp_stream s;
+		~read_scope () { s->reading.clear (); }
+	} hold { stream };
+	if (!length || offset >= stream->size)
+		return RP_OK;
+	uint32_t count = (uint32_t) (std::min<uint64_t>) (length, stream->size - offset);
+	rp_status status = RP_E_GONE;
+	uint32_t bytes = 0;
+	try
+	{
+		stream_call (job, [&]
+		{
+			auto it = stream_files.find (stream);
+			if (it == stream_files.end () || generation () != stream->generation || job->cancelled)
+				return;
+			rover_file *f = it->second;
+			if (rover_file_seek (f, offset))
+			{
+				status = io_error (job);
+				return;
+			}
+			long long n = rover_file_read (f, buffer, count);
+			if (n < 0)
+				status = io_error (job);
+			else
+			{
+				bytes = (uint32_t) n;
+				status = RP_OK;
+			}
+		});
+	}
+	catch (...) { return RP_E_NOMEM; }
+	if (job->cancelled)
+		return RP_E_CANCELLED;
+	if (generation () != stream->generation)
+		return RP_E_GONE;
+	*got = bytes;
+	return status;
+}
+
+static rp_status RP_CALL
+retain (rp_stream stream)
+{
+	if (!stream)
+		return RP_E_INVALID;
+	if (stream->generation != generation ())
+		return RP_E_GONE;
+	if (stream->references == UINT_MAX)
+		return RP_E_LIMIT;
+	++stream->references;
+	return RP_OK;
+}
+
+static void RP_CALL
+release (rp_stream stream)
+{
+	if (stream && stream->references > 1)
+		--stream->references;
+}
+
+const rp_stream_api streams = { sizeof (rp_stream_api), RP_ABI_1_0,
+	get_info, read_at, retain, release };
+} // namespace plugins

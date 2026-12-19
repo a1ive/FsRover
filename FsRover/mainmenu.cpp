@@ -278,6 +278,9 @@ create_menu_bar (HWND wnd)
 	/* Check mark set by on_menu_popup from g_preserve_times.  */
 	AppendMenuW (g_menu_settings, MF_STRING, IDM_FILE_TIMESTAMPS, res_str (IDS_MENU_TIMESTAMPS).c_str ());
 
+	if (!g_cmdline.no_plugins && !is_elevated ())
+		AppendMenuW (g_menu_settings, MF_STRING, IDM_PLUGINS, res_str (IDS_PLUGINS).c_str ());
+
 	g_menu_dokan = CreatePopupMenu ();
 
 	HMENU help = CreatePopupMenu ();
@@ -440,6 +443,9 @@ on_command (int id)
 		break;
 #endif
 
+	case IDM_PLUGINS:
+		show_plugins ();
+		break;
 	case IDM_FILE_REFRESH:
 		if (!g_extracting)
 			refresh ();

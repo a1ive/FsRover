@@ -74,6 +74,7 @@ constexpr int IDM_HELP_SHORTCUTS = 223;
 constexpr int IDM_HELP_DOC = 224;
 constexpr int IDM_BACKEND_WINFSP = 225;
 constexpr int IDM_BACKEND_DOKAN = 226;
+constexpr int IDM_PLUGINS = 227;
 constexpr int IDM_FS_ENCODING_BASE = 230;
 constexpr int IDM_DOKAN_UNMOUNT_BASE = 2000;
 
@@ -100,6 +101,7 @@ constexpr int IDM_PLAINMOUNT = 16;
 constexpr int IDM_SMART = 17;
 #endif
 constexpr int IDM_LOST_SCAN = 18;
+constexpr int IDM_INSPECT_BASE = 100;
 
 /* Child controls, created by main.cpp.  */
 extern HWND g_address;
@@ -112,6 +114,15 @@ extern HWND g_tree;
 extern HWND g_list;
 extern HWND g_status;
 extern HWND g_progress;
+
+/* plugindlg.cpp */
+void plugins_start ();
+void plugins_stop ();
+void plugins_removed ();
+void plugins_request_exit ();
+void show_plugins ();
+void append_inspectors (HMENU menu, const std::string &name);
+void show_inspector (size_t index, const std::string &path);
 
 /* main.cpp */
 void set_status (const wchar_t *text);

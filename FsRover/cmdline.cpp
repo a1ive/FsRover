@@ -42,6 +42,7 @@ enum
 	OPT_NO_TIMES,
 	OPT_FS_ENCODING,
 	OPT_EFIVARS,
+	OPT_NO_PLUGINS,
 	OPT_HELP,
 };
 
@@ -55,6 +56,7 @@ const struct optparse_option OPTS[] =
 	/* Long form only: a one-letter switch is too easy to pass by
 	   accident for something that runs firmware code.  */
 	{ L"efivars", 0, OPTPARSE_NONE },
+	{ L"no-plugins", 0, OPTPARSE_NONE },
 	{ L"help", L'h', OPTPARSE_NONE },
 	{ nullptr, 0, OPTPARSE_NONE },
 };
@@ -152,6 +154,9 @@ cmdline_parse (void)
 		}
 		case OPT_EFIVARS:
 			g_cmdline.efivars = true;
+			break;
+		case OPT_NO_PLUGINS:
+			g_cmdline.no_plugins = true;
 			break;
 		case OPT_HELP:
 			show_usage (nullptr);

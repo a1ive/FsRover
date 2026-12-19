@@ -178,6 +178,10 @@
     <ClCompile Include="..\common\natural_sort.cpp" />
     <ClCompile Include="..\common\optparse.c" />
     <ClCompile Include="..\common\rover_game.cpp" />
+    <ClCompile Include="..\common\plugin\manifest.cpp" />
+    <ClCompile Include="..\common\plugin\report.cpp" />
+    <ClCompile Include="plugindlg.cpp" />
+    <ClCompile Include="pluginhost.cpp" />
     <ClCompile Include="backend.cpp" />
     <ClCompile Include="blake2\blake2s-ref.c" />
     <ClCompile Include="blake2\blake2sp-ref.c">
@@ -225,6 +229,11 @@
     <ClInclude Include="..\common\natural_sort.h" />
     <ClInclude Include="..\common\optparse.h" />
     <ClInclude Include="..\common\rover_game.h" />
+    <ClInclude Include="..\sdk\rover_plugin.h" />
+    <ClInclude Include="..\common\plugin\manifest.h" />
+    <ClInclude Include="..\common\plugin\report.h" />
+    <ClInclude Include="pluginhost.h" />
+    <ClInclude Include="pluginstream.h" />
     <ClInclude Include="backend.h" />
     <ClInclude Include="blake2\blake2-impl.h" />
     <ClInclude Include="blake2\blake2.h" />
