@@ -3,8 +3,8 @@
 #include "pluginhost.h"
 #include "resource.h"
 #include "strconv.h"
+#include "pluginreport.h"
 #include <algorithm>
-#include <charconv>
 
 namespace mainwnd
 {
@@ -92,40 +92,6 @@ INT_PTR CALLBACK manager_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM)
 	return FALSE;
 }
 
-std::string display (const plugins::cell &v)
-{
-	switch (v.type)
-	{
-	case RP_TEXT:
-		return v.data;
-	case RP_BYTES:
-	{
-		std::string hex;
-		constexpr char digits[] = "0123456789ABCDEF";
-		for (unsigned char b : v.data)
-		{
-			hex += digits[b >> 4];
-			hex += digits[b & 15];
-		}
-		return hex;
-	}
-	case RP_TIME:
-	case RP_I64:
-		return std::to_string (v.integer);
-	case RP_F64:
-	{
-		/* Preserve small non-zero measurements and near-uniform entropy. */
-		char text[64];
-		auto result = std::to_chars (text, text + sizeof (text), v.real, std::chars_format::general, 12);
-		return std::string (text, result.ptr);
-	}
-	case RP_RANGE:
-		return std::to_string (v.number) + " + " + std::to_string (v.length);
-	default:
-		return std::to_string (v.number);
-	}
-}
-
 struct session
 {
 	rp_job_impl job;
@@ -133,7 +99,10 @@ struct session
 	plugins::package *item;
 	uint64_t generation;
 
-	std::wstring finish ()
+	plugins::report_view view;
+	std::string path, title;
+
+	void finish (HWND wnd)
 	{
 		auto r = pending.get ();
 		if (!r.diagnostic.empty ())
@@ -144,23 +113,14 @@ struct session
 		if (generation != plugins::generation ())
 			r.status = RP_E_GONE;
 		if (r.status)
-			return L"Error " + std::to_wstring (r.status) + L"\r\n"
-				+ widen (r.diagnostic.empty () ? job.error : r.diagnostic);
-		std::string text;
-		for (auto &record : r.report.records)
 		{
-			text.append (record.depth * 2, ' ');
-			text += record.label;
-			for (auto &value : record.values)
-			{
-				text += "\t";
-				if (value.severity)
-					text += value.severity == RP_WARN ? "! " : "!! ";
-				text += display (value);
-			}
-			text += "\r\n";
+			auto message = r.status == RP_E_UNSUPPORTED ? res_str (IDS_REPORT_UNSUPPORTED)
+				: res_str (IDS_REPORT_ERROR) + L" " + std::to_wstring (r.status);
+			message += L"\r\n" + widen (r.diagnostic.empty () ? job.error : r.diagnostic);
+			SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, message.c_str ());
+			return;
 		}
-		return widen (text);
+		view.show (wnd, std::move (r.report), path, generation);
 	}
 };
 
@@ -172,8 +132,11 @@ INT_PTR CALLBACK inspect_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		s = (session *) lp;
 		SetWindowLongPtrW (wnd, DWLP_USER, lp);
 		active = wnd;
-		SetWindowTextW (wnd, (res_str (IDS_INSPECT) + L" - " + widen (s->item->info.name)).c_str ());
+		SetWindowTextW (wnd, (res_str (IDS_INSPECT) + L" - " + widen (s->title)).c_str ());
 		SetDlgItemTextW (wnd, IDCANCEL, res_str (IDS_BTN_CANCEL).c_str ());
+		SetDlgItemTextW (wnd, IDC_REPORT_COPY, res_str (IDS_MAP_COPY).c_str ());
+		SetDlgItemTextW (wnd, IDC_REPORT_JSON, res_str (IDS_REPORT_JSON).c_str ());
+		SetDlgItemTextW (wnd, IDC_REPORT_HEX, res_str (IDS_MENU_HEX).c_str ());
 		SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, L"...");
 		if (!SetTimer (wnd, 1, 75, nullptr))
 			EndDialog (wnd, 0);
@@ -181,6 +144,20 @@ INT_PTR CALLBACK inspect_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 	}
 	if (!s)
 		return FALSE;
+	/* Nested save and HEX dialogs run their own loops. Wait for them
+	   to unwind before releasing this session or its owner. */
+	if ((msg == WM_CLOSE || msg == WM_TIMER || msg == WM_COMMAND) && !IsWindowEnabled (wnd))
+	{
+		if (msg != WM_COMMAND && (exit_requested || s->generation != plugins::generation ()))
+		{
+			HWND popup = GetWindow (wnd, GW_ENABLEDPOPUP);
+			if (popup && popup != wnd)
+				PostMessageW (popup, WM_CLOSE, 0, 0);
+		}
+		return TRUE;
+	}
+	if (msg == WM_TIMER && !s->job.cancelled && (exit_requested || s->generation != plugins::generation ()))
+		msg = WM_CLOSE;
 	if (msg == WM_CLOSE || (msg == WM_COMMAND && LOWORD (wp) == IDCANCEL))
 	{
 		if (s->pending.valid ())
@@ -197,12 +174,11 @@ INT_PTR CALLBACK inspect_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 	{
 		if (s->pending.wait_for (std::chrono::seconds (0)) == std::future_status::ready)
 		{
-			KillTimer (wnd, 1);
 			if (s->job.cancelled)
 				EndDialog (wnd, 0);
 			else
 			{
-				try { SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, s->finish ().c_str ()); }
+				try { s->finish (wnd); }
 				catch (...) { EndDialog (wnd, 0); return TRUE; }
 				SetDlgItemTextW (wnd, IDCANCEL, res_str (IDS_MAP_CLOSE).c_str ());
 			}
@@ -214,6 +190,18 @@ INT_PTR CALLBACK inspect_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 				progress += L" / " + std::to_wstring (s->job.total);
 			SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, progress.c_str ());
 		}
+		return TRUE;
+	}
+	try
+	{
+		if (msg == WM_NOTIFY)
+			return s->view.notify ((NMHDR *) lp);
+		if (msg == WM_COMMAND && IsWindowEnabled (wnd))
+			return s->view.command (LOWORD (wp));
+	}
+	catch (...)
+	{
+		EndDialog (wnd, 0);
 		return TRUE;
 	}
 	return FALSE;
@@ -278,7 +266,7 @@ void plugins_removed ()
 		PostMessageW (active, WM_CLOSE, 0, 0);
 }
 
-void append_inspectors (HMENU menu, const std::string &name)
+static HMENU inspector_menu (const std::string &name)
 {
 	choices.clear ();
 	menu_generation = plugins::generation ();
@@ -288,7 +276,7 @@ void append_inspectors (HMENU menu, const std::string &name)
 				if (h.kind == RP_INSPECTOR)
 					choices.push_back ({ &p, &h, h.matches_name (name) });
 	if (choices.empty ())
-		return;
+		return nullptr;
 	std::sort (choices.begin (), choices.end (), [] (const choice &a, const choice &b)
 	{
 		if (a.match != b.match)
@@ -305,25 +293,38 @@ void append_inspectors (HMENU menu, const std::string &name)
 		std::replace (label.begin (), label.end (), L'&', L'_');
 		AppendMenuW (popup, MF_STRING, id++, label.c_str ());
 	}
+	return popup;
+}
+
+void append_inspectors (HMENU menu, const std::string &name)
+{
+	HMENU popup = inspector_menu (name);
+	if (!popup)
+		return;
 	AppendMenuW (menu, MF_POPUP | (g_extracting ? MF_GRAYED : 0u), (UINT_PTR) popup,
 		res_str (IDS_INSPECT).c_str ());
 }
 
-void show_inspector (size_t index, const std::string &path)
+/* Return the exit request to the outermost modal owner. */
+static bool run_inspector (HWND owner, size_t index, const std::string &path)
 {
-	if (index >= choices.size () || modal_open () || g_extracting)
-		return;
+	if (index >= choices.size () || active || g_extracting || menu_generation != plugins::generation ())
+		return false;
 	auto c = choices[index];
 	modal_scope hold;
 	session s {};
 	s.item = c.item;
+	s.path = path;
+	s.title = c.item->info.name;
+	if (c.entry->name != s.title)
+		s.title += " - " + c.entry->name;
 	s.generation = menu_generation;
 	try
 	{
 		if (std::find (loaded.begin (), loaded.end (), c.item) == loaded.end ())
 			loaded.push_back (c.item);
 		s.pending = plugins::inspect (*c.item, *c.entry, &s.job, path, s.generation);
-		dialog_box (IDD_INSPECT, g_main, inspect_proc, (LPARAM) &s);
+		dialog_box (IDD_INSPECT, owner, inspect_proc, (LPARAM) &s);
 	}
 	catch (const std::exception &e)
 	{
@@ -335,10 +336,37 @@ void show_inspector (size_t index, const std::string &path)
 		plugins::cancel (&s.job);
 		s.pending.wait ();
 	}
-	if (exit_requested)
-	{
-		exit_requested = false;
+	bool exiting = exit_requested;
+	exit_requested = false;
+	return exiting;
+}
+
+void show_inspector (size_t index, const std::string &path)
+{
+	if (!modal_open () && run_inspector (g_main, index, path))
 		PostMessageW (g_main, WM_CLOSE, 0, 0);
-	}
+}
+
+bool inspectors_enabled ()
+{
+	return std::any_of (packages.begin (), packages.end (), [] (const plugins::package &p)
+	{
+		return p.enabled && (p.info.capabilities & RP_CAP_INSPECTOR);
+	});
+}
+
+bool inspect_property (HWND owner, const std::string &path, UINT64 source)
+{
+	if (source != plugins::generation () || active)
+		return false;
+	HMENU menu = inspector_menu (path.substr (path.rfind ('/') + 1));
+	if (!menu)
+		return false;
+	RECT rc;
+	GetWindowRect (GetDlgItem (owner, IDC_PROPS_INSPECT), &rc);
+	int cmd = track_popup_menu (menu, TPM_RETURNCMD, rc.left, rc.bottom, owner);
+	DestroyMenu (menu);
+	return cmd >= IDM_INSPECT_BASE && source == plugins::generation ()
+		&& run_inspector (owner, cmd - IDM_INSPECT_BASE, path);
 }
 } // namespace mainwnd

@@ -1783,6 +1783,14 @@ distribution over all 256 byte values gives 8, and an empty file shows
 **No data**. High entropy alone cannot identify encryption or compression.
 A cancelled scan, read failure or size mismatch produces no complete report.
 
+**PE Inspector** ships in `plugins\pe`. Enable it in step 2. **PE Headers and
+Sections** shows PE32 or PE32+ header fields and a table of sections. **PE
+Data Directories** lists the directory entries, including unused slots.
+The certificate address is a file offset. Other addresses are relative
+virtual addresses (RVAs). A warning marks an invalid directory address or
+a non-printable section name. The plugin reads metadata without executing
+the file or following directory addresses.
+
 1. Place a trusted package in `plugins\<package>\` next to `FsRover.exe`.
    Each package has a UTF-8 `plugin.json`, its matching DLL and any private DLL
    dependencies. Use the same architecture as the running application.
@@ -1790,10 +1798,21 @@ A cancelled scan, read failure or size mismatch produces no complete report.
    the package, check its location and enable it for this session. A leading
    `!` indicates a problem. Select the entry to see the diagnostic.
 3. Right-click a single file and choose **Inspect** and the handler. The
-   plugin runs on demand. The dialog shows its report or an error. **Cancel**
-   asks it to stop at the next checkpoint. A blocking read may take time.
+   **Inspect** button in file properties opens the same menu. Opening
+   properties alone does not run a plugin. The dialog shows the report or
+   an error. **Cancel** requests a stop at the next checkpoint. A blocking
+   read may take time.
 4. Disable a package to stop new requests. Restart before updating or
    removing installed DLLs. Use `--no-plugins` to skip discovery entirely.
+
+Select a group or table on the left and a row on the right. **Copy selected**
+copies that row with tab separators. **Export JSON** saves the complete report
+as UTF-8. Ranges show a decimal file offset and byte count. Use **View hex**
+or double-click a range to highlight those bytes in the selected file. The
+title gives the hexadecimal start and exclusive end plus the byte count.
+A section links to its raw data. A directory links to its 8-byte header entry.
+Empty ranges and files of unknown length have no active links. Removing a
+source invalidates open reports and their linked hex views.
 
 **Trust the entire package before enabling it.** Native code runs inside
 FsRover with your account's access, including access to files outside the

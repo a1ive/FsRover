@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "report.h"
+#include <charconv>
 #include <cmath>
 #include <cstring>
 
@@ -10,6 +11,40 @@ rp_status rp_report_impl::finish () const
 
 namespace plugins
 {
+std::string display (const cell &v)
+{
+	switch (v.type)
+	{
+	case RP_TEXT:
+		return v.data;
+	case RP_BYTES:
+	{
+		std::string hex;
+		constexpr char digits[] = "0123456789ABCDEF";
+		for (unsigned char b : v.data)
+		{
+			hex += digits[b >> 4];
+			hex += digits[b & 15];
+		}
+		return hex;
+	}
+	case RP_TIME:
+	case RP_I64:
+		return std::to_string (v.integer);
+	case RP_F64:
+	{
+		/* Preserve small non-zero measurements and near-uniform entropy. */
+		char text[64];
+		auto result = std::to_chars (text, text + sizeof (text), v.real, std::chars_format::general);
+		return std::string (text, result.ptr);
+	}
+	case RP_RANGE:
+		return std::to_string (v.number) + " + " + std::to_string (v.length);
+	default:
+		return std::to_string (v.number);
+	}
+}
+
 namespace
 {
 void check (bool valid, rp_status error = RP_E_INVALID)
@@ -29,6 +64,22 @@ std::string copy (rp_report r, const char *text)
 	check (text != nullptr);
 	size_t length = strnlen (text, r->remaining + 1);
 	charge (r, length + 1);
+	/* JSON and the UI both require well-formed UTF-8. Reject overlong
+	   encodings, surrogate code points and truncated sequences. */
+	for (size_t i = 0; i < length;)
+	{
+		unsigned char c = text[i++];
+		if (c < 0x80)
+			continue;
+		check (c >= 0xc2 && c <= 0xf4);
+		unsigned n = c < 0xe0 ? 1 : c < 0xf0 ? 2 : 3;
+		check (n <= length - i);
+		unsigned char next = text[i];
+		check ((c != 0xe0 || next >= 0xa0) && (c != 0xed || next < 0xa0)
+			&& (c != 0xf0 || next >= 0x90) && (c != 0xf4 || next < 0x90));
+		while (n--)
+			check ((text[i++] & 0xc0) == 0x80);
+	}
 	return { text, length };
 }
 
@@ -166,3 +217,69 @@ rp_status RP_CALL end_table (rp_report r)
 const rp_report_api reports = { sizeof (rp_report_api), RP_ABI_1_0,
 	begin_group, field, end_group, begin_table, row, end_table };
 } // namespace plugins
+
+namespace
+{
+void quote (std::string &out, const std::string &text)
+{
+	constexpr char hex[] = "0123456789abcdef";
+	out += '"';
+	for (unsigned char c : text)
+	{
+		if (c < 32)
+		{
+			out += "\\u00";
+			out += hex[c >> 4];
+			out += hex[c & 15];
+		}
+		else
+		{
+			if (c == '"' || c == '\\')
+				out += '\\';
+			out += (char) c;
+		}
+	}
+	out += '"';
+}
+}
+
+/* Ordered records mirror the snapshot. A table's values name its columns.
+   Keep integers as strings, including the offset and length of a range. */
+std::string rp_report_impl::json () const
+{
+	static const char *const kinds[] = { "group", "field", "table", "row" };
+	static const char *const types[] = { "", "text", "u64", "i64", "f64", "bytes", "size", "time", "range" };
+	static const char *const levels[] = { "normal", "warning", "error" };
+	std::string out = "{\"records\":[";
+	for (const auto &r : records)
+	{
+		if (&r != &records.front ())
+			out += ',';
+		out += "{\"kind\":\"";
+		out += kinds[(unsigned) r.type];
+		out += "\",\"depth\":" + std::to_string (r.depth) + ",\"label\":";
+		quote (out, r.label);
+		out += ",\"values\":[";
+		for (const auto &v : r.values)
+		{
+			if (&v != &r.values.front ())
+				out += ',';
+			out += "{\"type\":\"";
+			out += types[v.type];
+			out += "\",\"severity\":\"";
+			out += levels[v.severity];
+			out += "\",\"value\":";
+			if (v.type == RP_RANGE)
+				out += "{\"offset\":\"" + std::to_string (v.number)
+					+ "\",\"length\":\"" + std::to_string (v.length) + "\"}";
+			else if (v.type == RP_F64)
+				out += plugins::display (v);
+			else
+				quote (out, plugins::display (v));
+			out += '}';
+		}
+		out += "]}";
+	}
+	out += "]}\n";
+	return out;
+}

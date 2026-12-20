@@ -27,12 +27,14 @@
 #include <string>
 
 #include "gui.h"
+#include "pluginstream.h"
 #include "resource.h"
 #include "strconv.h"
 
 namespace
 {
 
+UINT64 g_props_source;
 HWND g_props;	/* file properties dialog, null when closed */
 
 UINT g_seq_props;	/* pending seq per task; older results */
@@ -52,6 +54,8 @@ props_enable_hash_controls (HWND dlg, BOOL enabled)
 
 	for (int id : ids)
 		EnableWindow (GetDlgItem (dlg, id), enabled);
+	EnableWindow (GetDlgItem (dlg, IDC_PROPS_INSPECT), enabled && mainwnd::inspectors_enabled ()
+		&& g_props_source == plugins::generation ());
 }
 
 void
@@ -106,6 +110,8 @@ props_dlg_proc (HWND dlg, UINT msg, WPARAM wp, LPARAM)
 	case WM_INITDIALOG:
 	{
 		g_props = dlg;
+		SetDlgItemTextW (dlg, IDC_PROPS_INSPECT, (res_str (IDS_INSPECT) + L"...").c_str ());
+		EnableWindow (GetDlgItem (dlg, IDC_PROPS_INSPECT), mainwnd::inspectors_enabled ());
 		/* "name - Properties" so it is clear which file this is.  */
 		size_t cut = g_props_path.find_last_of ('/');
 		std::wstring name = widen (cut == std::string::npos ? g_props_path : g_props_path.substr (cut + 1));
@@ -122,6 +128,15 @@ props_dlg_proc (HWND dlg, UINT msg, WPARAM wp, LPARAM)
 	case WM_COMMAND:
 		switch (LOWORD (wp))
 		{
+		case IDC_PROPS_INSPECT:
+			if (!g_hashing)
+			{
+				if (mainwnd::inspect_property (dlg, g_props_path, g_props_source))
+					EndDialog (dlg, IDABORT);
+				else
+					props_enable_hash_controls (dlg, TRUE);
+			}
+			return TRUE;
 		case IDC_PROPS_CALC:
 			props_start_hash (dlg);
 			return TRUE;
@@ -149,13 +164,17 @@ props_dlg_proc (HWND dlg, UINT msg, WPARAM wp, LPARAM)
 void
 show_props (const std::string &path)
 {
+	g_props_source = plugins::generation ();
 	g_props_path = path;
 	g_hashing = false;
+	INT_PTR result;
 	{
 		modal_scope hold;
-		dialog_box (IDD_PROPS, g_main, props_dlg_proc, 0);
+		result = dialog_box (IDD_PROPS, g_main, props_dlg_proc, 0);
 	}
 	g_props = nullptr;
+	if (result == IDABORT)
+		PostMessageW (g_main, WM_CLOSE, 0, 0);
 }
 
 /* Task results for the dialog; stale or orphaned ones are dropped.  */

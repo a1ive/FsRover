@@ -49,6 +49,9 @@
     <ClCompile Include="plugindlg.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
+    <ClCompile Include="pluginreport.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
     <ClCompile Include="pluginhost.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
@@ -184,6 +187,9 @@
       <Filter>common</Filter>
     </ClInclude>
     <ClInclude Include="pluginhost.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="pluginreport.h">
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="pluginstream.h">

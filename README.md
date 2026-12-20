@@ -17,9 +17,11 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
 - Open nested and compressed disk images as virtual disks.
 - Inspect files with built-in properties, hashes, text, image, hex, and storage-map views.
 - Run trusted Inspector DLLs in the Windows GUI with the [experimental plugin SDK](sdk/rover_plugin.h).
-  Enable the bundled [Entropy Inspector](plugins/entropy/entropy.c) under **Settings → Plugins**
-  for the current session, then right-click a file and choose **Inspect → Entropy Inspector**
-  to measure Shannon entropy. Start with `--no-plugins` to skip discovery.
+  Enable [Entropy Inspector](plugins/entropy/entropy.c) or [PE Inspector](plugins/pe/pe.c)
+  under **Settings → Plugins** for this session. Choose **Inspect** from a file’s
+  context menu or properties to measure Shannon entropy or examine PE headers,
+  sections and data directories. Copy rows, export JSON or follow a file range
+  to the hex viewer. Start with `--no-plugins` to skip discovery.
   See [plugin setup](FsRover/help.md#inspector-plugins)
   and the [ABI design and roadmap](plugin.md).
 - Read S.M.A.R.T. health data from physical disks.

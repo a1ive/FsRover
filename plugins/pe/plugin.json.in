@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "org.fsrover.pe",
+  "name": "PE Inspector",
+  "version": "1.0.0",
+  "target": "windows-@ARCH@",
+  "module": "pe.dll",
+  "abi": { "major": 1, "min_minor": 0 },
+  "handlers": [
+    {
+      "id": "image", "name": "PE Headers and Sections", "kind": "inspector", "priority": 1,
+      "extensions": [".exe", ".dll", ".sys", ".efi", ".ocx", ".scr", ".cpl"],
+      "signatures": [{ "offset": 0, "hex": "4D5A" }]
+    },
+    {
+      "id": "directories", "name": "PE Data Directories", "kind": "inspector",
+      "extensions": [".exe", ".dll", ".sys", ".efi", ".ocx", ".scr", ".cpl"],
+      "signatures": [{ "offset": 0, "hex": "4D5A" }]
+    }
+  ]
+}

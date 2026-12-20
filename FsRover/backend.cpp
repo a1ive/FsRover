@@ -818,6 +818,11 @@ run_hash_file (const hash_file_task &task, UINT seq, backend_result *res)
 void
 run_read_chunk (const read_chunk_task &task, backend_result *res)
 {
+	if (task.source && task.source != source_generation.load ())
+	{
+		res->error = "Source changed";
+		return;
+	}
 	rover_file *f = rover_file_open (task.path.c_str ());
 
 	if (!f)

@@ -53,19 +53,17 @@ fail:
 	return out;
 }
 
-/* Save dialog for the raw image export.  DEFNAME seeds the name; the
-   ".img" extension is appended when the user types none.  */
-std::wstring
-pick_image_file (HWND owner, const std::wstring &defname)
+static std::wstring
+pick_output (HWND owner, const std::wstring &defname, const std::wstring &title,
+	     const std::wstring &filter, const wchar_t *ext)
 {
+	std::wstring pattern = std::wstring (L"*.") + ext;
 	IFileSaveDialog *dlg = nullptr;
 	IShellItem *item = nullptr;
 	wchar_t *path = nullptr;
 	FILEOPENDIALOGOPTIONS opts = 0;
 	std::wstring out;
-	std::wstring title = res_str (IDS_PICK_IMAGE);
-	std::wstring filter = res_str (IDS_FILTER_IMAGE);
-	COMDLG_FILTERSPEC types[] = { { filter.c_str (), L"*.img" } };
+	COMDLG_FILTERSPEC types[] = { { filter.c_str (), pattern.c_str () } };
 
 	if (FAILED (CoCreateInstance (CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS (&dlg))))
 		return {};
@@ -73,7 +71,7 @@ pick_image_file (HWND owner, const std::wstring &defname)
 		|| FAILED (dlg->SetOptions (opts | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT | FOS_PATHMUSTEXIST))
 		|| FAILED (dlg->SetTitle (title.c_str ()))
 		|| FAILED (dlg->SetFileTypes (ARRAYSIZE (types), types))
-		|| FAILED (dlg->SetDefaultExtension (L"img"))
+		|| FAILED (dlg->SetDefaultExtension (ext))
 		|| FAILED (dlg->SetFileName (defname.c_str ()))
 		|| FAILED (dlg->Show (owner))
 		|| FAILED (dlg->GetResult (&item))
@@ -87,6 +85,18 @@ fail:
 		item->Release ();
 	dlg->Release ();
 	return out;
+}
+
+std::wstring
+pick_image_file (HWND owner, const std::wstring &defname)
+{
+	return pick_output (owner, defname, res_str (IDS_PICK_IMAGE), res_str (IDS_FILTER_IMAGE), L"img");
+}
+
+std::wstring
+pick_report_file (HWND owner)
+{
+	return pick_output (owner, L"report.json", res_str (IDS_REPORT_JSON), L"JSON", L"json");
 }
 
 /* Open dialog for the File menu's "open image": any Windows file can be mounted.  */

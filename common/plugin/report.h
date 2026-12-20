@@ -25,6 +25,7 @@ struct record
 	std::vector<cell> values;
 };
 
+std::string display (const cell &value);
 extern const rp_report_api reports;
 }
 
@@ -37,4 +38,5 @@ struct rp_report_impl
 	size_t remaining = 16 * 1024 * 1024, count = 0;
 
 	rp_status finish () const;
+	std::string json () const;
 };

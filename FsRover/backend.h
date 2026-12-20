@@ -183,6 +183,7 @@ struct read_chunk_task
 	UINT64 offset = 0;
 	UINT length = 0;
 	UINT64 limit = BACKEND_SIZE_UNKNOWN;	/* logical EOF */
+	UINT64 source = 0;	/* nonzero for an Inspector link */
 };
 
 struct crypto_unlock_task

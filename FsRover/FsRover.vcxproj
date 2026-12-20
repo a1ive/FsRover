@@ -181,6 +181,7 @@
     <ClCompile Include="..\common\plugin\manifest.cpp" />
     <ClCompile Include="..\common\plugin\report.cpp" />
     <ClCompile Include="plugindlg.cpp" />
+    <ClCompile Include="pluginreport.cpp" />
     <ClCompile Include="pluginhost.cpp" />
     <ClCompile Include="backend.cpp" />
     <ClCompile Include="blake2\blake2s-ref.c" />
@@ -233,6 +234,7 @@
     <ClInclude Include="..\common\plugin\manifest.h" />
     <ClInclude Include="..\common\plugin\report.h" />
     <ClInclude Include="pluginhost.h" />
+    <ClInclude Include="pluginreport.h" />
     <ClInclude Include="pluginstream.h" />
     <ClInclude Include="backend.h" />
     <ClInclude Include="blake2\blake2-impl.h" />

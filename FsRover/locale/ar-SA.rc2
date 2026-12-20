@@ -139,6 +139,11 @@ BEGIN
 	IDS_MENU_SELECTION	"تحديد(&S)"
 	IDS_PLUGINS	"الملحقات"
 	IDS_INSPECT	"فحص"
+	IDS_REPORT_VALUE	"القيمة"
+	IDS_REPORT_WARN	"تحذير"
+	IDS_REPORT_ERROR	"خطأ"
+	IDS_REPORT_JSON	"تصدير JSON"
+	IDS_REPORT_UNSUPPORTED	"تنسيق غير مدعوم"
 	IDS_PLUGIN_ENABLE	"تمكين لهذه الجلسة"
 	IDS_PLUGIN_DISABLE	"تعطيل"
 	IDS_PLUGIN_LOCATION	"لاستخدام الملحقات، شغّل FsRover من قرص ثابت محلي خارج المجلد المؤقت."
@@ -348,7 +353,7 @@ END
 
 // File properties: libmagic description on top, hash calculator below
 // (layout borrowed from FileXRay's property page).
-IDD_PROPS DIALOGEX 0, 0, 227, 257
+IDD_PROPS DIALOGEX 0, 0, 227, 277
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "خصائص"
 FONT 9, "Segoe UI"
@@ -372,4 +377,5 @@ BEGIN
 	CONTROL		"", IDC_PROPS_PROGRESS, "msctls_progress32", WS_BORDER, 17, 143, 197, 10
 	LTEXT		"جاهز.", IDC_PROPS_STATUS, 17, 157, 197, 8
 	EDITTEXT	IDC_PROPS_RESULT, 17, 169, 197, 74, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+	PUSHBUTTON	"", IDC_PROPS_INSPECT, 7, 255, 213, 15
 END

@@ -139,6 +139,11 @@ BEGIN
 	IDS_MENU_SELECTION	"&Seleção"
 	IDS_PLUGINS	"Plugins"
 	IDS_INSPECT	"Inspecionar"
+	IDS_REPORT_VALUE	"Valor"
+	IDS_REPORT_WARN	"Aviso"
+	IDS_REPORT_ERROR	"Erro"
+	IDS_REPORT_JSON	"Exportar JSON"
+	IDS_REPORT_UNSUPPORTED	"Formato não compatível"
 	IDS_PLUGIN_ENABLE	"Ativar nesta sessão"
 	IDS_PLUGIN_DISABLE	"Desativar"
 	IDS_PLUGIN_LOCATION	"Para usar plugins, execute o FsRover em um disco fixo local fora da pasta temporária."
@@ -348,7 +353,7 @@ END
 
 // File properties: libmagic description on top, hash calculator below
 // (layout borrowed from FileXRay's property page).
-IDD_PROPS DIALOGEX 0, 0, 227, 257
+IDD_PROPS DIALOGEX 0, 0, 227, 277
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Propriedades"
 FONT 9, "Segoe UI"
@@ -372,4 +377,5 @@ BEGIN
 	CONTROL		"", IDC_PROPS_PROGRESS, "msctls_progress32", WS_BORDER, 17, 143, 197, 10
 	LTEXT		"Pronto.", IDC_PROPS_STATUS, 17, 157, 197, 8
 	EDITTEXT	IDC_PROPS_RESULT, 17, 169, 197, 74, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+	PUSHBUTTON	"", IDC_PROPS_INSPECT, 7, 255, 213, 15
 END
