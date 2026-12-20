@@ -1791,6 +1791,22 @@ virtual addresses (RVAs). A warning marks an invalid directory address or
 a non-printable section name. The plugin reads metadata without executing
 the file or following directory addresses.
 
+**EXIF Inspector** ships in `plugins\exif`. Enable it in step 2 and choose
+**Inspect → EXIF Inspector**. It reads JPEG APP1, classic TIFF, PNG eXIf and
+WebP EXIF. The overview lists available camera and exposure information,
+GPS coordinates in decimal degrees and links to the directories. Select
+**IFD0**, **Exif**, **GPS** or a thumbnail directory to see individual tags.
+**View hex** highlights the original value bytes, including an ASCII
+terminator when present. A directory pointer links to the pointer itself.
+
+The inspector keeps fractions and date strings as recorded. **(preview)**
+marks values longer than 256 bytes. For these, the report and JSON include
+only the first 256 bytes, while the file range covers the whole value.
+Private MakerNotes remain binary. Missing metadata and invalid structures
+produce different diagnostics. BigTIFF, HEIF and XMP-only metadata are
+outside this inspector’s scope. Check for GPS coordinates and device serial
+numbers before sharing an exported report.
+
 1. Place a trusted package in `plugins\<package>\` next to `FsRover.exe`.
    Each package has a UTF-8 `plugin.json`, its matching DLL and any private DLL
    dependencies. Use the same architecture as the running application.

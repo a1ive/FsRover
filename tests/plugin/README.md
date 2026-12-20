@@ -117,3 +117,47 @@ original x64 CliRover, x86 entropy DLL and x64 PE DLL bytes independently.
 5. Reopen a linked HEX view from file properties. Request exit on the main
    window and check that all three modal dialogs and the process terminate.
    Inspect `raw.exe` separately. Its failure must leave no rows or export action.
+
+## EXIF Inspector (P3)
+
+After Release x64, run `python tests/plugin/exif.py` in a non-elevated x64
+developer prompt with ExifRead 3.5.1. This Python package is test-only.
+For a local installation, run these commands from the repository root.
+
+```powershell
+python -m pip install --target build/p3-exif/deps ExifRead==3.5.1
+$env:PYTHONPATH = 'build/p3-exif/deps'
+python tests/plugin/exif.py
+```
+
+The first run downloads five test files into `build/p3-exif/samples` and
+verifies their pinned SHA-256 hashes. For offline use, put the files there
+under their original names. The samples come from
+[ianare/exif-samples](https://github.com/ianare/exif-samples/tree/5332a9cf0220e9c6c93f88a187daa90808051e10)
+(Canon_40D.jpg, GPS DSCN0010.jpg, Arbitro.tiff) and
+[Pillow test images](https://github.com/python-pillow/Pillow/tree/3c41c095064200a02672d89cc5ff629eaf4b0d4f/Tests/images)
+(exif.png and hopper_orientation_6.webp). They are used locally and excluded
+from distribution. The resulting reports contain the sample GPS metadata.
+
+The host reads members of `build/p3-exif/exif.tar` via the Release backend.
+ExifRead reads the separate originals. Compare tag offsets and lengths, text,
+integer and rational values, coordinates and thumbnail bounds. The script
+also tests synthetic envelopes, unsupported inputs, cyclic and deep IFDs,
+oversized counts, offsets outside the metadata chunk, zero denominators,
+bounded binary previews, short reads, cancellation, I/O errors, source
+removal and report quota failure. Results are in `build/p3-exif/reports.json`.
+
+### Windows GUI
+
+1. Run `build/x64/FsRover.exe --file build/p3-exif/exif.tar`, enable EXIF
+   Inspector and inspect Canon_40D.jpg. Check the overview and the IFD0 and
+   Exif tables. Export JSON and compare records against the script output.
+2. Check HEX highlights for Model (182 + 14), Orientation (72 + 2) and
+   ExposureTime (610 + 8). Check Orientation in exif.png (178984 + 2) and
+   hopper_orientation_6.webp (3668 + 2). Offsets and lengths here are decimal.
+3. Check the warning in denom.tif. Confirm that cycle.tif and none.jpg give
+   distinct errors and neither enables export.
+4. Inspect DSCN0010.jpg via properties. Jump to GPSLatitude (1064 + 24),
+   simulate the removal notification described above and check both windows
+   close. Inspect Arbitro.tiff through properties, jump to ImageWidth
+   (6410 + 2), then request exit from the main window.
