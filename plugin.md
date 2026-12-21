@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1 已接入实验性 Inspector，P2 已实现 [Entropy Inspector](plugins/entropy/entropy.c)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.0 尚未冻结。Viewer、DeviceTool、Linux 前端和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.0 尚未冻结。P4 计划由 Windows 宿主接入 WebView2 和 Shell Preview Handler，尚未实现。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -10,11 +10,15 @@
 
 ## 1. 用户操作与职责
 
-用户选中镜像中的 PDF，在“打开方式”中选择阅读器。宿主取得该文件的只读流，插件按需读取尾部索引和页面内容，宿主显示页面。选择“检查”可查看同一插件提供的文档属性。两项功能使用同一个模块，各有独立的处理器 ID、任务和生命周期。整个过程无需挂载或提取文件。
+用户选中镜像中的 PDF，在“打开方式”中选择 PDF Viewer。插件声明文档入口，宿主将只读逻辑流作为响应交给 WebView2，由内置 PDF 阅读器处理翻页、缩放和搜索。EPUB 插件使用同一窗口提供章节及关联资源。两者均无须挂载，FsRover 也不提取临时文件。
+
+“系统预览”调用 Windows Shell Preview Handler。优先交付只读流。仅支持路径的处理器可由用户另选“通过已有挂载预览”，前提是当前文件已有可核实的只读挂载路径。不可用时说明原因，保留 HEX、文本及原有提取入口。
 
 | 能力 | 入口与输入 | 返回给宿主的结果 | 首批用途 |
 |---|---|---|---|
-| Viewer | 文件菜单，单个逻辑 Stream | 可持续翻页的会话、页面尺寸、像素区域 | PDF、字体、Office |
+| Web Viewer（P4 拟新增） | 文件菜单，单个逻辑 Stream | 入口、资源元数据及按范围读取的内容 | PDF、EPUB |
+| 系统预览（Windows 宿主） | 文件菜单，流或显式选择的已有挂载路径 | Shell 处理器管理的预览子窗口 | RTF、具备相应处理器的 Office 文档等 |
+| 分页位图 Viewer（保留） | 文件菜单，单个逻辑 Stream | 页面尺寸、像素区域 | 字体、需要精确像素的文档 |
 | Inspector | 文件属性页或“检查”，单个逻辑 Stream | 分组、字段、表格和可定位的文件范围 | 熵分析、EXIF、PE、证书 |
 | DeviceTool | 设备树“诊断”，选中的 Device | 同一套结构化报告，支持重新查询 | SMART、NVMe 健康日志、经审核的厂商诊断 |
 
@@ -22,7 +26,7 @@
 
 - HEX、文本保留为内置入口。Markdown 还承担帮助显示，图片、文件属性、哈希和文件映射继续内置。可在宿主内部统一菜单注册，无需拆 DLL。
 - GRUB 负责文件系统、分区、卷管理、解密和过滤器。文件插件通过 SDK 只能取得所选对象，不接收密钥、任意路径打开接口或 GRUB 对象。
-- 第一版由宿主绘制报告和页面。交互式播放器、数据库编辑式界面等需要的原生子窗口扩展另行版本化。文件写回、挂载回调、设备配置、固件更新均不在范围内。
+- 宿主负责报告、位图绘制及预览容器。WebView2 和 Shell 的窗口、COM 对象均留在 Windows 宿主。交互式播放器、数据库编辑式界面等需要的原生子窗口扩展另行版本化。文件写回、挂载回调、设备配置、固件更新均不在范围内。
 - 缺少插件、依赖或配置时，现有浏览、提取、挂载、内置查看器仍可使用。提供禁用全部外部插件的启动选项，进入此模式时跳过发现和加载。
 
 ## 2. 宿主接入点
@@ -33,6 +37,8 @@
 | [查看结果分发](FsRover/main.cpp)、[HEX 缓存](FsRover/hexview.cpp) | 内置查看器分别核对请求序号 | 新任务按请求 ID 和窗口代次单独路由，避免逐个通知插件 |
 | [后端协议](FsRover/backend.h)、[分块读取](FsRover/backend.cpp) | `run_read_chunk` 每次打开、定位、读取、关闭，`backend_call` 为挂载等同步请求提供优先服务 | 新增普通优先级的流请求，复用后端文件对象，保留挂载服务机会 |
 | [Rover API](grub/rover/rover.h)、[线程守卫](grub/rover/guard.c) | 单一属主、禁止回调内重入，违规会终止进程 | SDK 不包含上述头文件，不导出 Rover API 函数表 |
+| [插件执行](FsRover/pluginhost.cpp)、[流状态](FsRover/pluginstream.h) | Inspector 使用调用栈上的流，后端按打开任务校验读权限 | Viewer 单独维护会话和逐次任务，供 Web 与 Shell 共用 |
+| [Dokan](FsRover/dokanfs.cpp)、[WinFsp](FsRover/winfspfs.cpp) | 处理器可能只接受路径 | 仅复用已存在且匹配的只读挂载，在预览期间持有挂载引用 |
 | [SMART](FsRover/smartdlg.cpp)、[构建开关](FsRover/build_config.h) | libcdi 直接访问设备，首次扫描可能耗时，现有实现缓存会话 | 将扫描和查询移到专用工作线程，保留设备匹配、刷新和可选依赖语义 |
 | [GTK 后端](GtkRover/backend.h)、[Windows CLI](CliRover/main.cpp)、[Linux CLI](LinuxRover/main.cpp) | GTK 使用工作队列，CLI 顺序调用，FUSE 单线程 | 共享注册、匹配、报告模型，分别适配线程调度 |
 
@@ -44,7 +50,7 @@ common/plugin/                  清单、注册表、匹配、流调度契约、
 FsRover/                        Win32 加载器、后端适配、菜单与绘制
 GtkRover/                       GTK 适配、主循环与绘制
 CliRover/  LinuxRover/          显式执行 Inspector，文本和 JSON 输出
-plugins/{entropy,exif,pdf,smart}/  独立构建、依赖与清单
+plugins/{entropy,pe,exif,pdf,epub,smart}/  独立构建、依赖与清单
 tests/plugin/                   ABI 兼容模块、错误注入、真实文件和前端回归
 ```
 
@@ -52,7 +58,7 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 
 ### 3.1 安装包与清单
 
-每个插件占用独立目录。以下示例为拟议的 Windows x64 安装包 `plugins/pdf/plugin.json`，同目录包含 `pdf.dll` 及其私有依赖。Linux 包改用对应目标和 SO 文件名。
+每个插件占用独立目录。以下示例为拟议的 Windows x64 安装包 `plugins/pdf/plugin.json`，同目录包含 `pdf.dll`。示例采用第 4.4 节拟议的 Web 扩展，当前宿主尚不接受。WebView2 Loader 由宿主提供。
 
 ```json
 {
@@ -60,31 +66,24 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
   "id": "org.fsrover.pdf",
   "name": "PDF",
   "version": "0.1.0",
-  "abi": { "major": 1, "min_minor": 0 },
+  "abi": { "major": 1, "min_minor": 1 },
   "target": "windows-x64",
   "module": "pdf.dll",
   "handlers": [
     {
-      "id": "pages",
+      "id": "document",
       "name": "PDF Viewer",
-      "kind": "viewer",
+      "kind": "web_viewer",
       "extensions": [".pdf"],
       "signatures": [{ "offset": 0, "hex": "255044462D" }],
       "priority": 50
-    },
-    {
-      "id": "properties",
-      "name": "PDF Properties",
-      "kind": "inspector",
-      "extensions": [".pdf"],
-      "priority": 0
     }
   ]
 }
 ```
 
 - 清单采用 UTF-8。顶层示例字段及每项的 `id/name/kind` 必填。ID 只允许小写 ASCII 字母、数字、点、下划线和连字符，长度 1～128 字节。插件 ID 全局唯一，处理器 ID 在模块内唯一。重复键、冲突 ID、错误类型和未知 schema 拒绝注册并记录原因。
-- `target` 首批取 `windows-x86`、`windows-x64`、`windows-arm64`、`linux-x64`，按宿主进程架构筛选。`version` 是发行版本字符串，`abi` 决定二进制兼容性。`kind` 取 `viewer`、`inspector`、`device_tool`。
+- `target` 首批取 `windows-x86`、`windows-x64`、`windows-arm64`、`linux-x64`，按宿主进程架构筛选。`version` 是发行版本字符串，`abi` 决定二进制兼容性。1.0 的 `kind` 取 `viewer`、`inspector`、`device_tool`。P4 拟追加 `web_viewer`。系统预览由宿主发现，不注册为 Rover 模块，不接受清单指定的 CLSID。
 - 文件处理器可声明扩展名和固定偏移签名，各自为候选提示，缺省均为空。扩展名含前导点，按 ASCII 忽略大小写匹配文件名后缀。任一签名逐字节相等即命中，前缀不足时该签名不命中。两者全空表示仅手动选择的通用处理器，如熵分析。设备处理器用 `device_kinds` 和 `buses` 限定范围，首版只接受 `["physical"]`，总线省略表示不限。`priority` 为 −100～100 的整数，默认 0。
 - 建议初始上限为每份清单 64 KiB、每模块 64 个处理器、每处理器 16 个签名。签名为非空偶数位十六进制，偏移为非负整数，整个范围须落在前 64 KiB。超限拒绝清单。未知的可选描述字段可忽略。
 
@@ -94,6 +93,7 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 2. 右键按元数据列候选，不同步读盘，不调用插件。用户发起预览或检查后，宿主按需异步读一次共享前缀。已知大小时不越过逻辑 EOF。读取失败与格式不匹配分别报告。
 3. 自动选择先考虑有扩展名或签名命中的处理器。已启用且可信的候选可按需加载并执行 `probe`。只有返回 `RP_OK` 时才读取输出参数 `score`，0 表示淘汰，1～100 表示置信度。探测失败或分值越界时排除该项并记录原因。未实现探测时按签名命中 80、仅扩展名命中 30 计。探测仅能读取借用的前缀和元数据，禁止另开流、扫描设备或弹窗。
 4. 用户明确指定的处理器优先，仍须通过权限、输入和平台检查。自动候选依次按有效用户偏好、置信度、优先级降序及完整 ID 字典序升序排列。仅在自动打开返回 `RP_E_UNSUPPORTED` 时尝试下一项。损坏、I/O 错误或取消直接报告，提供 HEX/文本入口。Inspector 由用户选择具体项目，避免打开属性时自动扫描整文件。
+5. P4 中 PDF、EPUB 优先列出已启用的对应 Web 插件。菜单单列“系统预览”。用户选择后显示候选处理器，确认具体处理器后才激活 COM 并检查可用的输入方式。RTF 可另列 Windows 自带处理器。禁止因插件失败自动把文件交给其他程序或从流切换为路径。只保存候选偏好，每次重新核对资格。
 
 ### 3.3 信任与加载策略
 
@@ -102,13 +102,15 @@ Windows 所有插件默认关闭，用户显式启用后仅在本次会话有效
 - Release 构建按平台先生成三个独立插件。GUI 项目的 `HashBundledPlugins` 只取显式标记的项目输出，对每个包的 `plugin.json` 和同名 DLL 原始字节分别求 SHA-256，生成中间文件 `bundled_plugins.inc` 并编入宿主。发布时须使用同一批产物，不能再单独重签、重排 JSON 或替换 DLL。
 - 提权时在解析清单前按包目录、文件名和摘要验证清单，随后检查 DLL。启用和首次加载前复核，令牌查询失败即拒绝。启用期间持有文件和路径各级目录句柄，拒绝重解析点。当前随包 DLL 无私有依赖，单个 DLL 上限 16 MiB，包内出现其他 DLL 即拒绝，依赖搜索仅指定 [`LOAD_LIBRARY_SEARCH_SYSTEM32`](https://learn.microsoft.com/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw)。引入私有依赖前须扩展构建摘要和加载策略。
 
+P4 首版仅在普通权限下开放两条预览路径。Web 插件沿用逐包启用，系统预览单独按会话启用，默认关闭。提权、无法确定权限或 `--no-plugins` 时均跳过两条路径的发现、初始化和激活，不改变现有随包 Inspector 的提权规则。
+
 加载前再次核对包、目标和路径。Windows 按绝对路径加载，限制依赖搜索范围。Linux 使用绝对路径和局部符号作用域，打包时核对依赖解析。模块初始化器在入口协商前就可能执行，因此信任检查必须先于加载。禁止在 DLL 入口、静态构造和析构中启动工作、调用宿主或访问设备。
 
 成功初始化后校验实际 ID、发行版本、处理器集合、类型、函数表和能力位。与清单冲突则整包拒绝，不保留部分注册。管理页记录模块、阶段、错误码和可读原因。日志默认不记录完整源路径、原始内容、密钥或设备序列号。首版禁用立即阻止新任务，更新和卸载需重启。
 
 ## 4. SDK 的 C ABI 定义
 
-以下各 `c` 代码块按出现顺序拼接，构成一份可独立检查语法的候选公共头文件。所有 `rp_` 和 `RP_` 名称属于 SDK。只查找名为 `rover_plugin_init` 的 C 符号，其余调用走函数表。插件构建定义 `RP_BUILD_PLUGIN`，宿主动态解析 `rp_init_fn`，无需导入库。
+本节各 `c` 代码块按出现顺序拼接，构成一份可独立检查语法的候选公共头文件。所有 `rp_` 和 `RP_` 名称属于 SDK。只查找名为 `rover_plugin_init` 的 C 符号，其余调用走函数表。插件构建定义 `RP_BUILD_PLUGIN`，宿主动态解析 `rp_init_fn`，无需导入库。
 
 ### 4.1 基础类型与状态
 
@@ -286,6 +288,10 @@ typedef struct rp_inspector_api {
 
 ### 4.4 Viewer 与页面渲染
 
+#### 4.4.1 分页位图接口（保留）
+
+`RP_VIEWER` 只描述由宿主绘制的页面。P4 暂缓 PDFium 和位图查看器的实现，WebView2 与 Shell 均不要求提供页数、页面尺寸或 `render`。
+
 ```c
 typedef struct rp_page {
 	RP_HEADER;
@@ -323,6 +329,23 @@ typedef struct rp_viewer_api {
 3. 双方校验页码、正宽高、页边界、`width × 4 ≤ stride`、`stride × height ≤ capacity` 及地址可表示性，乘加先检查溢出。行尾填充不得写入。建议每块最多 2048 × 2048 像素，按可见区域请求，缓存受总字节预算约束。
 4. 切页或缩放取消旧请求，按会话、页、DPI、区域及代次判定结果是否仍有效。缓冲仅在 `render` 调用内借用，失败或过期不显示。宿主负责翻页、滚动、缩放、复制和窗口消息。
 5. 关闭时先停止派发，等待在途调用返回，再对每个成功打开的会话调用一次 `close`。该函数释放会话及流引用，不能继续读取。插件不得持有 HWND、GTK 对象或已归还的像素指针。
+
+#### 4.4.2 Web Viewer 资源接口（P4 草案）
+
+拟在 ABI 1.1 增加 `RP_WEB_VIEWER`（4）、`RP_CAP_WEB_VIEWER`（0x08），在 `rp_handler` 的 `device_tool` 之后追加可选的 `const rp_web_viewer_api *web_viewer`。保留 1.0 前缀及 `viewer` 的原义。含 Web 处理器的包声明 `min_minor = 1`，旧宿主跳过整包。新宿主按第 4.7 节检查版本、长度、能力位与函数表，不读取旧描述符尾部。下表是待验证的调用约定，不属于本节的 1.0 头文件。
+
+| 操作 | 输入与输出 | 责任 |
+|---|---|---|
+| `open(module, id, job, stream, &view)` | 单一源文件，返回 `rp_view` | 校验格式并建立资源索引，需要后续读取时按第 4.2 节保留流 |
+| `get_entry(view, job, &entry)` | 返回入口的相对路径 | PDF 为 `document.pdf`，EPUB 为首章或目录 |
+| `get_resource(view, job, path, &info)` | 规范路径 → 会话内资源 ID、MIME、逻辑长度 | 仅允许本会话声明的资源，长度以解码后交付的字节计 |
+| `read_resource(view, job, id, offset, buffer, length, &got)` | 64 位 ID 与偏移，32 位长度和实际读取量 | 填充宿主缓冲，遵循 `read_at` 的上限、短读、EOF、溢出和取消规则 |
+| `close(view)` | 每次成功打开对应一次关闭 | 释放索引、解压缓存及流引用，禁止继续读取 |
+
+除 `close` 返回 `void` 外均返回 `rp_status`。`entry/info` 使用 `RP_HEADER`。输出字符串由插件保有至 `close`，宿主在工作线程上校验并复制后再投递。`path` 和读缓冲仅在本次调用中借用。资源 ID、长度和内容绑定会话及来源代次。首版只接收长度已知、可按偏移读取的资源，无法在预算内提供时返回 `UNSUPPORTED` 或 `LIMIT`。插件不构造 HTTP 头、不接收 URL、磁盘路径、`HWND` 或 COM 指针。
+
+- **PDF** 只暴露 `document.pdf`，MIME 为 `application/pdf`，读取直接转发至原始逻辑流。插件不解析页树。是否使用尾部索引、是否整份读取由实际阅读器决定。
+- **EPUB** 按 [EPUB 3.3](https://www.w3.org/TR/epub-33/) 从 ZIP 的 `META-INF/container.xml` 定位 OPF，按 manifest 建立资源表，按 spine 确定阅读顺序。插件生成受限的书内目录和前后章链接，由容器滚动显示，允许书内 XHTML、CSS、图片和字体的相对引用。禁用外部实体、脚本和远程资源。拒绝越界或重名条目，限制条目数、单项及累计解压量、压缩比和缓存。压缩条目可在预算内解压到内存，禁止整书落盘。首版不支持 DRM 和依赖脚本的内容。
 
 ### 4.5 DeviceTool 与设备服务
 
@@ -416,7 +439,7 @@ RP_EXPORT rp_status RP_CALL rover_plugin_init(uint32_t abi_version,
 #endif /* FSROVER_PLUGIN_H */
 ```
 
-- `locale` 为宿主界面语言标签，例如 `zh-CN`。默认按启动时语言选择文本。`jobs` 必备，`streams/reports/devices` 可为空。Viewer 需要流，Inspector 需要流与报告，DeviceTool 需要设备与报告。缺服务时过滤对应处理器，插件须能在缺少可选服务时完成纯描述注册。
+- `locale` 为宿主界面语言标签，例如 `zh-CN`。默认按启动时语言选择文本。`jobs` 必备，`streams/reports/devices` 可为空。分页位图 Viewer 需要流，Web Viewer 另需宿主的浏览器容器，Inspector 需要流与报告，DeviceTool 需要设备与报告。缺服务时过滤对应处理器，插件须能在缺少可选服务时完成纯描述注册。
 - `handler_count` 为 1～64。`get_handler` 按从 0 开始的索引枚举不可变描述符，越界返回 `INVALID`。每项仅与 `kind` 对应的函数表非空，该表中列出的函数全为必需。`probe` 对文件可选，对设备必须为空。`capabilities` 是全部处理器对应 `RP_CAP_*` 位的并集。回调中的 `id` 为模块内 ID。
 - 宿主在模块专属的串行工作队列中调用初始化、枚举、探测、执行、关闭和销毁，同一模块不并发。`module` 由插件管理，无状态实现可为空。各模块可以并行解析，GRUB 访问始终串行。设备直访问与文件解析有不同信任要求，首版将 libcdi 插件独立打包。
 - 宿主函数表及语言字符串有效至 `shutdown` 返回。插件元数据、描述符和函数表同样有效至该时刻。其余字符串默认 UTF-8、NUL 结尾、无内嵌 NUL，`author/description` 可为空指针。输入指针只在约定期间借用。跨模块输出使用调用者缓冲、同步复制或创建方提供的释放函数。宿主不会 `free` 插件对象。
@@ -424,17 +447,17 @@ RP_EXPORT rp_status RP_CALL rover_plugin_init(uint32_t abi_version,
 ### 4.7 版本与结构体大小协商
 
 1. 版本高 16 位为主版本，低 16 位为次版本。清单主版本不符或最低次版本高于宿主时跳过加载。入口参数和 `host->abi_version` 均为宿主最高支持版本。初始化不得依赖完整新结构才能读取公共的两个 `uint32_t` 字段。
-2. 宿主清零自己分配的 `rp_plugin_api`，填入 `struct_size = sizeof(rp_plugin_api)` 和最高版本。插件先保存容量并验证双方必要前缀，再选择双方支持的最高共同次版本。无交集返回 `RP_E_ABI`。1.0 各结构的必要前缀到本文列出的最后一个字段为止，可空字段也要占位。
+2. 宿主清零自己分配的 `rp_plugin_api`，填入 `struct_size = sizeof(rp_plugin_api)` 和最高版本。插件先保存容量并验证双方必要前缀，再选择双方支持的最高共同次版本。无交集返回 `RP_E_ABI`。1.0 各结构的必要前缀到本节 `c` 代码块中列出的最后一个字段为止，可空字段也要占位。
 3. 输入表由提供者填写实际可读长度和版本。输出结构由调用者先清零并填容量、版本，被调用者逐字段写入完整可容纳的部分，返回实际有效字节数及选定版本。不得用本地 `sizeof` 覆盖较小的调用者缓冲。`get_info`、`page_info` 同样遵循此规则。输出对象指针和普通标量无需头部。
 4. 对公共头部之后的任何字段 `f`，先验证表指针、主版本、协商次版本是否支持该字段以及 `struct_size >= RP_END(T, f)`，再读取并检查函数指针。输入表可以比协商版本新，只读共同前缀。次版本只能尾部追加可选字段。不得移动、复用旧字段、扩大内嵌联合体或改变旧语义。新增必需行为升主版本。
-5. 例如未来 1.1 在 `rp_host_api` 尾部追加可选日志函数。1.0 插件在 1.1 宿主上选择 1.0，忽略日志。兼容 1.0 的 1.1 插件在旧宿主上不得读取尾部。依赖日志才能工作的版本须声明 `min_minor = 1`。结构长度充足也不能绕过版本检查。
+5. 以拟议 Web 扩展为例，1.0 插件在 1.1 宿主上选择 1.0，宿主只检查 `rp_handler` 到 `device_tool` 的前缀。协商 1.1 且声明 `web_viewer` 的处理器必须包含有效的新字段。结构长度充足也不能绕过版本检查。
 6. 初始化失败由插件自行回滚，宿主不调用 `shutdown`。初始化成功须返回完整、可用的销毁入口。后续枚举或清单核对失败时，通过已验证的 `shutdown` 清理一次。若成功返回的表本身损坏，禁止调用未验证指针，将模块停用并保留至进程退出。
 
 ## 5. 调度、取消与退出
 
 ### 5.1 一次读取的执行顺序
 
-以下以 Windows PDF 翻页为例。箭头表示跨线程提交或完成通知。同步等待只发生在插件工作线程，结果通知不依赖 GUI 消息泵。
+以下以保留的分页位图接口为例。箭头表示跨线程提交或完成通知。P4 的 Web 与 Shell 请求见第 5.4～5.6 节，基于流的读取均使用普通优先级的后端队列。已有挂载路径沿用挂载回调及其调度策略。
 
 ```text
 GUI                         插件工作线程                 GRUB 属主线程
@@ -462,6 +485,8 @@ GUI                         插件工作线程                 GRUB 属主线程
 | `rp_job` | 每次调用独立，宿主写取消标志 | 回调返回即失效，进度通知仅携带复制值 |
 | `rp_stream` | 宿主持初始引用，Viewer 可增加引用 | 最后引用释放且在途请求归零后由后端关闭实际文件 |
 | `rp_view` | 插件在成功打开时创建 | 调用串行，宿主负责发起唯一一次关闭 |
+| 预览会话 | 宿主持有来源、窗口代次、活动任务及流；路径模式改持挂载引用 | 先撤销读权限，再排空请求，最后释放资源 |
+| `IStream` 及其克隆 | COM 引用计数，各自保存游标，引用可撤销的宿主状态 | 关闭后残留引用只能返回失效，不能再调用插件或访问来源 |
 | `rp_report`、`rp_device` | 单次运行由宿主借出 | 返回即失效，保留的快照由宿主拥有 |
 | `buffer`、`pixels` | 发起方分配并保证容量 | 同步调用返回即停止访问，禁止把借用地址放入异步结果 |
 
@@ -473,6 +498,44 @@ GUI                         插件工作线程                 GRUB 属主线程
 2. 退出时先停止新命令、取消任务、唤醒排队等待者。GUI 异步等待，不在后端停机后等待仍依赖它的插件。执行完 `close`、释放所有流、等待后端关闭文件并回收来源引用，之后再卸载相应设备。
 3. 仍有流引用或插件调用未返回时不得强制释放代码或共享内存。正常路径按初始化逆序调用 `shutdown`，回收工作线程，再停止 Rover 后端并结束进程。首版不提供热重载。
 4. 普通错误仅影响当前处理器。进程内崩溃可能终止整个宿主。启动禁用选项用于恢复。独立进程阶段才引入超时终止和单插件崩溃恢复。
+
+### 5.4 P4 会话与只读 IStream
+
+当前 [Inspector 执行路径](FsRover/pluginhost.cpp)在栈上创建 `rp_stream_impl`，[后端](FsRover/backend.cpp)要求 `job == stream->owner`。仅增加 `retain` 无法让后续请求合法使用已结束的打开任务。P4 保留 Inspector 的单次授权，为 Viewer 增加以下规则。
+
+1. 宿主为每次打开建立独立会话，绑定选中对象、来源代次和处理器。流状态由宿主持有，跨调用存活。每个操作创建独立 `job`，校验该任务仍有效且归属同一会话和流。跨会话、已返回的任务和失效代次均拒绝。Web 的每次资源调用与 Shell 的每次读各自使用新任务，均不缓存 `open` 的任务指针。取消一次请求不影响后续读取。
+2. Windows 宿主提供统一只读 `IStream` 适配器。Shell 读取选中文件，Web 读取指定资源或其子区间。`Read` 合并有进展的短读，按 `max_read` 拆分；`Seek` 校验 64 位有符号位移和基准，`Stat` 报告当前视图长度，`Clone` 复制游标后独立推进。写入和改长返回 `STG_E_ACCESSDENIED`。读满足请求时返回 `S_OK`，因 EOF 短读返回 `S_FALSE`，取消、来源失效和 I/O 故障返回失败 HRESULT，保留原始诊断。未知长度或缺少随机读时首版拒绝该流。
+3. 经 COM 正确封送或提供可跨线程访问的流。同步 `Read` 只在非 GUI 线程等待，工作队列按流串行化并发请求，避免多个游标同时进入后端。Web 资源读取由模块队列调用插件，Shell 流直接走宿主流队列。两者都不得在 GUI、COM 回调或插件中直接调用 GRUB，也不得把读取投回正在等待它的线程。
+4. 关闭、切换、卸载或进程异常时先撤销会话、取消排队和在途任务，完成挂起的回调并停止容器。排空实际读取后再调用插件 `close`、释放流或挂载引用。迟到的 COM 调用只接触已失效的宿主状态。GUI 继续处理消息，遵守第 5.3 节的后端停机顺序。
+
+### 5.5 WebView2 宿主
+
+宿主按 [WebView2 分发说明](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)使用 `Microsoft.Web.WebView2` SDK，拟静态链接 Loader，按需检测 Evergreen Runtime 和所需接口。缺失时仅禁用 Web 入口，不自动安装。按 [WebView2 线程模型](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/threading-model)在有消息泵的 STA 创建、调整和关闭控制器。
+
+1. 每个会话分配不可预测的独立 HTTPS 来源，如 `https://<随机值>.viewer.invalid/document.pdf`。先注册拦截规则，再导航到入口。无须监听本地端口。按来源、请求方法和插件资源表校验请求，统一解析相对路径并校验编码、目录边界、分隔符和别名。未知资源、越界路径和已撤销的会话须返回明确的错误响应，不能因未设置响应而回退到网络或宿主文件系统。
+2. `WebResourceRequested` 取得 deferral，将请求副本交给工作队列。回到所属 STA 复核代次，调用 `CreateWebResourceResponse` 设置响应，再完成 deferral。成功、失败、异常和关闭均须且只能完成一次。按[响应流约定](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2webresourceresponse)，完成前须确保整个响应区间可读，不能依赖之后向流追加数据。响应流独立保活，事件结束后仍可能收到读取。
+3. 仅支持 `GET` 与 `HEAD`。完整响应为 `200`，`HEAD` 无正文。对 `GET` 的合法单段字节范围返回 `206` 和 `Content-Range`，只暴露该区间；不可满足时返回 `416` 和 `bytes */总长度`。多段请求首版忽略 Range 并按完整响应处理。检查端点、后缀范围和长度溢出。由宿主生成准确的 `Content-Type`、`Content-Length`、`Accept-Ranges: bytes`、`Cache-Control: no-store` 和内联显示策略。不得把插件字符串直接拼入响应头。
+4. 按[安全指南](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security)限制顶层和子框架导航、外部子资源、新窗口、外部协议、下载及权限请求。关闭宿主对象和不需要的消息桥，对书内内容禁用脚本并设置 CSP。隐藏不需要的 PDF 保存、打印按钮，同时验证快捷键和菜单。工具栏隐藏不能代替访问控制。
+5. 使用独立[用户数据目录](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/user-data-folder)和 InPrivate 配置。关闭时注销事件、关闭控制器，待浏览器释放目录后清理，并处理异常退出残留。`no-store` 和 InPrivate 均不能证明明文从未落盘。若无法满足敏感来源的保密要求，禁用相应预览并说明原因。浏览器进程不隔离宿主内的 EPUB 解析代码。
+
+### 5.6 Windows Shell Preview Handler
+
+系统预览复用 [Shell 预览宿主机制](https://learn.microsoft.com/en-us/windows/win32/shell/preview-handlers)，不为各扩展名单独创建 Rover DLL。宿主遵循 [Preview Handler 调用约定](https://learn.microsoft.com/en-us/windows/win32/shell/building-preview-handlers)。
+
+1. 用户选择系统预览后，异步用 [`AssocQueryStringW`](https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-assocquerystringw)、`ASSOCSTR_SHELLEXTENSION` 和 `{8895b1c6-b41f-4c1c-a562-0d564250836f}` 查询扩展名对应的 CLSID。核对注册和信任策略，显示实际处理器和发布者信息（若可验证），在用户确认后复核 CLSID。仅用 `CLSCTX_LOCAL_SERVER` 激活 `IPreviewHandler`，允许系统代理 `prevhost.exe` 或处理器自己的本地服务器。失败时不退回加载进程内 DLL。进程外激活不保证低完整性、无缓存或无网络访问。
+2. 首选 `IInitializeWithStream::Initialize(stream, STGM_READ)`。查询流接口返回 `E_NOINTERFACE` 时再检查 `IInitializeWithFile`，据此提示用户可用的路径选项。已支持流但初始化、读取或预览失败时保留阶段和 HRESULT，不自动换路径。首版不构造虚拟 `IShellItem`。处理器可能自行缓存或另开文件，敏感来源按策略限制。
+3. 只有用户明确选择已有挂载时，才用新实例调用 `IInitializeWithFile::Initialize(path, STGM_READ)`。核对同一对象、逻辑视图、来源代次、Dokan/WinFsp 挂载实例及可见的只读路径。不能保证映射一致、挂载正在撤销或处理器看不到路径时拒绝。路径会暴露挂载命名空间，须在选择时说明。预览期间持有挂载引用，关闭后释放。不得自动挂载、提权、创建临时明文文件或向 Rover 插件提供真实路径。
+4. 用带消息泵的专用 STA 承担可能阻塞的 COM 调用，为处理器提供 `IObjectWithSite::SetSite` 所需的 `IPreviewHandlerFrame`，调用 `SetWindow`、`DoPreview`，转发 `SetRect`、焦点及加速键。关闭时 调用 `Unload`、`SetSite(nullptr)`，释放接口并销毁容器。处理器退出或无响应时停止投递，撤销流并报告失败，不强杀共享代理或用户的 Office 进程。
+
+**本机前期探测（普通权限 x64，非产品验收）**
+
+| 关联或显式候选 | `IInitializeWithStream` | `IInitializeWithFile` | 验证范围 |
+|---|---|---|---|
+| DOCX、RTF 默认 Word，XLSX 默认 Excel，PPTX 默认 PowerPoint | 不支持 | 支持 | 仅 COM 激活及接口查询，Word 16.0.17932.21222 |
+| PDF 默认 Microsoft PDF Previewer（Edge 159.0.4402.72） | 不支持 | 支持 | 仅 COM 激活及接口查询 |
+| 显式 Windows RTF Previewer | 支持 | 不支持 | 合成内存流 43 字节，`DoPreview` 成功，RichEdit 读回预期文字，`Unload` 成功 |
+
+该结果仅适用于本机所测版本。安装软件、注册关联、支持初始化接口和成功显示内容须分别验证。尚未验证实际镜像流、可见窗口、Office 挂载路径或其他平台。
 
 ## 6. 插件开发与验证示例
 
@@ -494,7 +557,7 @@ shutdown   释放本模块资源
 
 ## 7. 分阶段实施与验收
 
-P1 已提供 Windows 实验性基础，P2 已验证连续读取和报告语义，P3 已接入 PE、EXIF 结构化检查和 HEX 联动，P4 验证长寿命 Viewer，P5 验证设备访问。P6 复用已验证的接口，P7 独立演进。每阶段保留可禁用的新路径，达到替换条件前保留原有入口。
+P1 已提供 Windows 实验性基础，P2 已验证连续读取和报告语义，P3 已接入 PE、EXIF 结构化检查和 HEX 联动，P4 验证长寿命会话、Web 文档和系统预览，P5 验证设备访问。P6 复用已验证的接口，P7 独立演进。每阶段保留可禁用的新路径，达到替换条件前保留原有入口。
 
 ### P1　SDK、管理器与后端桥接
 
@@ -565,11 +628,45 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 - 优先实现 EXIF 或 PE Inspector。接入属性页、组、表、警告、复制、JSON 导出与逻辑范围跳转。限制解析深度、表长度和报告总量。
 - 对照独立工具核实真实文件的字段与偏移。验证截断、非法偏移、异常计数、嵌套超限、无元数据和同一模块多个处理器的情况。在真实 GUI 中检查 HEX 位置和长度，确认切换来源后旧链接失效。
 
-### P4　PDF Viewer
+### P4　Windows 文档查看与系统预览
 
-- 确定渲染库并记录来源、版本、许可证、平台产物及更新方式。实现打开、尾部索引读取、分页、缩放、分块渲染、取消和缓存。首版对需要未提供功能的文档明确报告不支持，不静默生成临时明文文件。
-- 覆盖多页、旋转、透明、超大页面、损坏和受口令保护的 PDF，比较独立阅读器的页数、尺寸和代表性页面。分别测量首次可见页面、重复翻页、后端打开次数及峰值内存。连续缩放、关闭和卸载时不得显示旧像素或遗留流。
-- 进程内原型限定为受信任包与受控样本。面向不可信文档默认开放复杂解码器前评估 P7 隔离条件。
+目标是在镜像内直接阅读 PDF、EPUB，并按本机能力使用系统预览。先使用受信任的包与受控样本。P4.1 完成后，Web 路线（P4.2～P4.4）与 Shell 路线（P4.5～P4.6）可独立推进、启用和验收。P4.6 是可选兼容功能。分页位图、自动单文件挂载及临时提取不在 P4 范围内。
+
+#### P4.0　验证底层行为
+
+- 在独立 Windows 原型中用虚拟 HTTPS、内存流和受控大文件比较完整响应与 Range。记录 Runtime 版本、请求区间、首屏前实际读取字节、首次可见时间、重复翻页耗时、各进程峰值内存及正常和异常退出后的磁盘残留。不能用 `NavigationCompleted` 或成功设置响应代替可见首屏。
+- 对照第 5.6 节重测处理器及版本，区分关联发现、进程外激活、接口支持、初始化和实际显示。记录未安装、仅路径和已注册但激活失败的情况。
+- 若 WebView2 整份读取或内存开销超过预算，明确可接受的文件上限及超限提示，再决定支持范围。无法限制外部访问或满足缓存策略时收紧适用来源。两条路线分别记录继续或暂缓的依据。
+
+#### P4.1　会话、任务与共享流
+
+- 实现第 5.4 节的会话授权、调度与 `IStream`。用实际镜像对照独立提取的内容和哈希，覆盖乱序、短读、EOF、克隆并发、超过 4 GiB 的偏移、越界、慢速定位及失败注入。记录后端打开次数和读取量。
+- 验证跨会话借用、重用过期任务、切换文件、取消单次读、延迟释放、来源移除及同名重挂。与目录操作和挂载读取交错时 GUI 保持响应，关闭后无在途任务或文件引用。回归 P1～P3 的 Inspector 限制。
+
+#### P4.2　Web 宿主与资源协议
+
+- 同步 SDK、清单解析、处理器校验、菜单与 WebView2 容器。用测试模块验证新旧宿主协商、入口与资源读取、`200/206/416`、`HEAD`、并发子资源、失效请求和关闭中的 deferral。
+- 验证跨会话 URL、路径穿越、外部资源、脚本、下载和权限限制。覆盖 Runtime 缺失、浏览器进程失败、无插件、提权和全局禁用。核对 Loader、SDK 来源、版本、许可、更新方式、三架构构建及发布包。
+
+#### P4.3　PDF Viewer 插件
+
+- 接入 `org.fsrover.pdf/document`。用镜像中的多页、旋转、透明、超大页面、损坏和口令保护样本验证翻页、缩放、搜索、选择及失败提示。与独立阅读器对照可见页码、方向及代表性页面，记录无法从内置阅读器取得的指标。
+- 复测 P4.0 的首屏、读取量、缓存及内存指标。连续缩放、切换、关闭和卸载不得串页或遗留流。按实测声明支持范围，不以实现 Range 推断按需读取。
+
+#### P4.4　EPUB Viewer 插件
+
+- 用同一资源接口实现 EPUB 阅读。对照独立阅读器验证目录、章节顺序、前后跳转、滚动、相对链接、中文、图片、样式和嵌入字体。
+- 用缺失 OPF、损坏 ZIP、重复路径、解压超限、外链、脚本和 DRM 样本验证拒绝或受限显示，核对缓存回收、跨书隔离和关闭时的解压取消。
+
+#### P4.5　Shell 流式预览
+
+- 接入系统预览入口、进程外激活、STA 容器和只读流。先用镜像中的真实 RTF 验证 Windows RTF Previewer，覆盖默认关联被 Word 接管时的手动选择。按实际可用处理器补测其他格式。
+- 验证真实内容、窗口缩放、焦点、键盘、切换、关闭、处理器异常和退出。对仅路径、无处理器、权限拒绝及失效来源给出明确诊断，无隐式文件提取。
+
+#### P4.6　复用已有只读挂载（可选）
+
+- 分别验证 Dokan、WinFsp 下的实际 Office 文档和 PDF。记录进程可见性、文件锁、写入拒绝、卸载协商、处理器关闭后解锁及同盘符复用。未挂载、挂载功能关闭或视图不一致时，保留流式入口，禁止误开其他文件。
+- 按处理器、版本、格式和挂载后端记录实际显示结果。某项未通过时只停用该组合，不把接口探测计为路径预览成功。
 
 ### P5　SMART DeviceTool
 
@@ -579,22 +676,23 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 ### P6　GTK 与 CLI
 
-- 在 [CMake](CMakeLists.txt) 接入 SO 与共用代码，保持 GTK 可选。GtkRover 适配页面和结构化报告。CliRover、LinuxRover 拟提供 `--inspect <插件ID/处理器ID>` 与 `--json`，沿用现有输入路径语法。仅显式检查命令加载模块，普通列目录和 FUSE 启动不触发插件。
+- 在 [CMake](CMakeLists.txt) 接入 SO 与共用代码，保持 GTK 可选。GtkRover 先适配结构化报告。Web 资源接口可另行评估 WebKitGTK，未提供对应容器时过滤处理器。Shell 预览限 Windows，分页位图按实际实现接入。CliRover、LinuxRover 拟提供 `--inspect <插件ID/处理器ID>` 与 `--json`，沿用现有输入路径语法。仅显式检查命令加载模块，普通列目录和 FUSE 启动不触发插件。
 - 对同一真实镜像及嵌套文件比较 Windows 与 Linux 的结构化数据、状态和偏移。CLI 成功返回 0，失败返回非零，诊断走 stderr，JSON 只在成功时写完整结果。分别验证 Linux CLI、GTK 交互和受影响的挂载路径。未安装 GTK 时仍可构建 CLI。
 
 ### P7　独立进程与后续扩展
 
-- 为复杂解析器增加独立宿主。由子进程在本地实现同一 SDK 函数表，IPC 只传带长度、版本、请求 ID 和对象代次的消息。通过受限 ID 代理流与取消，分块传报告，受限共享缓冲传像素。禁止序列化 C 指针、函数地址或整个本机结构体。
+- 为复杂解析器增加独立宿主。由子进程在本地实现同一 SDK 函数表，IPC 只传带长度、版本、请求 ID 和对象代次的消息。通过受限 ID 代理流与取消，分块传报告和 Web 资源，受限共享缓冲传像素。WebView2 和 Shell 的进程模型均不能替代此处对 Rover 插件的隔离。禁止序列化 C 指针、函数地址或整个本机结构体。
 - 父进程校验消息类型、长度、范围、对象归属和资源预算。另行配置低权限、文件及网络访问限制。子进程崩溃、超时、非法响应或提前退出应只终止本会话，释放流和共享缓冲，主窗口与其他插件仍能使用。单独验证限制是否实际生效。
-- 原生 Win32/GTK 子窗口、配置服务和需要真实路径的 `materialize` 均另设可选扩展，不占用 1.0 必需字段。临时文件方案须明确用户授权、解密内容策略、配额、权限、正常及异常退出清理后再开放。
+- 由 Rover 插件直接创建的原生 Win32/GTK 子窗口、配置服务和需要真实路径的 `materialize` 均另设可选扩展，不占用 1.0 必需字段。临时文件方案须明确用户授权、解密内容策略、配额、权限、正常及异常退出清理后再开放。
 
 ## 8. 发布与 ABI 冻结条件
 
 | 检查项 | 允许标记完成的证据 |
 |---|---|
-| ABI | P1～P5 的三类实际模块均能脱离宿主源码，使用 SDK 及各自的依赖独立编译。Windows 三架构和 Linux x64 分别保存结构大小、对齐、字段偏移和导出清单。执行新旧宿主与插件交叉加载。若 Linux 接入尚未验证，只标记 Windows 范围 |
+| ABI | Inspector、DeviceTool 和 Web Viewer 分别用实际模块脱离宿主源码独立编译，按协商版本验证。Shell 属宿主功能。未验证的分页位图接口保留草案标记，不以 Web 或 Shell 验收替代。Windows 三架构和 Linux x64 分别保存结构大小、对齐、字段偏移和导出清单。执行新旧宿主与插件交叉加载。若 Linux 接入尚未验证，只标记 Windows 范围 |
 | 构建与发布 | Windows Release x64、x86、ARM64 零警告零错误。管理与挂载开关组合、无插件、缺可选依赖及解压后 ZIP 均核对。Linux 分别记录 CMake Release、CLI 和可用的 GTK 目标 |
 | 真实路径 | 记录输入来源、文件哈希、独立参照、前端、架构、设备或镜像类型与复现步骤。将合成测试、GUI 交互、实际挂载、实盘结果和远程 CI 分开报告 |
+| P4 预览 | 分别列出 WebView2 Runtime、Shell CLSID 与版本、输入方式、可见内容、读取量、缓存和关闭结果。注明哪些项目仅探测接口。未评估 P7 隔离前不默认向不可信文档开放复杂解析器 |
 | 失败恢复 | 加载失败不影响基础浏览，拒绝越权入口，取消、重复开关、卸载和退出不遗留请求及文件引用。独立进程隔离只在 P7 验收后声明 |
 | 文档与维护 | 随实现同步 SDK 示例、README、GUI 帮助、翻译、第三方许可和验证记录。冻结时发布头文件、清单规范、兼容矩阵与变更记录，后续每次变更运行旧二进制回归 |
 
