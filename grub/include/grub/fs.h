@@ -116,6 +116,11 @@ struct grub_fs
   /* Whether blocklist installs have a chance to work.  */
   int blocklist_install;
 #endif
+
+	/* Optional native path lookup for filesystems with volume-specific
+	   name comparison. Return metadata without opening file contents. */
+	grub_err_t (*fs_stat) (grub_device_t device, const char *path,
+			      struct grub_dirhook_info *info);
 };
 typedef struct grub_fs *grub_fs_t;
 

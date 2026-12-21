@@ -185,11 +185,31 @@ and case-insensitive lookup, missing files, I/O/OOM propagation and tree loops.
 It compares sequential and random sparse reads with an independent byte array,
 checks cached-hole boundaries, container-table growth/reset, and sorted
 compression ranges with gaps, overlap and missing bitmaps. Metadata-node cases
-check fixed reads for 4 through 64 KiB clusters and two discontiguous pairs of
-4 KiB clusters with a continuation supplied by the node header. The combined
-probe runs 172,693 checks, including sorting lengths 0 through 130 with
-ordered, reversed, duplicate and 64-bit extreme keys. An insertion-sort oracle
-checks the order, and record tags check that sorting preserves every payload.
+check single-cluster fixed records and fragmented 16 KiB pages with a
+continuation supplied by the node header. An independent bit-at-a-time CRC
+implementation generates the reference digests.
+
+Recovery cases cover direct and indirect checkpoint lists, malformed offsets,
+bad checksums, mismatched schemas, backup superblocks and both table copies.
+Container cases exercise unaligned physical bases, short mappings, a unit split
+over two backing ranges, blocklist offsets and a damaged compressed unit.
+Integrity cases check CRC-32C and CRC-64/NVME against known values, read across
+unit boundaries and corrupt bytes outside a partial read within the same unit.
+
+Stream cases exercise simple keys on a newer volume, external attributes,
+resident and nonresident valid data lengths, stale allocations, explicit holes,
+tombstones, EFS markers, malformed rows and unsupported layouts. They check
+both returned bytes and blocklist flags, including queries across the valid
+data boundary. Layer cases join out-of-order fragments and check parent data,
+masked extents, digest offsets after splitting, blocklist output, missing parents,
+cycles and inconsistent counts. A resident value spans two external leaves.
+Name cases cover invalid UpCase mappings, surrogate pairs, case-sensitive
+directories, exact matches and ambiguous aliases.
+
+The combined probe runs 172,818 checks, including sorting
+lengths 0 through 130 with ordered, reversed, duplicate and 64-bit extreme
+keys. An insertion-sort oracle checks the order, and record tags check that
+sorting preserves every payload.
 
 ```sh
 gcc-13 -std=gnu2x -g -O1 -Wall -Wextra -Werror \
@@ -216,9 +236,9 @@ Check the symbol list as well as the compile result; `-ffreestanding` alone
 does not prohibit calls to hosted library functions.
 
 These in-memory cases cover lookup and range handling. Use `fs_review.py` with
-real ReFS media for listing, extraction and hash checks. Filename lookup can
-fall back to enumeration when a key cannot be compared or indexed lookup
-misses; include non-ASCII names and different letter case in media tests.
+real ReFS media for listing, extraction and hash checks. Test both listing
+and extraction with non-ASCII case variants to exercise the native metadata
+lookup and the file open path. An indexed miss falls back to enumeration.
 
 
 ## GRUB synchronization regressions

@@ -80,16 +80,89 @@ node(unsigned block, const char *sig, unsigned oid, int v1)
 	else
 	{
 		memcpy(p, sig, 4);
+		put32(p + 4, 2);
 		put64(p + 0x20, block);
 		put64(p + 0x48, oid);
 	}
+	if (oid == 2 || oid == 4)
+	{
+		put32(p + (v1 ? 0x30 : 0x50), 0x28);
+		put32(p + (v1 ? 0x3C : 0x5C), 0xE030);
+	}
+}
+
+/* Independent bit-at-a-time CRC oracle for signed mock pages and data. */
+static grub_uint64_t
+test_crc(int wide, const unsigned char *p, unsigned n)
+{
+	grub_uint64_t crc = wide ? ~(grub_uint64_t) 0 : 0xFFFFFFFFU;
+	unsigned i;
+
+	while (n--)
+	{
+		crc ^= *p++;
+		for (i = 0; i < 8; i++)
+			crc = (crc >> 1) ^ ((crc & 1) ? (wide ? 0x9A6C9329AC4BC9B5ULL : 0x82F63B78U) : 0);
+	}
+	return wide ? ~crc : (grub_uint32_t) ~crc;
+}
+
+static void
+page_ref(unsigned char *p, int v1, grub_uint64_t addr, unsigned block)
+{
+	unsigned off = v1 ? 8 : 32;
+	grub_uint64_t crc = test_crc(v1, media + block * block_size, block_size);
+
+	memset(p, 0, off + 16);
+	put64(p, addr);
+	p[off + 2] = v1 ? 2 : 1;
+	p[off + 3] = 8;
+	put32(p + off + 4, v1 ? 8 : 4);
+	put64(p + off + 8, crc);
+}
+
+static void
+seal_fixed(unsigned block, int v1, int checkpoint)
+{
+	unsigned char *p = media + block * block_size;
+	unsigned pos = (v1 ? 0x30 : 0x50) + (checkpoint ? 8 : 0x28);
+	unsigned len = v1 ? 24 : 48;
+
+	put32(p + pos, 0x400);
+	put32(p + pos + 4, len);
+	memset(p + 0x400, 0, len);
+	page_ref(p + 0x400, v1, block, block);
+}
+
+static void
+mock_container(unsigned block, unsigned oid)
+{
+	unsigned char *p = media + block * block_size, *t = p + 0x78, *e = t + 64;
+
+	node(block, "MSB+", oid, 0);
+	put32(p + 0x50, 0x28);
+	put32(p + 0x5C, 0xE0C0);
+	put32(t, 0x24);
+	put32(t + 16, 0x200);
+	put32(t + 20, 1);
+	put32(t + 32, 0x204);
+	put32(t + 0x200, 64);
+	put32(e, 128);
+	put32(e + 4, 16 | (16U << 16));
+	e[10] = 32;
+	put32(e + 12, 96);
+	put64(e + 16, 2);
+	put64(e + 24, 1ULL << 32);
+	put64(e + 32, 2);
+	put32(e + 32 + 0x4C, 1);
+	put64(e + 120, 128);
 }
 
 static void
 fixture(unsigned major, unsigned minor, unsigned seq0, unsigned seq1)
 {
 	int v1 = major == 1;
-	unsigned h = v1 ? 0x30 : 0x50, i;
+	unsigned h = v1 ? 0x30 : 0x50, i, sum = 0;
 
 	memset(media, 0, sizeof(media));
 	memset(reads, 0, sizeof(reads));
@@ -103,41 +176,63 @@ fixture(unsigned major, unsigned minor, unsigned seq0, unsigned seq1)
 	put32(media + 0x24, 32);
 	media[0x28] = (unsigned char) major;
 	media[0x29] = (unsigned char) minor;
+	put32(media + 0x14, 0x58);
+	put64(media + 0x18, sizeof(media) / 512);
+	put64(media + 0x40, 1U << 26);
+	for (i = 3; i < 0x58; i++)
+		if (i != 22 && i != 23)
+			sum = (((sum >> 1) | (sum << 15)) + media[i]) & 65535;
+	put32(media + 0x14, 0x58 | (sum << 16));
 	node(30, "SUPB", 0, v1);
 	put32(media + 30 * block_size + h + 0x20, 0x100);
 	put32(media + 30 * block_size + h + 0x24, 2);
 	put64(media + 30 * block_size + 0x100, 40);
 	put64(media + 30 * block_size + 0x108, 44);
+	seal_fixed(30, v1, 0);
+	if (!v1)
+		mock_container(50, 0xB);
 	for (i = 0; i < 2; i++)
 	{
 		unsigned char *p = media + (40 + 4 * i) * block_size;
 		node(40 + 4 * i, "CHKP", 0, v1);
 		put64(p + h + 0x10, i ? seq1 : seq0);
-		put32(p + (v1 ? 0x58 : 0x90), 1);
-		if (!v1 && minor >= 12)
+		put32(p + h + 4, major | (minor << 16));
+		put32(p + (v1 ? 0x58 : 0x90), v1 ? 6 : 13);
+		/* Deliberately include an indirect 3.11 and a direct 3.12. */
+		unsigned base = v1 ? 0x5C : 0x94;
+		if (!v1 && (minor == 11 || minor >= 14))
 		{
+			put32(p + 0x78, 0x200);
 			put32(p + 0x94, 0x100);
-			put32(p + 0x100, 0x180);
+			put32(p + 0x98, 52);
+			base = 0x100;
 		}
-		else
-			put32(p + (v1 ? 0x5C : 0x94), 0x180);
-		put64(p + 0x180, 60 + 4 * i);
+		put32(p + base, 0x180);
 		node(60 + 4 * i, "MSB+", REFS_OID_OBJECT_TABLE, v1);
+		if (!v1)
+			put64(media + (60 + 4 * i) * block_size + 0x20, 16384 + 60 + 4 * i);
+		page_ref(p + 0x180, v1, (v1 ? 0 : 16384) + 60 + 4 * i, 60 + 4 * i);
+		if (!v1)
+		{
+			put32(p + base + 7 * 4, 0x200);
+			page_ref(p + 0x200, 0, 50, 50);
+		}
+		seal_fixed(40 + 4 * i, v1, 1);
 	}
 }
 
 static int
 mount_case(const char *name, unsigned want, grub_err_t error)
 {
-	struct grub_disk disk = {0};
+	struct grub_disk disk = { .log_sector_size = 9, .total_sectors = sizeof(media) / 512 };
 	struct grub_refs_data *data = grub_refs_mount(&disk);
-	int ok = want ? data && data->obj_table[0] == want && !grub_errno
+	int ok = want ? data && (data->obj_table.block[0] & 0xFFF) == want && !grub_errno
 		: !data && grub_errno == error;
 
 	checks++;
 	if (!ok)
 		fprintf(stderr, "FAIL %s: root=%llu error=%u\n", name,
-			(unsigned long long) (data ? data->obj_table[0] : 0), grub_errno);
+			(unsigned long long) (data ? (data->obj_table.block[0] & 0xFFF) : 0), grub_errno);
 	if (data)
 		grub_refs_unmount(data);
 	return ok;
@@ -148,7 +243,8 @@ cache_case(void)
 {
 	struct grub_disk disk = {0};
 	struct grub_refs_data data = {0};
-	struct grub_refs_map_entry entry = {0};
+	struct grub_refs_compact compact = { .ranges = 1, .part = {{0, 1}} };
+	struct grub_refs_map_entry entry = { .compact = &compact };
 	struct grub_refs_compression_range range = {0};
 	unsigned char packed[64], plain[32];
 	grub_uint32_t ends[] = {0, 0};
@@ -168,8 +264,8 @@ cache_case(void)
 	data.cluster_shift = 14;
 	data.linear_limit = 128;
 	data.bpc_mask = 1023;
-	data.compression_unit_size = 32;
-	data.compression_format = REFS_COMPRESSION_LZ4;
+	compact.unit = 32;
+	compact.format = REFS_COMPRESSION_LZ4;
 	data.compressed_buf = packed;
 	data.plain_buf = plain;
 	range.plain_size = 64;
@@ -195,6 +291,7 @@ cache_case(void)
 	data.bpc_shift = 10;
 	data.map = &entry;
 	data.map_len = 1;
+	data.linear_limit = 0;
 	data.compression = &range;
 	data.compression_len = 1;
 	grub_file_progress_hook = count_hook;
@@ -206,10 +303,12 @@ cache_case(void)
 	if (grub_refs_read_data(&data, 2048, 0, sizeof(output), output, other_hook, &callbacks)
 		|| callbacks || disk.read_hook || disk.read_hook_data)
 		goto done;
+	data.linear_limit = 128;
 	if (grub_refs_read_data(&data, 1, 0, sizeof(output), output, other_hook, &callbacks)
 		|| callbacks != sizeof(output) || disk.read_hook || disk.read_hook_data)
 		goto done;
 	fail_block = 1; fail_read = reads[1] + 1; injected = GRUB_ERR_READ_ERROR;
+	data.linear_limit = 128;
 	if (grub_refs_read_data(&data, 1, 0, sizeof(output), output, other_hook, &callbacks)
 		!= GRUB_ERR_READ_ERROR || disk.read_hook || disk.read_hook_data)
 		goto done;
@@ -234,10 +333,13 @@ int main(void)
 		fixture(major, minor, 2, 2); ok &= mount_case("equal sequence", 60, 0);
 		fixture(major, minor, 1, 2);
 		put64(media + 44 * block_size + 0x180, 0);
+		seal_fixed(44, major == 1, 1);
 		ok &= mount_case("newer root missing", 60, 0);
 		fixture(major, minor, 1, 2);
 		put64(media + 40 * block_size + 0x180, 0);
+		seal_fixed(40, major == 1, 1);
 		put64(media + 44 * block_size + 0x180, 0);
+		seal_fixed(44, major == 1, 1);
 		ok &= mount_case("both roots missing", 0, GRUB_ERR_BAD_FS);
 		fixture(major, minor, 1, 2);
 		fail_block = 44; fail_read = 1; injected = GRUB_ERR_READ_ERROR;

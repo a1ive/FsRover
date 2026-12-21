@@ -244,12 +244,46 @@ supported WOF files are exposed as regular files.
 **Supported versions:** ReFS 1.x and ReFS 3.x.
 
 **Container compression:** ReFS 3.14 compacted containers using LZ4, LZ4QAT,
-or Zstandard are read transparently.
+or Zstandard are read transparently. A compressed unit can span multiple
+storage ranges. Blocklist reports the ranges that hold the unit.
+
+**Recovery and integrity**
+
+Rover checks the boot record, superblock, checkpoints and tree pages it reads.
+It can use backup superblocks, an older valid checkpoint, and secondary
+object and container tables on 3.x volumes. Recovery is read-only.
+
+Rover verifies checksums on compressed units when present. For files with
+supported integrity checksums, even a partial read verifies each complete
+unit it touches. ReFS 1.x uses CRC-64 per 16 KiB block. With the default
+integrity type, ReFS 3.x uses CRC-32C per 4 KiB on 4 KiB clusters and
+CRC-64 per 16 KiB on 64 KiB clusters. A checksum mismatch stops the read.
+Blocklist reads metadata only and does not verify file contents.
+
+**File contents and names**
+
+Rover joins split data attributes and reads the current version of a layered
+file. A newer extent takes precedence over inherited data. An explicit hole,
+tombstone or unwritten extent hides older bytes. Blocklist follows the same
+rules. A gap or overlap in an attribute, a missing parent or a cycle in the
+active chain prevents opening the file.
+
+An exact filename takes precedence. In a case-sensitive directory the spelling
+must match exactly. In other directories Rover accepts a unique match ignoring
+case and uses the volume's UpCase table to compare non-ASCII names. If the
+table is unavailable, use the exact spelling of a non-ASCII name.
 
 **Not supported:**
 
-- alternate data streams (ADS);
-- reparse-point target resolution;
+- EFS decryption and browsing historical file snapshots
+- alternate data streams (ADS) and reparse-point target resolution
+- other file integrity algorithms and cluster sizes for checksummed data
+
+Reads and extraction preserve the file size. Unwritten extents, holes,
+tombstones and bytes beyond the valid data length read as zeros. Blocklist
+shows these ranges as `ZERO` and reports `UNWRITTEN` when the allocation can
+be mapped or `HOLE` for a hole or tombstone. Rover refuses to open files with
+unknown extent flags or an unrecognized file record schema.
 
 #### Windows registry hive — `regfs`
 

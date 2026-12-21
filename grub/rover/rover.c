@@ -688,6 +688,18 @@ struct stat_ctx
 	rover_stat_t *st;
 };
 
+static void
+stat_from_info (rover_stat_t *st, const struct grub_dirhook_info *info)
+{
+	st->is_dir = info->dir ? 1 : 0;
+	st->is_symlink = info->symlink ? 1 : 0;
+	st->mtime_set = info->mtimeset ? 1 : 0;
+	st->mtime = info->mtimeset ? info->mtime : 0;
+	st->size = info->sizeset ? info->size : ROVER_SIZE_UNKNOWN;
+	st->inode_set = info->inodeset ? 1 : 0;
+	st->inode = info->inodeset ? info->inode : 0;
+}
+
 static int
 stat_dir_hook (const char *filename, const struct grub_dirhook_info *info, void *data)
 {
@@ -702,13 +714,7 @@ stat_dir_hook (const char *filename, const struct grub_dirhook_info *info, void 
 		return 0;
 
 	ctx->found = 1;
-	ctx->st->is_dir = info->dir ? 1 : 0;
-	ctx->st->is_symlink = info->symlink ? 1 : 0;
-	ctx->st->mtime_set = info->mtimeset ? 1 : 0;
-	ctx->st->mtime = info->mtimeset ? info->mtime : 0;
-	ctx->st->size = info->sizeset ? info->size : ROVER_SIZE_UNKNOWN;
-	ctx->st->inode_set = info->inodeset ? 1 : 0;
-	ctx->st->inode = info->inodeset ? info->inode : 0;
+	stat_from_info (ctx->st, info);
 	return 1;
 }
 
@@ -770,6 +776,17 @@ rover_stat (const char *path, rover_stat_t *st)
 		goto fail;
 	}
 
+	if (fs->fs_stat)
+	{
+		struct grub_dirhook_info info = { 0 };
+
+		grub_errno = fs->fs_stat (dev, fs_path, &info);
+		if (grub_errno)
+			goto fail;
+		stat_from_info (st, &info);
+		goto have_info;
+	}
+
 	ctx.name = sep + 1;
 	ctx.found = 0;
 	ctx.st = st;
@@ -789,6 +806,7 @@ rover_stat (const char *path, rover_stat_t *st)
 		goto fail;
 	}
 
+have_info:
 	if (!st->is_dir && !st->is_symlink && st->size == ROVER_SIZE_UNKNOWN)
 	{
 		file = grub_file_open (path, GRUB_FILE_TYPE_GET_SIZE | GRUB_FILE_TYPE_NO_DECOMPRESS);
