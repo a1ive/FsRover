@@ -147,6 +147,7 @@ BEGIN
 	IDS_PLUGIN_ENABLE	"Enable for this session"
 	IDS_PLUGIN_DISABLE	"Disable"
 	IDS_PLUGIN_LOCATION	"Run FsRover from a local fixed drive outside the temporary folder to use plugins."
+	IDS_PLUGIN_ADMIN	"Administrator mode only allows plugins bundled with this build that pass SHA-256 verification."
 	IDS_PLUGIN_TRUST	"Enable only trusted plugins. Native code runs with your permissions and can access files outside the image."
 	IDS_MENU_SETTINGS	"Se&ttings"
 	IDS_MENU_FS_ENCODING	"File name &encoding"

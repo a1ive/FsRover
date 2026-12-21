@@ -2,7 +2,7 @@
 
 **状态**　Windows P1 已接入实验性 Inspector，P2 已实现 [Entropy Inspector](plugins/entropy/entropy.c)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.0 尚未冻结。Viewer、DeviceTool、Linux 前端和进程隔离仍在计划中。冻结条件见第 8 节。
 
-**试用**　构建 Windows Release 解决方案或解压完整发布包，以普通用户启动。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
+**试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
 **信任边界**　首版仅运行受信任的本机 DLL / SO。进程内插件与宿主共享权限、地址空间和崩溃风险。只读 API 约束合规插件，不能隔离任意原生代码。管理员会话尤其需要限制加载来源。
 
@@ -97,7 +97,10 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 
 ### 3.3 信任与加载策略
 
-默认只启用随发行包安装的可信插件。额外安装需要显式启用，更新包须重新核对信任。管理员会话仅允许受保护安装位置的已批准模块及依赖，不从当前目录、所浏览镜像、挂载点、临时目录或普通用户可写目录发现模块。清单中的 ID 和路径检查不能证明来源可信。
+Windows 所有插件默认关闭，用户显式启用后仅在本次会话有效。普通权限允许用户自行信任第三方包。提权时仅允许同一构建随附的 Entropy、PE、EXIF 包。程序目录须位于本地固定磁盘的非临时位置。便携版依赖可信的主程序和构建环境，SHA-256 用于确认插件与构建时的文件一致，不能验证主程序本身的发布者。
+
+- Release 构建按平台先生成三个独立插件。GUI 项目的 `HashBundledPlugins` 只取显式标记的项目输出，对每个包的 `plugin.json` 和同名 DLL 原始字节分别求 SHA-256，生成中间文件 `bundled_plugins.inc` 并编入宿主。发布时须使用同一批产物，不能再单独重签、重排 JSON 或替换 DLL。
+- 提权时在解析清单前按包目录、文件名和摘要验证清单，随后检查 DLL。启用和首次加载前复核，令牌查询失败即拒绝。启用期间持有文件和路径各级目录句柄，拒绝重解析点。当前随包 DLL 无私有依赖，单个 DLL 上限 16 MiB，包内出现其他 DLL 即拒绝，依赖搜索仅指定 [`LOAD_LIBRARY_SEARCH_SYSTEM32`](https://learn.microsoft.com/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw)。引入私有依赖前须扩展构建摘要和加载策略。
 
 加载前再次核对包、目标和路径。Windows 按绝对路径加载，限制依赖搜索范围。Linux 使用绝对路径和局部符号作用域，打包时核对依赖解析。模块初始化器在入口协商前就可能执行，因此信任检查必须先于加载。禁止在 DLL 入口、静态构造和析构中启动工作、调用宿主或访问设备。
 
@@ -497,7 +500,7 @@ P1 已提供 Windows 实验性基础，P2 已验证连续读取和报告语义�
 
 当前实现由 [Windows 管理器](FsRover/pluginhost.cpp)、[GUI](FsRover/plugindlg.cpp)、[后端](FsRover/backend.cpp) 和 [共用模型](common/plugin) 组成。以下限制适用于 P1。
 
-- 暂无预批准包。仅从本地固定磁盘、临时目录外的程序目录发现 `plugins/<目录>/plugin.json`。提权会话不加载插件。启用仅限本次会话，按需加载前重新核对清单和 DLL 集合。关闭入口不会热卸载。
+- 仅从本地固定磁盘、临时目录外的程序目录发现 `plugins/<目录>/plugin.json`。提权会话采用第 3.3 节的随包校验策略。启用仅限本次会话，按需加载前重新核对清单和 DLL 集合。关闭入口不会热卸载。
 - Windows 模块名使用 ASCII 字母、数字、点、下划线或连字符，以 `.dll` 结尾。最多扫描 256 个包，每包最多 128 个 DLL。仅 Inspector 可执行，手动选择时扩展名匹配项优先。P1 以文本显示报告，P3 起使用结构化视图。
 - 单个模态对话框绑定本次选择、任务与来源代次。各模块各有串行工作线程，文件仅由后端打开一次。卸载或设备移除保守地使所有旧流失效。单次最多读取 1 MiB，复用现有底层缓存。Inspector 返回前必须归还额外引用。跨调用持有流留给 P4。
 - [独立回归测试](tests/plugin/run.py)覆盖以下验收项。版本兼容通过模拟的次版本与哨兵验证，未知长度通过隐藏真实文件的大小提示验证。

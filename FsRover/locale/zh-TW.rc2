@@ -147,6 +147,7 @@ BEGIN
 	IDS_PLUGIN_ENABLE	"本次工作階段啟用"
 	IDS_PLUGIN_DISABLE	"停用"
 	IDS_PLUGIN_LOCATION	"若要使用外掛程式，請從本機固定磁碟上的非暫存目錄執行 FsRover。"
+	IDS_PLUGIN_ADMIN	"系統管理員模式僅允許使用本版本隨附且通過 SHA-256 驗證的外掛程式。"
 	IDS_PLUGIN_TRUST	"請僅啟用可信的外掛程式。原生程式碼具有與您相同的權限，可以存取映像檔以外的檔案。"
 	IDS_MENU_SETTINGS	"設定(&T)"
 	IDS_MENU_FS_ENCODING	"檔案名稱編碼(&E)"

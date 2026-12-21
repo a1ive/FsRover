@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <windows.h>
 #include "pluginhost.h"
+#include "cng_hash.h"
 #include "strconv.h"
 #include <algorithm>
 #include <condition_variable>
@@ -27,7 +28,9 @@ struct handle
 	HANDLE file;
 	explicit handle (const std::wstring &path, bool directory = false)
 	{
-		file = CreateFileW (path.c_str (), directory ? FILE_READ_ATTRIBUTES : GENERIC_READ,
+		/* Metadata-only opens do not prevent directory renames. */
+		DWORD access = directory ? FILE_READ_ATTRIBUTES | FILE_TRAVERSE : GENERIC_READ;
+		file = CreateFileW (path.c_str (), access,
 			FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT
 			| (directory ? FILE_FLAG_BACKUP_SEMANTICS : 0), nullptr);
 		BY_HANDLE_FILE_INFORMATION info {};
@@ -83,17 +86,49 @@ std::string read_json (const std::wstring &dir)
 	return s;
 }
 
-bool normal_token ()
+/* A failed token query must never grant the more permissive policy. */
+bool bundled_only ()
 {
 	HANDLE token;
 	TOKEN_ELEVATION elevation {};
 	DWORD length;
 	if (!OpenProcessToken (GetCurrentProcess (), TOKEN_QUERY, &token))
-		return false;
-	bool ok = GetTokenInformation (token, TokenElevation, &elevation, sizeof (elevation), &length)
-		&& !elevation.TokenIsElevated;
+		throw std::runtime_error ("Cannot query process token");
+	BOOL ok = GetTokenInformation (token, TokenElevation, &elevation, sizeof (elevation), &length);
 	CloseHandle (token);
-	return ok;
+	if (!ok)
+		throw std::runtime_error ("Cannot query token elevation");
+	return elevation.TokenIsElevated != 0;
+}
+
+struct bundled_file
+{
+	const wchar_t *package, *name;
+	const char *sha256;
+};
+
+constexpr bundled_file bundled[] = {
+#include <bundled_plugins.inc>
+};
+
+void verify_digest (const std::wstring &dir, const std::wstring &name, const std::string &bytes)
+{
+	auto folder = dir.substr (dir.rfind (L'\\') + 1);
+	for (auto &file : bundled)
+		if (folder == file.package && name == file.name)
+		{
+			cng_hash h;
+			UCHAR digest[32];
+			if (!cng_open (h, BCRYPT_SHA256_ALGORITHM)
+				|| BCryptHashData (h.hash, (PUCHAR) bytes.data (), (ULONG) bytes.size (), 0) < 0
+				|| BCryptFinishHash (h.hash, digest, sizeof (digest), 0) < 0)
+				throw std::runtime_error ("SHA-256 unavailable");
+			if (_stricmp (file.sha256, hex_bytes (digest, sizeof (digest)).c_str ()))
+				throw std::runtime_error (name == L"plugin.json"
+					? "Bundled manifest SHA-256 mismatch" : "Bundled DLL SHA-256 mismatch");
+			return;
+		}
+	throw std::runtime_error ("Administrator mode requires a bundled plugin");
 }
 
 std::set<std::wstring> libraries (const std::wstring &dir)
@@ -106,6 +141,23 @@ std::set<std::wstring> libraries (const std::wstring &dir)
 		names.insert (data.cFileName);
 	});
 	return names;
+}
+
+/* Shipped inspectors are self-contained. Never add their directory to
+   the dependency search path, even after checking the current DLL set. */
+void verify_dll (const std::wstring &dir, const std::wstring &name, HANDLE file)
+{
+	if (libraries (dir) != std::set<std::wstring> { name })
+		throw std::runtime_error ("Unexpected or missing DLL in bundled package");
+	LARGE_INTEGER size;
+	/* Bound discovery work even if a package contains a huge file. */
+	if (!GetFileSizeEx (file, &size) || size.QuadPart <= 0 || size.QuadPart > 16 * 1024 * 1024)
+		throw std::runtime_error ("Invalid bundled DLL size");
+	std::string bytes ((size_t) size.QuadPart, '\0');
+	DWORD got;
+	if (!ReadFile (file, bytes.data (), (DWORD) bytes.size (), &got, nullptr) || got != bytes.size ())
+		throw std::runtime_error ("Cannot read bundled DLL");
+	verify_digest (dir, name, bytes);
 }
 
 uint32_t RP_CALL cancelled (rp_job job)
@@ -162,10 +214,11 @@ const rp_job_api jobs = { sizeof (rp_job_api), RP_ABI_1_0, cancelled, progress, 
 std::vector<package> discover (const std::wstring &root)
 {
 	std::vector<package> packages;
-	if (!normal_token () || GetFileAttributesW (root.c_str ()) == INVALID_FILE_ATTRIBUTES)
+	if (GetFileAttributesW (root.c_str ()) == INVALID_FILE_ATTRIBUTES)
 		return packages;
 	try
 	{
+		bool restricted = bundled_only ();
 		handle pinned (root, true);
 		enumerate (root + L"\\*", [&] (const auto &data)
 		{
@@ -179,13 +232,20 @@ std::vector<package> discover (const std::wstring &root)
 			{
 				handle folder (p.directory, true);
 				p.json = read_json (p.directory);
+				if (restricted)
+					verify_digest (p.directory, L"plugin.json", p.json);
 				p.info = parse_manifest (p.json);
 				if (p.info.target != target)
 					p.problem = "Wrong target architecture";
 				else if (!(p.info.capabilities & RP_CAP_INSPECTOR))
 					p.problem = "No Inspector (P1)";
 				else
-					handle dll (p.directory + L"\\" + widen (p.info.module));
+				{
+					auto name = widen (p.info.module);
+					handle dll (p.directory + L"\\" + name);
+					if (restricted)
+						verify_dll (p.directory, name, dll.file);
+				}
 			}
 			catch (const std::exception &e) { p.problem = e.what (); }
 		});
@@ -211,6 +271,7 @@ class module
 	manifest info;
 	std::set<std::wstring> dlls;
 	std::deque<handle> pins;
+	const bool restricted = bundled_only ();
 	rp_host_api host {};
 	rp_plugin_api api {};
 	HMODULE library = nullptr;
@@ -222,12 +283,26 @@ class module
 	std::thread thread;
 	std::string failure;
 
+	void verify ()
+	{
+		if (restricted != bundled_only () || read_json (dir) != json
+			|| (!restricted && libraries (dir) != dlls))
+			throw std::runtime_error ("Package changed or access denied");
+		if (restricted)
+		{
+			verify_digest (dir, L"plugin.json", json);
+			handle image (path);
+			verify_dll (dir, widen (info.module), image.file);
+		}
+	}
+
 	void load ()
 	{
-		if (!normal_token () || read_json (dir) != json || libraries (dir) != dlls)
-			throw std::runtime_error ("Package changed or access denied");
-		library = LoadLibraryExW (path.c_str (), nullptr,
-			LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+		verify ();
+		DWORD flags = LOAD_LIBRARY_SEARCH_SYSTEM32;
+		if (!restricted)
+			flags |= LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR;
+		library = LoadLibraryExW (path.c_str (), nullptr, flags);
 		if (!library)
 			throw std::runtime_error ("LoadLibraryEx: " + std::to_string (GetLastError ()));
 		auto address = GetProcAddress (library, "rover_plugin_init");
@@ -381,15 +456,28 @@ public:
 	module (const package &p, const std::string &language) : dir (p.directory),
 		path (dir + L"\\" + widen (p.info.module)), json (p.json), locale (language), info (p.info)
 	{
-		pins.emplace_back (dir.substr (0, dir.rfind (L'\\')), true);
+		if (restricted)
+		{
+			/* LoadLibraryEx reopens by name. Pin each path component from the
+			   local drive down and reject junctions before opening the image. */
+			if (dir.size () < 4 || dir[1] != L':' || dir[2] != L'\\'
+				|| GetDriveTypeW (dir.substr (0, 3).c_str ()) != DRIVE_FIXED)
+				throw std::runtime_error ("Bundled plugins require a fixed local drive");
+			for (size_t i = dir.find (L'\\', 3); i != dir.npos; i = dir.find (L'\\', i + 1))
+				pins.emplace_back (dir.substr (0, i), true);
+		}
+		else
+			pins.emplace_back (dir.substr (0, dir.rfind (L'\\')), true);
 		pins.emplace_back (dir, true);
 		pins.emplace_back (dir + L"\\plugin.json");
 		pins.emplace_back (path);
-		dlls = libraries (dir);
-		for (auto &name : dlls)
-			pins.emplace_back (dir + L"\\" + name);
-		if (!normal_token () || read_json (dir) != json)
-			throw std::runtime_error ("Package changed or access denied");
+		if (!restricted)
+		{
+			dlls = libraries (dir);
+			for (auto &name : dlls)
+				pins.emplace_back (dir + L"\\" + name);
+		}
+		verify ();
 		host = { sizeof (host), RP_ABI_1_0, locale.c_str (), &jobs, &streams, &reports, nullptr };
 		thread = std::thread ([this] { loop (); });
 	}

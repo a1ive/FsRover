@@ -182,7 +182,9 @@
     <ClCompile Include="..\common\plugin\report.cpp" />
     <ClCompile Include="plugindlg.cpp" />
     <ClCompile Include="pluginreport.cpp" />
-    <ClCompile Include="pluginhost.cpp" />
+    <ClCompile Include="pluginhost.cpp">
+      <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="backend.cpp" />
     <ClCompile Include="blake2\blake2s-ref.c" />
     <ClCompile Include="blake2\blake2sp-ref.c">
@@ -233,6 +235,7 @@
     <ClInclude Include="..\sdk\rover_plugin.h" />
     <ClInclude Include="..\common\plugin\manifest.h" />
     <ClInclude Include="..\common\plugin\report.h" />
+    <ClInclude Include="cng_hash.h" />
     <ClInclude Include="pluginhost.h" />
     <ClInclude Include="pluginreport.h" />
     <ClInclude Include="pluginstream.h" />
@@ -272,6 +275,24 @@
     <Image Include="FsRover.ico" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\plugins\entropy\entropy.vcxproj">
+      <Project>{B58256D7-7346-458A-9320-FCDF93DE4298}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <BundledPlugin>entropy</BundledPlugin>
+    </ProjectReference>
+    <ProjectReference Include="..\plugins\pe\pe.vcxproj">
+      <Project>{768C60F5-07CF-4437-89D5-8E63FB2D8DE4}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <BundledPlugin>pe</BundledPlugin>
+    </ProjectReference>
+    <ProjectReference Include="..\plugins\exif\exif.vcxproj">
+      <Project>{F5607FDD-4DB3-447E-8BD0-79B53B06AAB3}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <BundledPlugin>exif</BundledPlugin>
+    </ProjectReference>
     <ProjectReference Include="..\grub\grub.vcxproj">
       <Project>{430bee0d-4066-42b9-bbc8-5fff43a75ad3}</Project>
     </ProjectReference>
@@ -303,6 +324,24 @@
     <Import Project="..\packages\YY.NuGet.Import.Helper.1.0.2\build\native\YY.NuGet.Import.Helper.targets" Condition="Exists('..\packages\YY.NuGet.Import.Helper.1.0.2\build\native\YY.NuGet.Import.Helper.targets')" />
     <Import Project="..\packages\YY-Thunks.1.2.3\build\native\YY-Thunks.targets" Condition="Exists('..\packages\YY-Thunks.1.2.3\build\native\YY-Thunks.targets')" />
   </ImportGroup>
+  <!-- Only explicitly referenced release packages can enter the compiled table.
+       Never enumerate the (possibly shared) deployment directory. -->
+  <Target Name="HashBundledPlugins" BeforeTargets="ClCompile" DependsOnTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <BundledFile Include="$(OutDir)plugins\%(ProjectReference.BundledPlugin)\plugin.json;$(OutDir)plugins\%(ProjectReference.BundledPlugin)\%(ProjectReference.BundledPlugin).dll"
+                   Condition="'%(ProjectReference.BundledPlugin)'!=''">
+        <Package>%(ProjectReference.BundledPlugin)</Package>
+      </BundledFile>
+    </ItemGroup>
+    <GetFileHash Files="@(BundledFile)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="BundledDigest" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(IntDir)bundled_plugins.inc" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="@(BundledDigest->'{ L&quot;%(Package)&quot;, L&quot;%(Filename)%(Extension)&quot;, &quot;%(FileHash)&quot; },')" />
+    <ItemGroup>
+      <FileWrites Include="$(IntDir)bundled_plugins.inc" />
+    </ItemGroup>
+  </Target>
   <Target Name="CopyLibcdi" AfterTargets="Build" Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'=='1' and Exists('$(LibcdiRuntimeSource)')">
     <Copy SourceFiles="$(LibcdiRuntimeSource)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true">
       <Output TaskParameter="CopiedFiles" ItemName="LibcdiRuntimeCopiedFiles" />

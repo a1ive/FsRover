@@ -1810,7 +1810,7 @@ numbers before sharing an exported report.
 1. Place a trusted package in `plugins\<package>\` next to `FsRover.exe`.
    Each package has a UTF-8 `plugin.json`, its matching DLL and any private DLL
    dependencies. Use the same architecture as the running application.
-2. Restart FsRover without elevation. Choose **Settings → Plugins**, select
+2. Restart FsRover. Choose **Settings → Plugins**, select
    the package, check its location and enable it for this session. A leading
    `!` indicates a problem. Select the entry to see the diagnostic.
 3. Right-click a single file and choose **Inspect** and the handler. The
@@ -1833,8 +1833,16 @@ source invalidates open reports and their linked hex views.
 **Trust the entire package before enabling it.** Native code runs inside
 FsRover with your account's access, including access to files outside the
 image. The read-only stream is not a sandbox. A faulty plugin can hang or
-crash the application. Elevated sessions skip plugins. Start FsRover from
-a fixed local drive outside the temporary folder to use this feature.
+crash the application. Start FsRover from a fixed local drive outside the
+temporary folder to use this feature.
+
+**Running as administrator** still requires you to enable each plugin for
+the session. Only the bundled Entropy, PE and EXIF packages are eligible.
+FsRover checks the SHA-256 hashes of `plugin.json` and the DLL against
+values built into this copy of `FsRover.exe`. Keep the original package
+directory names and do not add private DLLs. If verification fails, restore
+the complete package from the same release and restart FsRover. Run without
+elevation to use a trusted third-party plugin.
 
 ---
 

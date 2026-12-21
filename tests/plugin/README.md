@@ -19,6 +19,29 @@ fixture simulates support for a newer ABI minor. The unknown-size case masks
 the size hint of an open file. Python tarfile supplies the reference bytes.
 The test-only DLL reads `P1_CASE` for fault injection. Do not ship it.
 
+## Bundled plugins and elevation
+
+Run `python tests/plugin/trust.py` from the same non-elevated developer
+prompt. It checks the six packaged digests in the Release executable, creates
+isolated fixtures under `build/plugin-trust/` and builds two probes. The
+simulation compiles the loader with a test token query. It exercises token
+failure, changed manifest and DLL bytes, a renamed package, changes between
+discovery and approval, directory and DLL pinning, and an extra DLL before
+discovery or first use. All four shipped handlers must produce reports.
+
+For the native check, run the printed command in an elevated PowerShell
+window. This probe links the unmodified Release objects, requires an elevated
+token and reads the test TAR with physical disk discovery disabled. It checks
+the four rejection fixtures and runs all four handlers.
+
+For an elevated GUI check, extract the release to a separate local directory
+outside the temporary folder. Start with `--file` and the generated
+`sample.tar`. Under **Settings → Plugins**, enable Entropy and inspect
+`test.tif`. Expect 26 bytes. Restart with a space appended to a copy of
+the PE manifest, or with an extra DLL in its folder. The PE entry should
+show a diagnostic with the enable button disabled. Entropy must still work.
+Repeat with `--no-plugins` and verify the settings entry is absent.
+
 ## GUI smoke test
 
 After a successful run, create a separate test installation. These commands

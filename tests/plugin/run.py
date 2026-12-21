@@ -37,11 +37,13 @@ def compile_probes():
     compile_host("host", OUT)
 
 
-def compile_host(name, out):
+def compile_host(name, out, *, replace_loader=False):
     run("cl", "/nologo", "/MT", "/W4", "/WX", "/utf-8", "/std:c++20", "/EHsc",
         f"/I{ROOT / 'FsRover'}", f"/I{ROOT / 'grub/rover'}", HERE / f"{name}.cpp",
+        *([f"/I{BUILD / 'FsRover'}", "/DTEST_TOKEN"] if replace_loader else []),
         f"/Fe{name}.exe", "/link", "/ltcg", "/subsystem:console",
-        *sorted((BUILD / "FsRover").glob("*.obj")), BUILD / "grub.lib", BUILD / "filetype.lib",
+        *(p for p in sorted((BUILD / "FsRover").glob("*.obj"))
+          if not replace_loader or p.name != "pluginhost.obj"), BUILD / "grub.lib", BUILD / "filetype.lib",
         "shell32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "uuid.lib", cwd=out)
 
 

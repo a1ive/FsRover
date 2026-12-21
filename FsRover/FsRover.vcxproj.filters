@@ -186,6 +186,9 @@
     <ClInclude Include="..\common\plugin\report.h">
       <Filter>common</Filter>
     </ClInclude>
+    <ClInclude Include="cng_hash.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
     <ClInclude Include="pluginhost.h">
       <Filter>SRC</Filter>
     </ClInclude>

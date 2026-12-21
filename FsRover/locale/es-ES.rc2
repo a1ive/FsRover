@@ -147,6 +147,7 @@ BEGIN
 	IDS_PLUGIN_ENABLE	"Activar en esta sesión"
 	IDS_PLUGIN_DISABLE	"Desactivar"
 	IDS_PLUGIN_LOCATION	"Para usar complementos, ejecute FsRover desde una unidad fija local fuera de la carpeta temporal."
+	IDS_PLUGIN_ADMIN	"El modo de administrador solo admite los complementos incluidos en esta compilación que superen la verificación SHA-256."
 	IDS_PLUGIN_TRUST	"Active solo complementos de confianza. El código nativo tiene sus permisos y puede acceder a archivos fuera de la imagen."
 	IDS_MENU_SETTINGS	"&Configuración"
 	IDS_MENU_FS_ENCODING	"&Codificación de nombres de archivo"

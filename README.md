@@ -22,7 +22,9 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   Choose **Inspect** from a file’s context menu or properties to measure Shannon
   entropy, examine PE headers, sections and data directories, or read photo
   metadata in JPEG, TIFF, PNG and WebP. Copy rows, export JSON or follow a
-  file range to the hex viewer. Start with `--no-plugins` to skip discovery.
+  file range to the hex viewer. When running as administrator, only the three
+  bundled packages are eligible. Their manifests and DLLs must match the
+  SHA-256 hashes built into `FsRover.exe`. Start with `--no-plugins` to skip discovery.
   See [plugin setup](FsRover/help.md#inspector-plugins)
   and the [ABI design and roadmap](plugin.md).
 - Read S.M.A.R.T. health data from physical disks.

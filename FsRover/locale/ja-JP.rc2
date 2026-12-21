@@ -147,6 +147,7 @@ BEGIN
 	IDS_PLUGIN_ENABLE	"今回のみ有効にする"
 	IDS_PLUGIN_DISABLE	"無効にする"
 	IDS_PLUGIN_LOCATION	"プラグインを使うには、ローカル固定ディスクの一時フォルダー以外から FsRover を起動してください。"
+	IDS_PLUGIN_ADMIN	"管理者モードでは、このビルドに同梱され、SHA-256 検証に合格したプラグインのみ使用できます。"
 	IDS_PLUGIN_TRUST	"信頼できるプラグインのみ有効にしてください。ネイティブコードはユーザーと同じ権限でイメージ外のファイルにもアクセスできます。"
 	IDS_MENU_SETTINGS	"設定(&T)"
 	IDS_MENU_FS_ENCODING	"ファイル名のエンコード(&E)"

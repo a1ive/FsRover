@@ -147,6 +147,7 @@ BEGIN
 	IDS_PLUGIN_ENABLE	"이번 세션에서 사용"
 	IDS_PLUGIN_DISABLE	"사용 안 함"
 	IDS_PLUGIN_LOCATION	"플러그인을 사용하려면 로컬 고정 디스크의 임시 폴더 외부에서 FsRover를 실행하세요."
+	IDS_PLUGIN_ADMIN	"관리자 모드에서는 이 빌드에 포함되어 SHA-256 검증을 통과한 플러그인만 사용할 수 있습니다."
 	IDS_PLUGIN_TRUST	"신뢰하는 플러그인만 사용하세요. 네이티브 코드는 사용자 권한으로 이미지 외부의 파일에 접근할 수 있습니다."
 	IDS_MENU_SETTINGS	"설정(&T)"
 	IDS_MENU_FS_ENCODING	"파일 이름 인코딩(&E)"

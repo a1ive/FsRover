@@ -47,11 +47,16 @@ void update_manager (HWND wnd, int index)
 	{
 		auto &p = packages[index];
 		SendMessageW (list, LB_SETCURSEL, index, 0);
-		description = p.directory + L"\\" + widen (p.info.module) + L"\r\n";
+		description = p.directory;
+		if (!p.info.module.empty ())
+			description += L"\\" + widen (p.info.module);
+		description += L"\r\n";
 		description += p.problem.empty () ? res_str (IDS_PLUGIN_TRUST) : widen (p.problem);
 		action = p.enabled ? IDS_PLUGIN_DISABLE : IDS_PLUGIN_ENABLE;
 		available = p.problem.empty ();
 	}
+	if (is_elevated ())
+		description = res_str (IDS_PLUGIN_ADMIN) + L"\r\n" + description;
 	SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, description.c_str ());
 	SetDlgItemTextW (wnd, IDC_PLUGIN_TOGGLE, res_str (action).c_str ());
 	EnableWindow (GetDlgItem (wnd, IDC_PLUGIN_TOGGLE), available);
@@ -78,7 +83,7 @@ INT_PTR CALLBACK manager_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM)
 				auto &p = packages[i];
 				if (p.enabled)
 					p.enabled = false;
-				else if (msg_box (wnd, (res_str (IDS_PLUGIN_TRUST) + L"\n\n" + p.directory
+				else if (p.problem.empty () && msg_box (wnd, (res_str (IDS_PLUGIN_TRUST) + L"\n\n" + p.directory
 					+ L"\\" + widen (p.info.module)).c_str (), res_str (IDS_PLUGINS).c_str (),
 					MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) == IDYES)
 					plugins::enable (p, locale);
@@ -210,7 +215,7 @@ INT_PTR CALLBACK inspect_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 
 void plugins_start ()
 {
-	if (g_cmdline.no_plugins || is_elevated ())
+	if (g_cmdline.no_plugins)
 		return;
 	wchar_t path[32768], lang[LOCALE_NAME_MAX_LENGTH];
 	DWORD n = GetModuleFileNameW (nullptr, path, ARRAYSIZE (path));
@@ -230,7 +235,7 @@ void plugins_start ()
 
 void show_plugins ()
 {
-	if (g_cmdline.no_plugins || is_elevated () || modal_open ())
+	if (g_cmdline.no_plugins || modal_open ())
 		return;
 	modal_scope hold;
 	if (root.empty ())

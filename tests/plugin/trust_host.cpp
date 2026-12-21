@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "backend.h"
+#include "pluginhost.h"
+#include "strconv.h"
+#include <rover.h>
+#include <cstdio>
+
+#define CHECK(expr) do { if (!(expr)) { fprintf (stderr, "FAILED line %d: %s\n", \
+	__LINE__, #expr); ExitProcess (1); } } while (0)
+
+#ifdef TEST_TOKEN
+/* Compile the loader unchanged except for its process token query. Neither
+   the Release loader nor the real elevation probe has a policy override. */
+static bool token_error;
+static BOOL test_query (HANDLE, TOKEN_INFORMATION_CLASS kind, void *data, DWORD size, DWORD *length)
+{
+	CHECK (kind == TokenElevation && size == sizeof (TOKEN_ELEVATION));
+	*length = size;
+	static_cast<TOKEN_ELEVATION *> (data)->TokenIsElevated = 1;
+	return !token_error;
+}
+#define GetTokenInformation test_query
+#include "../../FsRover/pluginhost.cpp"
+#undef GetTokenInformation
+#endif
+
+using namespace plugins;
+
+static void check_rejected (const std::wstring &root, const char *reason)
+{
+	auto list = discover (root);
+	CHECK (list.size () == 1 && list.front ().problem.find (reason) != std::string::npos);
+	CHECK (!enable (list.front (), "en-US"));
+}
+
+#ifdef TEST_TOKEN
+static void check_changes (const std::wstring &root)
+{
+	token_error = true;
+	check_rejected (root, "token");
+	token_error = false;
+	auto list = discover (root);
+	CHECK (list.size () == 1 && list.front ().problem.empty ());
+	auto &p = list.front ();
+	auto image = p.directory + L"\\entropy.dll";
+	HANDLE file = CreateFileW (image.c_str (), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+	DWORD written;
+	CHECK (file != INVALID_HANDLE_VALUE && WriteFile (file, "X", 1, &written, nullptr) && written == 1);
+	CloseHandle (file);
+	CHECK (!enable (p, "en-US") && p.problem.find ("SHA-256") != std::string::npos);
+}
+#endif
+
+int wmain (int argc, wchar_t **argv)
+{
+	CHECK (argc == 2);
+#ifndef TEST_TOKEN
+	HANDLE token;
+	TOKEN_ELEVATION elevation {};
+	DWORD n;
+	CHECK (OpenProcessToken (GetCurrentProcess (), TOKEN_QUERY, &token));
+	CHECK (GetTokenInformation (token, TokenElevation, &elevation, sizeof (elevation), &n));
+	CloseHandle (token);
+	CHECK (elevation.TokenIsElevated);
+#endif
+	std::wstring base = std::wstring (argv[1]) + L"\\";
+	check_rejected (base + L"foreign", "bundled plugin");
+	check_rejected (base + L"manifest", "manifest SHA-256");
+	check_rejected (base + L"image", "DLL SHA-256");
+	check_rejected (base + L"extra", "Unexpected");
+	CHECK (!GetModuleHandleW (L"entropy.dll"));
+	puts ("PASS rejected renamed package, changed JSON, changed DLL and extra DLL");
+#ifdef TEST_TOKEN
+	check_changes (base + L"changed");
+	{
+		auto list = discover (base + L"late");
+		CHECK (list.size () == 1 && enable (list.front (), "en-US"));
+		auto &p = list.front ();
+		auto dll = p.directory + L"\\entropy.dll";
+		CHECK (!MoveFileW (p.directory.c_str (), (p.directory + L"-moved").c_str ()));
+		CHECK (!DeleteFileW (dll.c_str ()) && GetLastError () == ERROR_SHARING_VIOLATION);
+		CHECK (CopyFileW (dll.c_str (), (p.directory + L"\\late.dll").c_str (), TRUE));
+		rp_job_impl job;
+		auto r = inspect (p, p.info.handlers.front (), &job, "", generation ()).get ();
+		CHECK (r.status == RP_E_ABI && r.diagnostic.find ("Unexpected") != std::string::npos);
+		CHECK (!GetModuleHandleW (L"entropy.dll"));
+	}
+	puts ("PASS token error, replacement before approval, pinning and late DLL");
+#endif
+	HWND wnd = CreateWindowW (L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr);
+	CHECK (wnd && backend_start (wnd, true));
+	MSG msg;
+	CHECK (GetMessageW (&msg, wnd, WM_APP_BACKEND_READY, WM_APP_BACKEND_READY) > 0);
+	auto archive = narrow (base + L"sample.tar");
+	CHECK (backend_call ([&] { CHECK (!rover_winfile_add ("img0", archive.c_str (), 0)); }));
+	auto list = discover (base + L"plugins");
+	CHECK (list.size () == 3);
+	unsigned count = 0;
+	for (auto &p : list)
+	{
+		CHECK (p.problem.empty () && !p.enabled && enable (p, "en-US"));
+		for (auto &h : p.info.handlers)
+		{
+			rp_job_impl job;
+			auto path = p.info.module == "exif.dll" ? "(img0)/test.tif" : "(img0)/test.exe";
+			auto r = inspect (p, h, &job, path, generation ()).get ();
+			if (r.status)
+				fprintf (stderr, "%d %s %s\n", r.status, r.diagnostic.c_str (), job.error.c_str ());
+			CHECK (r.status == RP_OK && !r.report.records.empty ());
+			printf ("PASS %s/%s\n", p.info.id.c_str (), h.id.c_str ());
+			++count;
+		}
+	}
+	CHECK (count == 4);
+	list.clear ();
+	CHECK (backend_call ([] { CHECK (!rover_winfile_del ("img0")); }));
+	CHECK (backend_stop ());
+	DestroyWindow (wnd);
+	return 0;
+}
