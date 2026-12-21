@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <windows.h>
 #include "pluginhost.h"
+#include "pluginworker.h"
 #include "cng_hash.h"
 #include "strconv.h"
 #include <algorithm>
-#include <condition_variable>
 #include <deque>
-#include <mutex>
 #include <set>
 #include <stdexcept>
-#include <thread>
 
 namespace plugins
 {
@@ -162,11 +160,13 @@ void verify_dll (const std::wstring &dir, const std::wstring &name, HANDLE file)
 
 uint32_t RP_CALL cancelled (rp_job job)
 {
+	job = resolve_job (job);
 	return !job || job->cancelled;
 }
 
 void RP_CALL progress (rp_job job, uint64_t done, uint64_t total)
 {
+	job = resolve_job (job);
 	if (job)
 	{
 		job->total = total;
@@ -176,6 +176,7 @@ void RP_CALL progress (rp_job job, uint64_t done, uint64_t total)
 
 void RP_CALL error (rp_job job, const char *detail)
 {
+	job = resolve_job (job);
 	if (job && detail)
 		try { job->error.assign (detail, strnlen (detail, 4096)); }
 		catch (...) {}
@@ -276,12 +277,9 @@ class module
 	rp_plugin_api api {};
 	HMODULE library = nullptr;
 	std::vector<const rp_handler *> handlers;
-	std::mutex lock;
-	std::condition_variable wake;
-	std::deque<std::packaged_task<result ()>> queue;
-	bool stopping = false;
-	std::thread thread;
 	std::string failure;
+	/* Last member: drain and unload before destroying any module state. */
+	plugin_worker worker { [this] { shutdown (); } };
 
 	void verify ()
 	{
@@ -436,22 +434,6 @@ class module
 		return status ? status : report->finish ();
 	}
 
-	void loop ()
-	{
-		for (;;)
-		{
-			std::unique_lock<std::mutex> hold (lock);
-			wake.wait (hold, [&] { return stopping || !queue.empty (); });
-			if (queue.empty ())
-				break;
-			auto task = std::move (queue.front ());
-			queue.pop_front ();
-			hold.unlock ();
-			task ();
-		}
-		shutdown ();
-	}
-
 public:
 	module (const package &p, const std::string &language) : dir (p.directory),
 		path (dir + L"\\" + widen (p.info.module)), json (p.json), locale (language), info (p.info)
@@ -479,23 +461,11 @@ public:
 		}
 		verify ();
 		host = { sizeof (host), RP_ABI_1_0, locale.c_str (), &jobs, &streams, &reports, nullptr };
-		thread = std::thread ([this] { loop (); });
-	}
-
-	~module ()
-	{
-		{
-			std::lock_guard<std::mutex> hold (lock);
-			stopping = true;
-		}
-		wake.notify_one ();
-		thread.join ();
 	}
 
 	std::future<result> submit (handler h, rp_job job, std::string file, uint64_t source)
 	{
-		std::lock_guard<std::mutex> hold (lock);
-		auto &task = queue.emplace_back ([this, h, job, file, source]
+		return worker.submit ([this, h, job, file, source]
 		{
 			result r;
 			try { r.status = run (h, job, file, source, &r.report); }
@@ -509,9 +479,6 @@ public:
 			r.diagnostic = failure;
 			return r;
 		});
-		auto pending = task.get_future ();
-		wake.notify_one ();
-		return pending;
 	}
 };
 

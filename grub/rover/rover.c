@@ -640,6 +640,13 @@ rover_file_size (rover_file *f)
 	return grub_file_size (f->file);
 }
 
+int
+rover_file_slow_seek (rover_file *f)
+{
+	rover_guard_check (__func__);
+	return f->file->not_easily_seekable != 0;
+}
+
 void
 rover_file_close (rover_file *f)
 {

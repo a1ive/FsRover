@@ -185,6 +185,7 @@
     <ClCompile Include="pluginhost.cpp">
       <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
+    <ClCompile Include="viewerstream.cpp" />
     <ClCompile Include="backend.cpp" />
     <ClCompile Include="blake2\blake2s-ref.c" />
     <ClCompile Include="blake2\blake2sp-ref.c">
@@ -238,6 +239,8 @@
     <ClInclude Include="cng_hash.h" />
     <ClInclude Include="pluginhost.h" />
     <ClInclude Include="pluginreport.h" />
+    <ClInclude Include="pluginworker.h" />
+    <ClInclude Include="viewerstream.h" />
     <ClInclude Include="pluginstream.h" />
     <ClInclude Include="backend.h" />
     <ClInclude Include="blake2\blake2-impl.h" />

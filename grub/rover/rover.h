@@ -184,6 +184,7 @@ rover_file *rover_file_open (const char *path);	/* NULL on failure */
 long long rover_file_read (rover_file *f, void *buf, unsigned long long len);
 int rover_file_seek (rover_file *f, unsigned long long offset);
 unsigned long long rover_file_size (rover_file *f);
+int rover_file_slow_seek (rover_file *f);	/* e.g. replaying compressed data */
 /* Content and placement are independent flags. DIRECT means byte-for-byte
  * readable at the reported address layer, not at the ultimate host device. */
 #define ROVER_MAP_DIRECT 1U

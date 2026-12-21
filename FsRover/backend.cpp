@@ -137,7 +137,7 @@ std::map<rp_stream, rover_file *> stream_files; /* owner only */
 void
 drop_streams ()
 {
-	++source_generation;
+	plugins::invalidate ();
 	for (auto &entry : stream_files)
 		rover_file_close (entry.second);
 	stream_files.clear ();
@@ -1442,6 +1442,21 @@ backend_call (const std::function<void ()> &fn)
 
 namespace plugins
 {
+bool
+stream_wait_forbidden ()
+{
+	std::lock_guard<std::mutex> hold (g_lock);
+	DWORD id = GetCurrentThreadId ();
+	return (g_thread && id == GetThreadId (g_thread))
+		|| (g_notify && id == GetWindowThreadProcessId (g_notify, nullptr));
+}
+
+size_t
+stream_count ()
+{
+	return stream_files.size ();
+}
+
 uint64_t
 generation ()
 {
@@ -1453,6 +1468,7 @@ invalidate ()
 {
 	/* Physical removal. Never dereference file objects on the GUI thread. */
 	++source_generation;
+	revoke_viewers ();
 }
 
 void
@@ -1486,7 +1502,7 @@ open (rp_stream stream, rp_job job, const std::string &path,
 	uint64_t source, uint64_t limit)
 {
 	stream->generation = source;
-	stream->owner = job;
+	stream->owner = stream->viewer ? nullptr : job;
 	stream->name = path.substr (path.rfind ('/') + 1);
 	rp_status status = RP_E_GONE;
 	stream_call (job, [&]
@@ -1506,6 +1522,10 @@ open (rp_stream stream, rp_job job, const std::string &path,
 			status = io_error (job);
 			return;
 		}
+		++job->backend_opens;
+		stream->flags = RP_STREAM_RANDOM;
+		if (rover_file_slow_seek (it->second))
+			stream->flags |= RP_STREAM_SLOW_SEEK;
 		stream->size = (std::min<uint64_t>) (limit, rover_file_size (it->second));
 		status = RP_OK;
 	});
@@ -1537,7 +1557,7 @@ static constexpr uint32_t max_read = 1024 * 1024;
 static rp_status RP_CALL
 get_info (rp_stream stream, rp_stream_info *info)
 {
-	if (!stream || !info)
+	if (!stream || !info || (stream->viewer && stream != binding.stream))
 		return RP_E_INVALID;
 	if (info->struct_size < RP_END (rp_stream_info, max_read)
 		|| (info->abi_version >> 16) != 1)
@@ -1548,7 +1568,7 @@ get_info (rp_stream stream, rp_stream_info *info)
 	info->abi_version = RP_ABI_1_0;
 	info->name = stream->name.c_str ();
 	info->size = stream->size;
-	info->flags = RP_STREAM_RANDOM;
+	info->flags = stream->flags;
 	info->max_read = max_read;
 	return RP_OK;
 }
@@ -1560,8 +1580,17 @@ read_at (rp_stream stream, rp_job job, uint64_t offset, void *buffer,
 	if (!got)
 		return RP_E_INVALID;
 	*got = 0;
-	if (!stream || !job || job != stream->owner || (!buffer && length)
+	if (!stream || !job || (!buffer && length)
 		|| offset > UINT64_MAX - length)
+		return RP_E_INVALID;
+	/* Reject expired viewer tokens before touching the borrowed stream. */
+	if (reinterpret_cast<uintptr_t> (job) & 1)
+	{
+		if (binding.stream != stream || binding.token != job)
+			return RP_E_INVALID;
+		job = binding.task;
+	}
+	else if (stream->viewer || job != stream->owner)
 		return RP_E_INVALID;
 	if (length > max_read)
 		return RP_E_LIMIT;
@@ -1601,6 +1630,7 @@ read_at (rp_stream stream, rp_job job, uint64_t offset, void *buffer,
 			else
 			{
 				bytes = (uint32_t) n;
+				job->backend_bytes += bytes;
 				status = RP_OK;
 			}
 		});
@@ -1617,7 +1647,7 @@ read_at (rp_stream stream, rp_job job, uint64_t offset, void *buffer,
 static rp_status RP_CALL
 retain (rp_stream stream)
 {
-	if (!stream)
+	if (!stream || (stream->viewer && stream != binding.stream))
 		return RP_E_INVALID;
 	if (stream->generation != generation ())
 		return RP_E_GONE;
@@ -1630,7 +1660,7 @@ retain (rp_stream stream)
 static void RP_CALL
 release (rp_stream stream)
 {
-	if (stream && stream->references > 1)
+	if (stream && (!stream->viewer || stream == binding.stream) && stream->references > 1)
 		--stream->references;
 }
 

@@ -55,6 +55,9 @@
     <ClCompile Include="pluginhost.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
+    <ClCompile Include="viewerstream.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
     <ClCompile Include="backend.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
@@ -193,6 +196,12 @@
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="pluginreport.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="pluginworker.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="viewerstream.h">
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="pluginstream.h">

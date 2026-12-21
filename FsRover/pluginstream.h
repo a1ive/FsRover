@@ -9,7 +9,7 @@ struct rp_job_impl
 {
 	std::atomic<bool> cancelled { false };
 	std::atomic<uint64_t> done { 0 }, total { RP_UNKNOWN };
-	uint64_t backend_reads = 0; /* backend only until the job completes */
+	uint64_t backend_opens = 0, backend_reads = 0, backend_bytes = 0; /* backend only until the job completes */
 	std::string error;
 };
 
@@ -19,12 +19,34 @@ struct rp_stream_impl
 	uint64_t generation = 0;
 	uint64_t size = RP_UNKNOWN;
 	rp_job owner = nullptr;
+	bool viewer = false;
+	uint32_t flags = RP_STREAM_RANDOM;
 	std::atomic_flag reading {};
 	unsigned references = 1;
 };
 
 namespace plugins
 {
+/* Viewer jobs are non-recycled odd tokens. Only the dispatching worker
+   can resolve one, and only for the duration of the current callback.
+   Inspectors continue to borrow their aligned task pointer. */
+struct viewer_binding
+{
+	rp_stream stream;
+	rp_job token;
+	rp_job task;
+};
+inline thread_local viewer_binding binding {};
+inline rp_job resolve_job (rp_job job)
+{
+	static_assert (alignof (rp_job_impl) >= 2);
+	if (!(reinterpret_cast<uintptr_t> (job) & 1))
+		return job;
+	return job == binding.token ? binding.task : nullptr;
+}
+
+bool stream_wait_forbidden ();
+size_t stream_count (); /* backend thread only */
 extern const rp_job_api jobs;
 extern const rp_stream_api streams;
 
@@ -36,4 +58,5 @@ rp_status open (rp_stream stream, rp_job job, const std::string &path,
 void close (rp_stream stream);
 void cancel (rp_job job);
 void invalidate ();
+void revoke_viewers (); /* schedule cleanup for all stale generations */
 }

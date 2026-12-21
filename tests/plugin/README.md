@@ -1,5 +1,9 @@
 # Windows plugin tests
 
+The [P4.0 preview experiment](p4/README.md) runs independently of the
+solution. It has separate prerequisites and produces its own GUI and
+resource measurements. For the shared stream tests, see [P4.1](#p41-viewer-sessions-and-streams).
+
 Build the Release x64 solution first. In a non-elevated x64 VS 2026
 developer prompt at the repository root, run
 
@@ -188,3 +192,39 @@ removal and report quota failure. Results are in `build/p3-exif/reports.json`.
    simulate the removal notification described above and check both windows
    close. Inspect Arbitro.tiff through properties, jump to ImageWidth
    (6410 + 2), then request exit from the main window.
+
+## P4.1 Viewer sessions and streams
+
+Build Release x64 and run in an unelevated VS 2026 x64 developer prompt.
+The host links the shipping FsRover objects. It creates a Win32 test window
+and uses the backend in image-only mode. The public plugin ABI and the
+FsRover menus are unchanged.
+
+```powershell
+python tests/plugin/viewer.py --mount
+```
+
+Omit `--mount` to skip WinFsp. The default FAT input is
+`%SystemRoot%\Boot\DVD\EFI\en-US\efisys.bin`. Use `--fat` to select a
+different language's x64 boot image with a BOOTX64.EFI larger than 1 MiB
+and at most 2 MiB. Use `--seven` to override the 7-Zip executable.
+The sparse TAR requires a filesystem supporting Windows sparse files.
+The optional live test uses an installed WinFsp driver and a free letter.
+Artifacts under `build/p41/` include the extracted Windows boot application.
+Keep them local.
+
+* Compare the FAT member with independent 7-Zip extraction. Test STA to
+  MTA marshaling, read-only methods, relative and invalid seeks, bounded
+  views, EOF, concurrent clones and reads above the backend chunk limit.
+  The runner verifies exact bytes and reports SHA-256. Open, read and byte
+  counts are logical Rover file calls and exclude separate mount I/O.
+* Seek backwards in a deflated ZIP, check the slow-seek flag and compare
+  the full result with Python zipfile. Use a sparse TAR for offsets past
+  4 GiB. An internal provider forces seven-byte reads and a mid-read error.
+* Reject foreign, stale and off-worker jobs. Exercise cancelled open, a
+  blocked driver read, queued revocation, late COM release, a reused device
+  name and shutdown. Check the backend file table after cleanup.
+* Check directory completions and timer delivery while the reader runs.
+  With `--mount`, also verify the mounted file's bytes and unmount.
+  The window tests message dispatch. Browser and Shell integration have
+  separate acceptance tests in later phases.

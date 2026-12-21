@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.0 尚未冻结。P4 计划由 Windows 宿主接入 WebView2 和 Shell Preview Handler，尚未实现。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.0 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)，尚未开放预览菜单或浏览器容器。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -501,12 +501,18 @@ GUI                         插件工作线程                 GRUB 属主线程
 
 ### 5.4 P4 会话与只读 IStream
 
-当前 [Inspector 执行路径](FsRover/pluginhost.cpp)在栈上创建 `rp_stream_impl`，[后端](FsRover/backend.cpp)要求 `job == stream->owner`。仅增加 `retain` 无法让后续请求合法使用已结束的打开任务。P4 保留 Inspector 的单次授权，为 Viewer 增加以下规则。
+[Inspector 执行路径](FsRover/pluginhost.cpp)仍使用栈上的流和打开任务。[Viewer 会话](FsRover/viewerstream.cpp)由宿主持有，每次调用发放独立的不透明任务标识。[后端](FsRover/backend.cpp)在工作线程上核对当前流和标识，再使用真实任务投递请求。任务标识只在本次回调中有效，不能用 `retain` 延长。
 
 1. 宿主为每次打开建立独立会话，绑定选中对象、来源代次和处理器。流状态由宿主持有，跨调用存活。每个操作创建独立 `job`，校验该任务仍有效且归属同一会话和流。跨会话、已返回的任务和失效代次均拒绝。Web 的每次资源调用与 Shell 的每次读各自使用新任务，均不缓存 `open` 的任务指针。取消一次请求不影响后续读取。
 2. Windows 宿主提供统一只读 `IStream` 适配器。Shell 读取选中文件，Web 读取指定资源或其子区间。`Read` 合并有进展的短读，按 `max_read` 拆分；`Seek` 校验 64 位有符号位移和基准，`Stat` 报告当前视图长度，`Clone` 复制游标后独立推进。写入和改长返回 `STG_E_ACCESSDENIED`。读满足请求时返回 `S_OK`，因 EOF 短读返回 `S_FALSE`，取消、来源失效和 I/O 故障返回失败 HRESULT，保留原始诊断。未知长度或缺少随机读时首版拒绝该流。
 3. 经 COM 正确封送或提供可跨线程访问的流。同步 `Read` 只在非 GUI 线程等待，工作队列按流串行化并发请求，避免多个游标同时进入后端。Web 资源读取由模块队列调用插件，Shell 流直接走宿主流队列。两者都不得在 GUI、COM 回调或插件中直接调用 GRUB，也不得把读取投回正在等待它的线程。
 4. 关闭、切换、卸载或进程异常时先撤销会话、取消排队和在途任务，完成挂起的回调并停止容器。排空实际读取后再调用插件 `close`、释放流或挂载引用。迟到的 COM 调用只接触已失效的宿主状态。GUI 继续处理消息，遵守第 5.3 节的后端停机顺序。
+
+**P4.1 宿主约定**
+
+- [`plugin_worker`](FsRover/pluginworker.h) 是模块复用的串行队列。宿主在对应队列上建立 `viewer_session`，以 `open()` 和 `request()` 提交操作。Windows 宿主自行管理 Shell 队列。对象、来源、处理器和回调在构造时绑定；宿主负责让队列和模块存活到 `close()` 的共享结果完成。GUI 不同步等待这些结果。
+- `stream()` 可返回整个文件、子区间或指定资源的只读 COM 视图。资源回调是宿主内部接口，待 P4.2 接入正式资源协议。未提供资源读取器时只允许源文件视图，配置了读取器则禁止绕过资源表直接取源文件。调用线程通过自由线程封送器访问视图，GUI、后端和模块线程上的阻塞读取均被拒绝。每个克隆独立定位，同一游标的并发操作返回 `STG_E_INUSE`。
+- `cancel_current()` 只取消当前操作。读取失败时返回零字节，游标不前移，调用者丢弃缓冲内容。声明长度之内意外读到零字节按 I/O 故障处理。`close()` 可重复调用，立即撤权并唤醒尚未执行的请求，等待在途回调返回后安排唯一一次清理。来源代次失效时宿主通过弱引用登记表自动发起相同清理。残留 COM 视图返回 `STG_E_REVERTED`。
 
 ### 5.5 WebView2 宿主
 
@@ -525,7 +531,7 @@ GUI                         插件工作线程                 GRUB 属主线程
 1. 用户选择系统预览后，异步用 [`AssocQueryStringW`](https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-assocquerystringw)、`ASSOCSTR_SHELLEXTENSION` 和 `{8895b1c6-b41f-4c1c-a562-0d564250836f}` 查询扩展名对应的 CLSID。核对注册和信任策略，显示实际处理器和发布者信息（若可验证），在用户确认后复核 CLSID。仅用 `CLSCTX_LOCAL_SERVER` 激活 `IPreviewHandler`，允许系统代理 `prevhost.exe` 或处理器自己的本地服务器。失败时不退回加载进程内 DLL。进程外激活不保证低完整性、无缓存或无网络访问。
 2. 首选 `IInitializeWithStream::Initialize(stream, STGM_READ)`。查询流接口返回 `E_NOINTERFACE` 时再检查 `IInitializeWithFile`，据此提示用户可用的路径选项。已支持流但初始化、读取或预览失败时保留阶段和 HRESULT，不自动换路径。首版不构造虚拟 `IShellItem`。处理器可能自行缓存或另开文件，敏感来源按策略限制。
 3. 只有用户明确选择已有挂载时，才用新实例调用 `IInitializeWithFile::Initialize(path, STGM_READ)`。核对同一对象、逻辑视图、来源代次、Dokan/WinFsp 挂载实例及可见的只读路径。不能保证映射一致、挂载正在撤销或处理器看不到路径时拒绝。路径会暴露挂载命名空间，须在选择时说明。预览期间持有挂载引用，关闭后释放。不得自动挂载、提权、创建临时明文文件或向 Rover 插件提供真实路径。
-4. 用带消息泵的专用 STA 承担可能阻塞的 COM 调用，为处理器提供 `IObjectWithSite::SetSite` 所需的 `IPreviewHandlerFrame`，调用 `SetWindow`、`DoPreview`，转发 `SetRect`、焦点及加速键。关闭时 调用 `Unload`、`SetSite(nullptr)`，释放接口并销毁容器。处理器退出或无响应时停止投递，撤销流并报告失败，不强杀共享代理或用户的 Office 进程。
+4. 用带消息泵的专用 STA 承担可能阻塞的 COM 调用，为处理器提供 `IObjectWithSite::SetSite` 所需的 `IPreviewHandlerFrame`，调用 `SetWindow`、`DoPreview`，转发 `SetRect`、焦点及加速键。关闭时调用 `Unload`、`SetSite(nullptr)`，释放接口并销毁容器。处理器退出或无响应时停止投递，撤销流并报告失败，不强杀共享代理或用户的 Office 进程。
 
 **本机前期探测（普通权限 x64，非产品验收）**
 
@@ -535,7 +541,7 @@ GUI                         插件工作线程                 GRUB 属主线程
 | PDF 默认 Microsoft PDF Previewer（Edge 159.0.4402.72） | 不支持 | 支持 | 仅 COM 激活及接口查询 |
 | 显式 Windows RTF Previewer | 支持 | 不支持 | 合成内存流 43 字节，`DoPreview` 成功，RichEdit 读回预期文字，`Unload` 成功 |
 
-该结果仅适用于本机所测版本。安装软件、注册关联、支持初始化接口和成功显示内容须分别验证。尚未验证实际镜像流、可见窗口、Office 挂载路径或其他平台。
+该表只记录前期接口探测。P4.0 已补测本机可见窗口和本地样本路径，见第 7 节。实际镜像流、Office 挂载路径及其他平台仍待验证。
 
 ## 6. 插件开发与验证示例
 
@@ -638,10 +644,20 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 - 对照第 5.6 节重测处理器及版本，区分关联发现、进程外激活、接口支持、初始化和实际显示。记录未安装、仅路径和已注册但激活失败的情况。
 - 若 WebView2 整份读取或内存开销超过预算，明确可接受的文件上限及超限提示，再决定支持范围。无法限制外部访问或满足缓存策略时收紧适用来源。两条路线分别记录继续或暂缓的依据。
 
+**P4.0 结论（2026-12-21，普通权限 Windows x64）**　[独立原型与复现步骤](tests/plugin/p4/README.md)记录了各档位的首屏、翻页、内存及残留。以下限制是后续接入建议，尚未在产品中执行。
+
+- **WebView2 有条件继续。** Runtime 159.0.4402.72 的主动 Range 对照通过，但内置 PDF 阅读器对四档合成样本均只发一次完整 GET。500 MiB 档首屏约 5.9 秒，进程树私有内存采样峰值约 5.5 GiB。16 MiB 档约 0.59 秒、305 MiB，64 MiB 档最高 764 MiB。暂以单窗口进程树私有内存 512 MiB 为试验预算，建议 x64 首版只允许单个已知长度且不超过 16 MiB 的 PDF。文档复杂度仍会影响内存，接入后复测。超限提示“此 PDF 超过 16 MiB 预览上限，可改用 HEX 查看或手动提取”。未知长度不尝试整流探测。暂缓大文件和其他架构的 PDF 支持。
+- **Shell 流式预览继续，路径兼容留给 P4.6。** Windows RTF Previewer 通过内存流显示了样本文字。Word（DOCX、默认 RTF）、Excel、PowerPoint 和 Edge PDF 均只支持文件初始化，生成的本地文件可见。不得据此推断已有挂载可用。未知扩展名查无关联，激活失败只做了故障注入。
+- **两条路线均限可信、非敏感样本。** InPrivate 加 `no-store` 仍留下浏览器数据。正常和强制退出后在隔离目录中均未检出原样标记，无法排除暂存、变换后的数据或其他目录中的副本。尚未验证全面阻止外联，解密卷等敏感来源暂不开放。
+
 #### P4.1　会话、任务与共享流
 
 - 实现第 5.4 节的会话授权、调度与 `IStream`。用实际镜像对照独立提取的内容和哈希，覆盖乱序、短读、EOF、克隆并发、超过 4 GiB 的偏移、越界、慢速定位及失败注入。记录后端打开次数和读取量。
 - 验证跨会话借用、重用过期任务、切换文件、取消单次读、延迟释放、来源移除及同名重挂。与目录操作和挂载读取交错时 GUI 保持响应，关闭后无在途任务或文件引用。回归 P1～P3 的 Inspector 限制。
+
+**P4.1 验收（2026-12-21）**　[复现步骤](tests/plugin/README.md#p41-viewer-sessions-and-streams)。x64 使用 Release 对象和 Win32 测试窗口，Windows FAT 启动镜像中 1,118,152 字节的文件与 7-Zip 提取结果一致。FAT 乱序、全读及克隆用例打开一次、读取 37 次共 1,191,901 字节。压缩 ZIP 回跳和全读打开一次、读取 7 次共 5,590,775 字节，输出与 Python 独立解压一致。计数在 Rover 文件接口层采集。
+
+跨会话、过期任务、取消与失效、同名来源复用、延迟释放、关闭排空和后端关停用例通过。真实 WinFsp 挂载读取与目录和 Viewer 读取交错，窗口持续处理消息。x86、ARM64 仅编译。未接入 WebView2 或系统预览 UI，测试资源回调不代表正式 Web 插件。
 
 #### P4.2　Web 宿主与资源协议
 

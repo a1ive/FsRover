@@ -56,7 +56,11 @@ def images():
         archive.add(HERE / "inspector.c", arcname="example.txt")
     with tarfile.open(OUT / "sample.tar") as archive:
         (OUT / "reference.bin").write_bytes(archive.extractfile("sample.bin").read())
-    with (OUT / "big.tar").open("wb") as f:
+    sparse_tar(OUT / "big.tar")
+
+
+def sparse_tar(path):
+    with path.open("wb") as f:
         returned = ctypes.c_ulong()
         handle = ctypes.c_void_p(msvcrt.get_osfhandle(f.fileno()))
         if not ctypes.windll.kernel32.DeviceIoControl(handle, 0x900C4, None, 0, None, 0,
