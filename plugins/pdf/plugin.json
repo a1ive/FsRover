@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "org.fsrover.pdf",
+  "name": "PDF",
+  "version": "0.1.0",
+  "abi": { "major": 1, "min_minor": 1 },
+  "target": "windows-x64",
+  "module": "pdf.dll",
+  "handlers": [
+    {
+      "id": "document",
+      "name": "PDF Viewer",
+      "kind": "web_viewer",
+      "extensions": [".pdf"],
+      "signatures": [{ "offset": 0, "hex": "255044462D" }],
+      "priority": 50
+    }
+  ]
+}

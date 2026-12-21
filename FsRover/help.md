@@ -1771,10 +1771,17 @@ context-menu key opens the right-click menu for the current selection, and
 ### Web Viewer plugins
 
 The Windows GUI supports experimental ABI 1.1 Web Viewer packages.
-No PDF or EPUB provider is bundled. Enable a trusted package in
-**Settings → Plugins**, right-click one file inside an image or archive
-and choose **Open with**. Confirm the file is trusted and non-sensitive.
-Press Esc or close the window to stop the preview.
+The x64 build includes **PDF** in `plugins\pdf`. Enable it for this session
+under **Settings → Plugins**. Right-click one file in an image or archive,
+choose **Open with → PDF Viewer** and confirm it is trusted and non-sensitive.
+Use the reader toolbar to change pages, zoom, rotate or search. You can
+select text on pages with a text layer. For password-protected documents,
+enter the password in the reader. Press Esc or close the window to finish.
+
+PDF preview requires a file of known length up to 16 MiB, starting with
+a PDF version header. The reader may load the whole file before displaying
+the first page. Complex pages can use much more memory than their file size.
+For larger files, use **View hex** or extract the file manually.
 
 The host requires a compatible Microsoft Edge WebView2 Evergreen Runtime.
 FsRover does not install it. If the Runtime is missing, the preview menu
@@ -1791,7 +1798,7 @@ data may persist on disk. Native providers run with your account's access.
 
 The Windows GUI can run a native Inspector against one file, including a file
 inside a virtual disk or archive. This experimental release includes no
-pre-enabled plugins. For ABI 1.1 previews, see Web Viewer plugins below.
+pre-enabled plugins. For ABI 1.1 previews, see Web Viewer plugins above.
 
 **Entropy Inspector** ships in `plugins\entropy`. To use it, skip to step 2.
 Select **Inspect → Entropy Inspector** to scan all logical bytes of the

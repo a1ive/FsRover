@@ -30,12 +30,7 @@ def fixtures(base):
         with (base / file).open("ab") as out:
             out.write(b" ")
     shutil.copyfile(base / "plugins/entropy/entropy.dll", base / "extra/entropy/private.dll")
-    web = base / "web/provider"
-    web.mkdir(parents=True)
-    (web / "plugin.json").write_text(
-        '{"schema":1,"abi":{"major":1,"min_minor":1},"id":"org.test.web","name":"Web","version":"1",'
-        '"target":"windows-x64","module":"web.dll","handlers":[{"id":"page","name":"Page","kind":"web_viewer"}]}',
-        encoding="utf-8")
+    shutil.copytree(BUILD / "plugins/pdf", base / "web/pdf")
     with tarfile.open(base / "sample.tar", "w") as archive:
         archive.add(BUILD / "CliRover.exe", arcname="test.exe")
         data = struct.pack("<2sHIHHHIII", b"II", 42, 8, 1, 0x112, 3, 1, 6, 0)

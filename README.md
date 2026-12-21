@@ -24,12 +24,15 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   entropy, examine PE headers, sections and data directories, or read photo
   metadata in JPEG, TIFF, PNG and WebP. Copy rows, export JSON or follow a
   file range to the hex viewer. When running as administrator, only the three
-  bundled packages are eligible. Their manifests and DLLs must match the
+  bundled Inspectors are eligible. Their manifests and DLLs must match the
   SHA-256 hashes built into `FsRover.exe`. Start with `--no-plugins` to skip discovery.
-  The experimental ABI 1.1 also supports [Web Viewer providers](FsRover/help.md#web-viewer-plugins)
-  through an optional WebView2 Runtime. No document provider ships yet.
   See [plugin setup](FsRover/help.md#inspector-plugins)
   and the [ABI design and roadmap](plugin.md).
+- Preview trusted, non-sensitive PDFs up to 16 MiB inside images and archives
+  on Windows x64. Enable [PDF](plugins/pdf/pdf.c) in **Settings → Plugins**,
+  then right-click a file and choose **Open with → PDF Viewer**.
+  [Web Viewer plugins](FsRover/help.md#web-viewer-plugins) require a compatible
+  WebView2 Runtime and a non-elevated session.
 - Read S.M.A.R.T. health data from physical disks.
 - Unlock LUKS1, LUKS2, BitLocker, GELI, VeraCrypt/TrueCrypt, and plain dm-crypt volumes.
 - Search a disk or image for lost partitions (NTFS, FAT, exFAT, ext2/3/4, XFS, Btrfs, HFS/HFS+,

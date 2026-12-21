@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单，只有[测试模块](tests/plugin/web.c)，尚未随包提供 PDF 或 EPUB 处理器。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需普通权限及兼容的 WebView2 Runtime，单文件上限 16 MiB。EPUB 与 Shell 尚未接入。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -58,7 +58,7 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 
 ### 3.1 安装包与清单
 
-每个插件占用独立目录。以下示例为拟议的 Windows x64 安装包 `plugins/pdf/plugin.json`，同目录包含 `pdf.dll`。示例采用第 4.4 节的 Web 扩展，PDF 处理器在 P4.3 实现。WebView2 Loader 由宿主提供。
+每个插件占用独立目录。以下是随 Windows x64 版发布的 [PDF 清单](plugins/pdf/plugin.json)，同目录包含 `pdf.dll`。处理器采用第 4.4 节的 Web 扩展。WebView2 Loader 由宿主提供。
 
 ```json
 {
@@ -99,7 +99,7 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 
 Windows 所有插件默认关闭，用户显式启用后仅在本次会话有效。普通权限允许用户自行信任第三方包。提权时仅允许同一构建随附的 Entropy、PE、EXIF 包。程序目录须位于本地固定磁盘的非临时位置。便携版依赖可信的主程序和构建环境，SHA-256 用于确认插件与构建时的文件一致，不能验证主程序本身的发布者。
 
-- Release 构建按平台先生成三个独立插件。GUI 项目的 `HashBundledPlugins` 只取显式标记的项目输出，对每个包的 `plugin.json` 和同名 DLL 原始字节分别求 SHA-256，生成中间文件 `bundled_plugins.inc` 并编入宿主。发布时须使用同一批产物，不能再单独重签、重排 JSON 或替换 DLL。
+- Release 构建在三个平台生成 Entropy、PE、EXIF，x64 另生成仅普通权限可用的 PDF。GUI 项目的 `HashBundledPlugins` 只取显式标记的三个 Inspector 项目输出，对每个包的 `plugin.json` 和同名 DLL 原始字节分别求 SHA-256，生成中间文件 `bundled_plugins.inc` 并编入宿主。发布时须使用同一批产物，不能再单独重签、重排 JSON 或替换 DLL。
 - 提权时在解析清单前按包目录、文件名和摘要验证清单，随后检查 DLL。启用和首次加载前复核，令牌查询失败即拒绝。启用期间持有文件和路径各级目录句柄，拒绝重解析点。当前随包 DLL 无私有依赖，单个 DLL 上限 16 MiB，包内出现其他 DLL 即拒绝，依赖搜索仅指定 [`LOAD_LIBRARY_SEARCH_SYSTEM32`](https://learn.microsoft.com/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw)。引入私有依赖前须扩展构建摘要和加载策略。
 
 P4 首版仅在普通权限下开放两条预览路径。Web 插件沿用逐包启用，系统预览单独按会话启用，默认关闭。提权、无法确定权限或 `--no-plugins` 时均跳过两条路径的发现、初始化和激活，不改变现有随包 Inspector 的提权规则。
@@ -561,7 +561,7 @@ GUI                         插件工作线程                 GRUB 属主线程
 **P4.2 实现边界**　只在普通权限下为 Windows 镜像设备 `(imgN)` 及其分区提供手动入口。对解密卷、物理设备、组合设备及二次映射不开放。用户启用对应包后仍须逐次确认内容可信且非敏感。宿主不自动运行处理器。Runtime 缺失时菜单置灰，所需接口不可用时终止初始化。
 
 - 入口和资源键使用未经 URL 编码的相对 UTF-8 路径，最长 2048 字节。宿主只接受规范拼写，拒绝空段、点段、段尾的点或空格、控制字符、反斜杠、冒号、百分号、查询和片段标记。浏览器先解析相对引用，锚点不参与资源查找。宿主对解析后的路径执行解码与重新编码比对，只向插件传递本会话内的键。键不映射到宿主文件。插件仍须按本书清单拒绝未声明资源。
-- 每个窗口最多同时等待 64 个资源请求，最多记录 4096 个不同的键。同一键的 ID、长度、类型、标志均不得变化。资源须有 `RP_STREAM_RANDOM` 且长度已知。只接收 [MIME 白名单](FsRover/webprotocol.cpp)中的小写类型，不接收参数。PDF 限 x64、最大 16 MiB。协议测试不代表已支持实际文档。
+- 每个窗口最多同时等待 64 个资源请求，最多记录 4096 个不同的键。同一键的 ID、长度、类型、标志均不得变化。资源须有 `RP_STREAM_RANDOM` 且长度已知。只接收 [MIME 白名单](FsRover/webprotocol.cpp)中的小写类型，不接收参数。PDF 限 x64、最大 16 MiB。实际文档与测量边界见 P4.3。
 - 宿主使用 `%LOCALAPPDATA%\FsRover-WebView2\<GUID>\data`。关闭窗口后异步等待浏览器退出再清理。下次预览关闭时重试有会话标记且不再使用的残留目录。浏览器自身的后台活动和磁盘缓存不在内容拦截保证之内。
 - Windows 构建通过 [packages.config](FsRover/packages.config) 从 NuGet 还原 SDK，静态 Loader 的 BSD 三条款见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。升级时同步该配置、[工程路径](FsRover/FsRover.vcxproj)及[测试链接路径](tests/plugin/run.py)，复核签名和许可，重跑三架构构建、包检查和运行测试。Evergreen Runtime 由系统独立维护，不打包或在运行时下载。
 
@@ -714,6 +714,20 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 - 接入 `org.fsrover.pdf/document`。用镜像中的多页、旋转、透明、超大页面、损坏和口令保护样本验证翻页、缩放、搜索、选择及失败提示。与独立阅读器对照可见页码、方向及代表性页面，记录无法从内置阅读器取得的指标。
 - 复测 P4.0 的首屏、读取量、缓存及内存指标。连续缩放、切换、关闭和卸载不得串页或遗留流。按实测声明支持范围，不以实现 Range 推断按需读取。
+
+**P4.3 验收（2026-12-21）**　[复现步骤](tests/plugin/README.md#p43-pdf-viewer)。Windows x64 提供 [PDF 模块](plugins/pdf/pdf.c)，默认关闭。普通权限启用 PDF 后选择“打开方式 → PDF Viewer”。仅接收已知长度、支持随机读且从偏移 0 开始为 `%PDF-n.n` 的文件。保留当前逻辑流，仅将 `document.pdf` 的读取转发至当前调用的 `read_at`。宿主在资源查询时执行 16 MiB 上限。无自定义探测时，若扩展名已命中则跳过冗余的 64 KiB 前缀读取。即使扩展名匹配，模块仍检查版本头。PDF 不进入管理员模式允许的 Inspector 名单。
+
+- 从 Release GUI 打开 TAR 和 FAT16 镜像内的样本。核对页码输入、前后翻页、连续缩放、文字选择和搜索，`Prism` 在第 3 页命中两次。用 Poppler 对照顺时针旋转 90°、半透明叠色、14,400 pt 方形页面，以及 183 页《The Gpg4win Compendium》的第 1、2、90、183 页。工具栏显示文档内序号，可能与印刷页码不同。损坏正文、错误口令由内置阅读器提示，正确口令可打开。伪造扩展名及超限分别显示格式和大小提示。
+- 在带真实浏览器的测试窗口中复用生产 STA 代码、Release 后端与插件，使用两个与 P4.0 同版式的合成样本。Runtime 159.0.4402.72，每档 3 次，每次往返翻页 4 次。时间为中位数，包含可见帧轮询开销。内存为约 50 ms 间隔的进程树私有字节总和最大值。源读取为 Rover 逻辑字节，含插件的 8 字节文件头检查。
+
+| 文件字节 | 首屏前 / 总读取字节 | 从会话打开到可见 ms | 从创建环境到可见 ms | 从导航回调返回到可见 ms | 翻页 ms | 私有内存峰值 MiB |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1,049,642 | 1,049,650 / 1,049,650 | 528.6 | 481.0 | 254.8 | 107.4 | 303 |
+| 16,777,216 | 16,777,224 / 16,777,224 | 618.2 | 575.8 | 377.4 | 105.5 | 337 |
+
+- 每次 PDF 只收到一次完整 GET，无 Range。首次可见前已读完，翻页未再读源文件。P4.0 的 16 MiB 为填充量，原文件共 16,778,284 字节，已验证被拒绝。上表第二档缩减填充量并更新交叉引用偏移，使文件恰好达到上限。当前保留 16 MiB 限制，未承诺复杂文件也在 512 MiB 预算内。宿主未取得阅读器内部页树、实际绘制时刻、缓存命中次数或物理读盘量。
+- 轮换文件、启动中关闭、阅读中卸载、重用相同路径均未见串页。关闭后旧流失效，检查后端文件表为空。正常结束后专属目录和重定向 TEMP 内无测试文件。额外强制结束测试宿主后残留 144 个文件共 6,823,480 字节，未发现原样标记，下次预览后已清理。无法排除其他缓存或明文副本。仅适用于可信、非敏感文档。
+- x64、x86、ARM64 Release 均 0 警告、0 错误。按工作流本地组装发布 ZIP 并检查 PE 架构、导出及清单，仅 x64 包含 PDF。P1～P4.2 回归通过，含 WinFsp 和提权令牌模拟。未运行真实 UAC、ARM64 或远程 CI。
 
 #### P4.4　EPUB Viewer 插件
 

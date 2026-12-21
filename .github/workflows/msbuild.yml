@@ -97,7 +97,11 @@ jobs:
           if (Test-Path -LiteralPath $libcdiPath) {
             Copy-Item -LiteralPath $libcdiPath -Destination $artifactDirectory
           }
-          foreach ($plugin in 'entropy', 'pe', 'exif') {
+          $plugins = @('entropy', 'pe', 'exif')
+          if ('${{ matrix.architecture }}' -eq 'x64') {
+            $plugins += 'pdf'
+          }
+          foreach ($plugin in $plugins) {
             $package = Join-Path $artifactDirectory "plugins\$plugin"
             New-Item -ItemType Directory -Path $package -Force | Out-Null
             foreach ($file in "$plugin.dll", 'plugin.json') {
@@ -200,7 +204,11 @@ jobs:
               throw "Incomplete release input for $architecture."
             }
 
-            foreach ($plugin in 'entropy', 'pe', 'exif') {
+            $plugins = @('entropy', 'pe', 'exif')
+            if ($architecture -eq 'x64') {
+              $plugins += 'pdf'
+            }
+            foreach ($plugin in $plugins) {
               $package = Join-Path $sourceDirectory "plugins\$plugin"
               $manifest = Get-Content -LiteralPath (Join-Path $package 'plugin.json') -Raw | ConvertFrom-Json
               if ($manifest.target -cne "windows-$($architecture.ToLowerInvariant())" -or

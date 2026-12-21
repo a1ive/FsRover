@@ -273,6 +273,55 @@ isolated GUI copy under `build/p42/gui`. The release contains no test provider.
    `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` to a nonexistent path for one child
    process. Enable Web and verify the submenu is disabled.
 4. For each Windows release ZIP verify both executables, applicable libcdi,
-   the three Inspector manifests and DLLs, LICENSE and THIRD_PARTY_NOTICES.txt.
+   the three Inspector packages, the x64-only PDF package, LICENSE and
+   THIRD_PARTY_NOTICES.txt.
    Check PE machine types, manifests, normal and delay imports. Neither
    WebView2Loader.dll nor a Runtime should be required in the package.
+
+## P4.3 PDF Viewer
+
+Run from the non-elevated x64 developer prompt after building Release x64.
+Use Python 3.11+ with Pillow, psutil, reportlab and pypdf. Install Poppler
+for the independent reference renders. No test document is shipped.
+
+```powershell
+python tests/plugin/pdf.py
+python tests/plugin/pdf.py --skip-build --desktop
+```
+
+The first command writes synthetic files and two TARs to `build/p43/`.
+[pdf_host.cpp](pdf_host.cpp) uses the actual Release PDF DLL, loader,
+session, stream and backend. It verifies format rejection, a renamed PDF,
+the 16 MiB boundary, a single resource, random and full reads against the
+original bytes, revocation, repeated close and reusing the same image and
+member names with different contents. Run `trust.py` for the elevated token
+simulation, including rejection of this exact PDF package.
+
+The second command requires an unobscured 860 × 900 desktop and an installed
+WebView2 Runtime. It runs the production STA code inside a test window,
+using the P4.0 capture, wheel, process sampling and cache checks. It ends
+only the first test host abruptly to check stale-profile recovery.
+Each size then runs three times. The last run per size removes the image
+while the reader is open. Inspect the timestamped traces, frames, profile
+inventories and process peaks. The P4.0 16 MiB fixture includes extra PDF
+structures. Here `limit.pdf` trims that padding and updates the xref offset
+to total exactly 16 MiB. `over.pdf` retains the original oversized file.
+
+* `open_ms` starts at session open. `cold_ms` starts at environment creation.
+  `nav_ms` starts when the controller callback returns from Navigate.
+  The first matching screen capture includes polling delay. `source` samples
+  count completed logical reads on the backend including the 8-byte header.
+  Read counts do not measure physical disk traffic or internal browser caches.
+* Launch `build/x64/FsRover.exe --file build/p43/pdf.tar`. Enable PDF in
+  **Settings → Plugins**, then use **Open with → PDF Viewer**. Check
+  `pages.pdf` against the three Poppler renders. Select the heading, jump to
+  pages 2 (90° clockwise) and 3 (half-transparent circle), zoom repeatedly,
+  then find “Prism” from page 1. Check two hits on page 3. Open `atlas.pdf`
+  for the 14,400 pt square page. Mixed page sizes can cause a reader to fit
+  every page to the widest one, so this case has its own file.
+* Check a wrong password then the fixture password `rover` on `locked.pdf`.
+  Check the reader error on `broken.pdf`, unsupported format on `wrong.pdf`,
+  and the limit message on `over.pdf`. Alternate between documents and close
+  during loading. Check that the previous page, selection and search are gone.
+  Compare a trusted real document with an independent renderer by page index.
+  PDF toolbar page indices can differ from the page numbers printed on paper.

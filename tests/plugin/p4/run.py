@@ -303,7 +303,7 @@ def probe_env(folder):
     return dict(os.environ, TMP=str(temp), TEMP=str(temp))
 
 
-def scan(folder, peaks):
+def scan(folder, peaks, profile=None):
     # Wait for the observed process tree, without terminating shared processes.
     end = CLOCK() + 12
     while any(psutil.pid_exists(pid) for pid in peaks) and CLOCK() < end:
@@ -311,10 +311,11 @@ def scan(folder, peaks):
     files = {}
     hits, unreadable = [], []
     for name in ("profile", "temp"):
-        for path in (folder / name).rglob("*"):
+        root = profile if name == "profile" and profile else folder / name
+        for path in root.rglob("*"):
             if not path.is_file():
                 continue
-            rel = str(path.relative_to(folder))
+            rel = str(Path(name) / path.relative_to(root))
             try:
                 files[rel] = path.stat().st_size
                 with path.open("rb") as f:

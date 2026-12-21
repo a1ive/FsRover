@@ -392,10 +392,12 @@ class module
 	rp_status probe (const handler &entry, const rp_handler *h, rp_job job, rp_stream_impl &stream)
 	{
 		rp_status status;
-		if (!h->probe && entry.signatures.empty () && !entry.extensions.empty ()
-			&& !entry.matches_name (stream.name))
+		/* An extension match already satisfies the manifest. Avoid a
+		   redundant 64 KiB read when open validates the format itself. */
+		bool match = entry.matches_name (stream.name);
+		if (!h->probe && !match && entry.signatures.empty () && !entry.extensions.empty ())
 			return RP_E_UNSUPPORTED;
-		if (h->probe || !entry.signatures.empty ())
+		if (h->probe || (!match && !entry.signatures.empty ()))
 		{
 			std::string prefix (65536, '\0');
 			uint32_t used = 0;
@@ -420,7 +422,7 @@ class module
 				if (status || !score || score > 100)
 					return status ? status : (score ? RP_E_INVALID : RP_E_UNSUPPORTED);
 			}
-			else if (!entry.matches_name (stream.name) && !entry.matches_prefix (prefix))
+			else if (!entry.matches_prefix (prefix))
 				return RP_E_UNSUPPORTED;
 		}
 		return jobs.cancelled (job) ? RP_E_CANCELLED : RP_OK;
