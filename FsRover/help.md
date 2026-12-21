@@ -1768,11 +1768,30 @@ Standard Windows conventions apply everywhere else: <kbd>F10</kbd> or
 context-menu key opens the right-click menu for the current selection, and
 <kbd>Esc</kbd> closes the viewer and property dialogs.
 
+### Web Viewer plugins
+
+The Windows GUI supports experimental ABI 1.1 Web Viewer packages.
+No PDF or EPUB provider is bundled. Enable a trusted package in
+**Settings → Plugins**, right-click one file inside an image or archive
+and choose **Open with**. Confirm the file is trusted and non-sensitive.
+Press Esc or close the window to stop the preview.
+
+The host requires a compatible Microsoft Edge WebView2 Evergreen Runtime.
+FsRover does not install it. If the Runtime is missing, the preview menu
+is disabled. The feature is unavailable when running as administrator,
+with `--no-plugins`, or on physical and decrypted devices.
+
+The host serves read-only resources from the image. It disables scripts,
+downloads, external navigation and permission requests. Each preview uses
+a separate InPrivate browser profile. The host attempts cleanup after
+browser exit and retries stale profiles on subsequent previews. Browser
+data may persist on disk. Native providers run with your account's access.
+
 ### Inspector plugins
 
 The Windows GUI can run a native Inspector against one file, including a file
 inside a virtual disk or archive. This experimental release includes no
-pre-enabled plugins. Viewer and DeviceTool plugins are not available yet.
+pre-enabled plugins. For ABI 1.1 previews, see Web Viewer plugins below.
 
 **Entropy Inspector** ships in `plugins\entropy`. To use it, skip to step 2.
 Select **Inspect → Entropy Inspector** to scan all logical bytes of the

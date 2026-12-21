@@ -28,6 +28,7 @@ struct manifest
 	std::string id, name, version, module, target;
 	std::vector<handler> handlers;
 	uint64_t capabilities = 0;
+	uint32_t minimum = RP_ABI_1_0;
 };
 
 manifest parse_manifest (const std::string &utf8);

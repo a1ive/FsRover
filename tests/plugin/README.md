@@ -228,3 +228,51 @@ Keep them local.
   With `--mount`, also verify the mounted file's bytes and unmount.
   The window tests message dispatch. Browser and Shell integration have
   separate acceptance tests in later phases.
+
+## P4.2 Web Viewer
+
+In the same non-elevated developer prompt, with the Evergreen Runtime installed,
+run `python tests/plugin/web.py`. Use a local checkout outside the temporary
+directory. The build restores Microsoft.Web.WebView2 1.0.3650.58 from NuGet.
+The test creates `build/p42/sample.tar`, a standalone C provider and an
+isolated GUI copy under `build/p42/gui`. The release contains no test provider.
+
+* [web.c](web.c) uses only the public SDK and Win32. [web_host.cpp](web_host.cpp)
+  compiles the STA implementation in its test translation unit to observe
+  deferrals and links the remaining Release objects. It runs the real queue,
+  loader, backend and browser. Also run `run.py --mount` for the legacy
+  Inspector prefix and `trust.py` for the simulated elevated token.
+* The test reads the selected TAR member and serves two delayed stylesheets.
+  It checks overlapping browser requests, computed styles, the untouched
+  title, settings, InPrivate mode and blocked frame and top-level navigation.
+  Host-side automation requests geolocation and clicks a download link.
+  Observers check the permission and download event decisions.
+* Synthetic event arguments count deferrals around real Runtime request
+  and response objects. Cases include HEAD, partial and unsatisfiable GET,
+  foreign origins, unknown resources, stale sessions and a late stream.
+  Separate tests cover invalid UTF-8, aliases, path traversal, Range overflow,
+  metadata and ABI errors. Cleanup must remove stale profiles and skip a
+  profile still held by another session.
+
+### Release GUI check
+
+1. Run `build/p42/gui/FsRover.exe --file build/p42/sample.tar`, navigate
+   to `(img0)/` and enable Web in **Settings → Plugins**. Right-click
+   `sample.web`, select **Open with → Page** and confirm the warning.
+   Expect a green background and a large white heading. The external image
+   and frame should remain empty. Resize and try right-click, Ctrl+S and
+   Ctrl+P. No browser menu, print or save dialog should appear.
+2. Optionally set `P42_LOG` to a test log path and `P42_CASE=slow` for
+   this process. Close during the first CSS lookup. Expect cancellation,
+   one close, then shutdown on exit. In a separate normal run, terminating
+   only this test instance's WebView2 browser child should report an error
+   and return to the file list. Check the dedicated profile directory under
+   `%LOCALAPPDATA%/FsRover-WebView2` after browser exit.
+3. Launch with `--no-plugins` and from a separate copy with no plugins.
+   Neither should offer the submenu. For a missing Runtime simulation, set
+   `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` to a nonexistent path for one child
+   process. Enable Web and verify the submenu is disabled.
+4. For each Windows release ZIP verify both executables, applicable libcdi,
+   the three Inspector manifests and DLLs, LICENSE and THIRD_PARTY_NOTICES.txt.
+   Check PE machine types, manifests, normal and delay imports. Neither
+   WebView2Loader.dll nor a Runtime should be required in the package.

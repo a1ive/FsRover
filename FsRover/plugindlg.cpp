@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "mainwnd.h"
-#include "pluginhost.h"
+#include "webview.h"
 #include "resource.h"
 #include "strconv.h"
 #include "pluginreport.h"
@@ -25,7 +25,7 @@ struct choice
 	const plugins::handler *entry;
 	bool match;
 };
-std::vector<choice> choices;
+std::vector<choice> choices, viewers;
 
 constexpr UINT WM_APP_PLUGIN_CHECK = WM_APP + 8;
 
@@ -360,7 +360,9 @@ void plugins_stop ()
 		(*it)->worker.reset ();
 	loaded.clear ();
 	choices.clear ();
+	viewers.clear ();
 	packages.clear ();
+	plugins::finish_web_cleanup ();
 }
 
 void plugins_request_exit ()
@@ -379,18 +381,18 @@ void plugins_removed ()
 		PostMessageW (active, WM_CLOSE, 0, 0);
 }
 
-static HMENU inspector_menu (const std::string &name)
+static HMENU handler_menu (const std::string &name, uint32_t kind, std::vector<choice> &items)
 {
-	choices.clear ();
+	items.clear ();
 	menu_generation = plugins::generation ();
 	for (auto &p : packages)
 		if (p.enabled)
 			for (auto &h : p.info.handlers)
-				if (h.kind == RP_INSPECTOR)
-					choices.push_back ({ &p, &h, h.matches_name (name) });
-	if (choices.empty ())
+				if (h.kind == kind)
+					items.push_back ({ &p, &h, h.matches_name (name) });
+	if (items.empty ())
 		return nullptr;
-	std::sort (choices.begin (), choices.end (), [] (const choice &a, const choice &b)
+	std::sort (items.begin (), items.end (), [] (const choice &a, const choice &b)
 	{
 		if (a.match != b.match)
 			return a.match;
@@ -399,8 +401,8 @@ static HMENU inspector_menu (const std::string &name)
 		return std::tie (a.item->info.id, a.entry->id) < std::tie (b.item->info.id, b.entry->id);
 	});
 	HMENU popup = CreatePopupMenu ();
-	UINT id = IDM_INSPECT_BASE;
-	for (auto &c : choices)
+	UINT id = kind == RP_INSPECTOR ? IDM_INSPECT_BASE : IDM_WEB_BASE;
+	for (auto &c : items)
 	{
 		auto label = widen (c.entry->name + " (" + c.item->info.id + "/" + c.entry->id + ")");
 		std::replace (label.begin (), label.end (), L'&', L'_');
@@ -409,13 +411,20 @@ static HMENU inspector_menu (const std::string &name)
 	return popup;
 }
 
-void append_inspectors (HMENU menu, const std::string &name)
+void append_plugin_menus (HMENU menu, const std::string &name)
 {
-	HMENU popup = inspector_menu (name);
-	if (!popup)
-		return;
-	AppendMenuW (menu, MF_POPUP | (g_extracting ? MF_GRAYED : 0u), (UINT_PTR) popup,
-		res_str (IDS_INSPECT).c_str ());
+	HMENU popup = handler_menu (name, RP_INSPECTOR, choices);
+	if (popup)
+		AppendMenuW (menu, MF_POPUP | (g_extracting ? MF_GRAYED : 0u), (UINT_PTR) popup,
+			res_str (IDS_INSPECT).c_str ());
+	popup = handler_menu (name, RP_WEB_VIEWER, viewers);
+	if (popup)
+	{
+		bool enabled = !g_extracting && plugins::web_source (join_path (g_path, name))
+			&& plugins::web_available ();
+		AppendMenuW (menu, MF_POPUP | (enabled ? 0u : MF_GRAYED), (UINT_PTR) popup,
+			res_str (IDS_OPEN_WITH).c_str ());
+	}
 }
 
 /* Return the exit request to the outermost modal owner. */
@@ -454,9 +463,37 @@ static bool run_inspector (HWND owner, size_t index, const std::string &path)
 	return exiting;
 }
 
-void show_inspector (size_t index, const std::string &path)
+void open_plugin (int command, const std::string &path)
 {
-	if (!modal_open () && run_inspector (g_main, index, path))
+	if (modal_open () || active || g_extracting || menu_generation != plugins::generation ())
+		return;
+	if (command < IDM_WEB_BASE)
+	{
+		if (run_inspector (g_main, command - IDM_INSPECT_BASE, path))
+			PostMessageW (g_main, WM_CLOSE, 0, 0);
+		return;
+	}
+	size_t index = command - IDM_WEB_BASE;
+	if (index >= viewers.size () || !plugins::web_source (path) || !plugins::web_available ())
+		return;
+	auto c = viewers[index];
+	modal_scope hold;
+	auto title = res_str (IDS_OPEN_WITH);
+	if (msg_box (g_main, res_str (IDS_WEB_TRUST).c_str (), title.c_str (),
+		MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES || menu_generation != plugins::generation ())
+		return;
+	try
+	{
+		if (std::find (loaded.begin (), loaded.end (), c.item) == loaded.end ())
+			loaded.push_back (c.item);
+		plugins::show_web (active, *c.item, *c.entry, path, menu_generation);
+	}
+	catch (const std::exception &e)
+	{
+		msg_box (g_main, widen (e.what ()).c_str (), title.c_str (), MB_ICONERROR);
+	}
+	active = nullptr;
+	if (std::exchange (exit_requested, false))
 		PostMessageW (g_main, WM_CLOSE, 0, 0);
 }
 
@@ -472,7 +509,7 @@ bool inspect_property (HWND owner, const std::string &path, UINT64 source)
 {
 	if (source != plugins::generation () || active)
 		return false;
-	HMENU menu = inspector_menu (path.substr (path.rfind ('/') + 1));
+	HMENU menu = handler_menu (path.substr (path.rfind ('/') + 1), RP_INSPECTOR, choices);
 	if (!menu)
 		return false;
 	RECT rc;

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <windows.h>
 #include "pluginhost.h"
-#include "pluginworker.h"
+#include "webview.h"
+#include "webprotocol.h"
 #include "cng_hash.h"
 #include "strconv.h"
 #include <algorithm>
@@ -185,16 +186,24 @@ void RP_CALL error (rp_job job, const char *detail)
 template<class T>
 bool valid (const T *p, size_t end)
 {
-	return p && p->struct_size >= end && p->abi_version == RP_ABI_1_0;
+	return p && p->struct_size >= end && p->abi_version >= RP_ABI_1_0 && p->abi_version <= RP_ABI_1_1;
 }
 
-bool valid_handler (const rp_handler *h)
+bool valid_handler (const rp_handler *h, uint32_t negotiated)
 {
 	if (!valid (h, RP_END (rp_handler, device_tool)) || !h->id || !h->name || !*h->name)
 		return false;
 	auto v = h->viewer;
 	auto i = h->inspector;
 	auto d = h->device_tool;
+	auto w = negotiated >= RP_ABI_1_1 && h->abi_version >= RP_ABI_1_1
+		&& h->struct_size >= RP_END (rp_handler, web_viewer) ? h->web_viewer : nullptr;
+	if (h->kind == RP_WEB_VIEWER)
+		return !v && !i && !d && valid (w, RP_END (rp_web_viewer_api, close))
+			&& w->abi_version == RP_ABI_1_1 && w->open && w->get_entry
+			&& w->get_resource && w->read_resource && w->close;
+	if (w)
+		return false;
 	switch (h->kind)
 	{
 	case RP_VIEWER:
@@ -238,8 +247,10 @@ std::vector<package> discover (const std::wstring &root)
 				p.info = parse_manifest (p.json);
 				if (p.info.target != target)
 					p.problem = "Wrong target architecture";
-				else if (!(p.info.capabilities & RP_CAP_INSPECTOR))
-					p.problem = "No Inspector (P1)";
+				else if (restricted && (p.info.capabilities & RP_CAP_WEB_VIEWER))
+					p.problem = "Web preview unavailable when elevated";
+				else if (!(p.info.capabilities & (RP_CAP_INSPECTOR | RP_CAP_WEB_VIEWER)))
+					p.problem = "No supported handler";
 				else
 				{
 					auto name = widen (p.info.module);
@@ -308,8 +319,8 @@ class module
 			throw std::runtime_error ("Missing rover_plugin_init");
 		rp_init_fn init;
 		memcpy (&init, &address, sizeof (init));
-		rp_plugin_api out { sizeof (out), RP_ABI_1_0 };
-		auto status = init (RP_ABI_1_0, &host, &out);
+		rp_plugin_api out { sizeof (out), RP_ABI_1_1 };
+		auto status = init (RP_ABI_1_1, &host, &out);
 		if (status)
 			throw std::runtime_error ("rover_plugin_init: " + std::to_string (status));
 		if (!valid (&out, RP_END (rp_plugin_api, shutdown))
@@ -320,7 +331,7 @@ class module
 			throw std::runtime_error ("Invalid plugin ABI or shutdown");
 		}
 		api = out;
-		if (!api.get_handler || !api.id || info.id != api.id || !api.name || !*api.name
+		if (api.abi_version < info.minimum || !api.get_handler || !api.id || info.id != api.id || !api.name || !*api.name
 			|| !api.version || info.version != api.version || api.capabilities != info.capabilities
 			|| api.handler_count != info.handlers.size ())
 			throw std::runtime_error ("Plugin descriptor mismatch");
@@ -328,7 +339,7 @@ class module
 		for (uint32_t i = 0; i < api.handler_count; ++i)
 		{
 			const rp_handler *h = nullptr;
-			if (api.get_handler (api.module, i, &h) || !valid_handler (h))
+			if (api.get_handler (api.module, i, &h) || !valid_handler (h, api.abi_version))
 				throw std::runtime_error ("Invalid handler table");
 			auto it = std::find_if (info.handlers.begin (), info.handlers.end (),
 				[h] (const handler &entry) { return entry.id == h->id && entry.kind == h->kind; });
@@ -348,13 +359,10 @@ class module
 		library = nullptr;
 	}
 
-	rp_status run (const handler &entry, rp_job job, const std::string &file,
-		uint64_t source, rp_report report)
+	friend class web_document;
+
+	rp_status prepare (const handler &entry, const rp_handler *&h)
 	{
-		if (job->cancelled)
-			return RP_E_CANCELLED;
-		if (source != generation ())
-			return RP_E_GONE;
 		if (!failure.empty ())
 			return RP_E_ABI;
 		if (!library)
@@ -373,24 +381,17 @@ class module
 				return RP_E_ABI;
 			}
 		}
-		const rp_handler *h = nullptr;
 		for (auto candidate : handlers)
-			if (candidate->kind == RP_INSPECTOR && entry.id == candidate->id)
+			if (candidate->kind == entry.kind && entry.id == candidate->id)
 				h = candidate;
 		if (!h)
 			return RP_E_UNSUPPORTED;
-		rp_stream_impl stream;
-		auto status = plugins::open (&stream, job, file, source);
-		if (status)
-			return status;
-		struct scope
-		{
-			rp_stream s;
-			~scope () { plugins::close (s); }
-		} guard { &stream };
-		report->size = stream.size;
-		/* Inspectors are explicitly selected. Use the same extension or
-		   signature rules even when there is no custom probe. */
+		return RP_OK;
+	}
+
+	rp_status probe (const handler &entry, const rp_handler *h, rp_job job, rp_stream_impl &stream)
+	{
+		rp_status status;
 		if (!h->probe && entry.signatures.empty () && !entry.extensions.empty ()
 			&& !entry.matches_name (stream.name))
 			return RP_E_UNSUPPORTED;
@@ -422,8 +423,33 @@ class module
 			else if (!entry.matches_name (stream.name) && !entry.matches_prefix (prefix))
 				return RP_E_UNSUPPORTED;
 		}
+		return jobs.cancelled (job) ? RP_E_CANCELLED : RP_OK;
+	}
+
+	rp_status run (const handler &entry, rp_job job, const std::string &file,
+		uint64_t source, rp_report report)
+	{
 		if (job->cancelled)
 			return RP_E_CANCELLED;
+		if (source != generation ())
+			return RP_E_GONE;
+		const rp_handler *h = nullptr;
+		auto status = prepare (entry, h);
+		if (status)
+			return status;
+		rp_stream_impl stream;
+		status = plugins::open (&stream, job, file, source);
+		if (status)
+			return status;
+		struct scope
+		{
+			rp_stream s;
+			~scope () { plugins::close (s); }
+		} guard { &stream };
+		report->size = stream.size;
+		status = probe (entry, h, job, stream);
+		if (status)
+			return status;
 		status = h->inspector->inspect (api.module, h->id, job, &stream, report);
 		if (job->cancelled)
 			return RP_E_CANCELLED;
@@ -460,7 +486,7 @@ public:
 				pins.emplace_back (dir + L"\\" + name);
 		}
 		verify ();
-		host = { sizeof (host), RP_ABI_1_0, locale.c_str (), &jobs, &streams, &reports, nullptr };
+		host = { sizeof (host), RP_ABI_1_1, locale.c_str (), &jobs, &streams, &reports, nullptr };
 	}
 
 	std::future<result> submit (handler h, rp_job job, std::string file, uint64_t source)
@@ -481,6 +507,103 @@ public:
 		});
 	}
 };
+
+struct web_provider
+{
+	const rp_web_viewer_api *api = nullptr;
+	rp_view view = nullptr;
+};
+
+bool web_source (const std::string &path)
+{
+	/* Only Windows image devices and their partitions. Exclude decrypted,
+	   physical, loopback and composite devices even on direct dispatch. */
+	if (!path.starts_with ("(img"))
+		return false;
+	auto end = path.find_first_not_of ("0123456789", 4);
+	if (end == 4 || end == path.npos)
+		return false;
+	if (path[end] == ',')
+		end = path.find_first_not_of (",abcdefghijklmnopqrstuvwxyz0123456789", end);
+	return end != path.npos && path.compare (end, 2, ")/") == 0;
+}
+
+plugin_worker &web_document::lane (const package &p, const handler &h, const std::string &path)
+{
+	if (!p.enabled || !p.worker || h.kind != RP_WEB_VIEWER || bundled_only () || !web_source (path))
+		throw std::invalid_argument ("Web preview disabled");
+	return p.worker->worker;
+}
+
+web_document::web_document (const package &p, const handler &entry, const std::string &path, uint64_t source)
+	: owner (p.worker), provider (std::make_shared<web_provider> ()),
+	session (lane (p, entry, path), path, source, entry.id,
+	{
+		[m = owner.get (), w = provider, entry] (rp_job job, rp_stream stream) -> rp_status
+		{
+			const rp_handler *h = nullptr;
+			auto status = m->prepare (entry, h);
+			if (!status)
+				status = m->probe (entry, h, job, *stream);
+			if (status)
+				return status;
+			w->api = h->web_viewer;
+			status = w->api->open (m->api.module, h->id, job, stream, &w->view);
+			return !status && !w->view ? RP_E_INVALID : status;
+		},
+		[w = provider] (rp_job job, uint64_t id, uint64_t offset, void *data, uint32_t size, uint32_t *got)
+		{
+			return w->api->read_resource (w->view, job, id, offset, data, size, got);
+		},
+		[w = provider] { w->api->close (w->view); }
+	})
+{
+}
+
+std::future<rp_status> web_document::entry (std::shared_ptr<web_info> out)
+{
+	return session.request ([w = provider, out] (rp_job job, rp_stream) -> rp_status
+	{
+		rp_web_entry e { sizeof (e), RP_ABI_1_1 };
+		auto status = w->api->get_entry (w->view, job, &e);
+		if (status)
+			return status;
+		if (e.struct_size < RP_END (rp_web_entry, path) || e.struct_size > sizeof (e)
+			|| e.abi_version != RP_ABI_1_1 || !e.path || strnlen (e.path, 2049) > 2048
+			|| web::encode (e.path).empty ())
+			return RP_E_INVALID;
+		out->path = e.path;
+		return RP_OK;
+	});
+}
+
+std::future<rp_status> web_document::lookup (std::shared_ptr<web_info> out)
+{
+	return session.request ([w = provider, out] (rp_job job, rp_stream) -> rp_status
+	{
+		rp_web_resource r { sizeof (r), RP_ABI_1_1 };
+		auto status = w->api->get_resource (w->view, job, out->path.c_str (), &r);
+		if (status)
+			return status;
+		if (r.struct_size < RP_END (rp_web_resource, flags) || r.struct_size > sizeof (r)
+			|| r.abi_version != RP_ABI_1_1 || !r.mime || strnlen (r.mime, 65) > 64
+			|| r.size == RP_UNKNOWN || !(r.flags & RP_STREAM_RANDOM))
+			return RP_E_INVALID;
+		out->mime = web::mime_type (r.mime);
+		if (out->mime.empty ())
+			return RP_E_UNSUPPORTED;
+		if (out->mime == "application/pdf")
+		{
+#if !defined(_M_X64)
+			return RP_E_UNSUPPORTED;
+#endif
+			if (r.size > 16 * 1024 * 1024)
+				return RP_E_LIMIT;
+		}
+		out->resource = { r.id, r.size, r.flags };
+		return RP_OK;
+	});
+}
 
 bool enable (package &item, const std::string &locale)
 {

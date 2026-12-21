@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* ABI 1.0 draft. See plugin.md for ownership, threading and version rules. */
+/* ABI 1.1 draft. See plugin.md for ownership, threading and version rules. */
 #ifndef FSROVER_PLUGIN_H
 #define FSROVER_PLUGIN_H
 
@@ -24,6 +24,7 @@ extern "C" {
 
 #define RP_ABI(major, minor) (((uint32_t)(major) << 16) | (uint32_t)(minor))
 #define RP_ABI_1_0 RP_ABI(1, 0)
+#define RP_ABI_1_1 RP_ABI(1, 1)
 /* Inputs give available bytes. For output tables the caller initializes
    capacity + maximum ABI. Return the selected ABI and actual bytes written.
    Check RP_END before accessing a member, even on a matching major. */
@@ -55,9 +56,11 @@ typedef struct rp_view_impl *rp_view;
 #define RP_VIEWER      1u
 #define RP_INSPECTOR   2u
 #define RP_DEVICE_TOOL 3u
+#define RP_WEB_VIEWER  4u
 #define RP_CAP_VIEWER      0x01u
 #define RP_CAP_INSPECTOR   0x02u
 #define RP_CAP_DEVICE_TOOL 0x04u
+#define RP_CAP_WEB_VIEWER  0x08u
 
 /* Jobs are borrowed only for the current call. Poll cancelled between
    blocks. RP_UNKNOWN denotes an unknown total or logical size. */
@@ -178,6 +181,34 @@ typedef struct rp_viewer_api {
 	void (RP_CALL *close)(rp_view view);
 } rp_viewer_api;
 
+/* ABI 1.1. Paths are relative UTF-8, not URLs. Output strings live
+   until close. Resources must have known sizes and RP_STREAM_RANDOM.
+   Retain the borrowed source in open if needed, release it in close. */
+typedef struct rp_web_entry {
+	RP_HEADER;
+	const char *path;
+} rp_web_entry;
+
+typedef struct rp_web_resource {
+	RP_HEADER;
+	uint64_t id;
+	const char *mime;
+	uint64_t size;
+	uint32_t flags;
+} rp_web_resource;
+
+typedef struct rp_web_viewer_api {
+	RP_HEADER;
+	rp_status (RP_CALL *open)(rp_module module, const char *id,
+		rp_job job, rp_stream stream, rp_view *out);
+	rp_status (RP_CALL *get_entry)(rp_view view, rp_job job, rp_web_entry *out);
+	rp_status (RP_CALL *get_resource)(rp_view view, rp_job job,
+		const char *path, rp_web_resource *out);
+	rp_status (RP_CALL *read_resource)(rp_view view, rp_job job, uint64_t id,
+		uint64_t offset, void *buffer, uint32_t length, uint32_t *got);
+	void (RP_CALL *close)(rp_view view);
+} rp_web_viewer_api;
+
 #define RP_DEVICE_PHYSICAL 1u
 #define RP_QUERY_NVME_HEALTH 1u
 #define RP_DEV_NVME_HEALTH 0x01u
@@ -221,6 +252,7 @@ typedef struct rp_handler {
 	const rp_viewer_api *viewer;
 	const rp_inspector_api *inspector;
 	const rp_device_tool_api *device_tool;
+	const rp_web_viewer_api *web_viewer; /* optional since 1.1 */
 } rp_handler;
 
 /* Available until shutdown returns. Optional services can be NULL. */

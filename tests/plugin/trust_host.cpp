@@ -65,6 +65,9 @@ int wmain (int argc, wchar_t **argv)
 #endif
 	std::wstring base = std::wstring (argv[1]) + L"\\";
 	check_rejected (base + L"foreign", "bundled plugin");
+	check_rejected (base + L"web", "bundled plugin");
+	CHECK (!GetModuleHandleW (L"web.dll"));
+	puts ("PASS no elevated Web provider discovery or DLL load");
 	check_rejected (base + L"manifest", "manifest SHA-256");
 	check_rejected (base + L"image", "DLL SHA-256");
 	check_rejected (base + L"extra", "Unexpected");

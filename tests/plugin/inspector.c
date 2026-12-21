@@ -156,7 +156,8 @@ rover_plugin_init (uint32_t abi, const rp_host_api *h, rp_plugin_api *out)
 	inspector.inspect = !strcmp (mode, "null") ? NULL : inspect;
 	if (!strcmp (mode, "mismatch"))
 		out->id = "bad.id";
-	sample.struct_size = !strcmp (mode, "short") ? 8 : sizeof (sample);
+	/* Legacy 1.0 descriptor ends before the optional Web table. */
+	sample.struct_size = !strcmp (mode, "short") ? 8 : RP_END (rp_handler, device_tool);
 	sample.abi_version = !strcmp (mode, "future") ? RP_ABI (2, 0) : RP_ABI_1_0;
 	return RP_OK;
 }

@@ -85,6 +85,10 @@
 
 /* Session plugin settings and inspector results. */
 #define IDD_PLUGINS		115
+#define IDD_WEB			117
+#define IDS_OPEN_WITH		1640
+#define IDS_WEB_TRUST		1641
+#define IDS_WEB_LIMIT		1642
 #define IDD_INSPECT		116
 #define IDC_PLUGIN_LIST		1600
 #define IDC_PLUGIN_DETAIL	1601

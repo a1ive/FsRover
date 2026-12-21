@@ -58,6 +58,12 @@
     <ClCompile Include="viewerstream.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
+    <ClCompile Include="webprotocol.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
+    <ClCompile Include="webview.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
     <ClCompile Include="backend.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
@@ -202,6 +208,12 @@
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="viewerstream.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="webprotocol.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="webview.h">
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="pluginstream.h">

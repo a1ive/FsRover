@@ -102,6 +102,7 @@ constexpr int IDM_SMART = 17;
 #endif
 constexpr int IDM_LOST_SCAN = 18;
 constexpr int IDM_INSPECT_BASE = 100;
+constexpr int IDM_WEB_BASE = IDM_INSPECT_BASE + 256 * 64;
 
 /* Child controls, created by main.cpp.  */
 extern HWND g_address;
@@ -121,8 +122,8 @@ void plugins_stop ();
 void plugins_removed ();
 void plugins_request_exit ();
 void show_plugins ();
-void append_inspectors (HMENU menu, const std::string &name);
-void show_inspector (size_t index, const std::string &path);
+void open_plugin (int command, const std::string &path);
+void append_plugin_menus (HMENU menu, const std::string &name);
 
 /* main.cpp */
 void set_status (const wchar_t *text);

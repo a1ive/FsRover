@@ -26,6 +26,8 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   file range to the hex viewer. When running as administrator, only the three
   bundled packages are eligible. Their manifests and DLLs must match the
   SHA-256 hashes built into `FsRover.exe`. Start with `--no-plugins` to skip discovery.
+  The experimental ABI 1.1 also supports [Web Viewer providers](FsRover/help.md#web-viewer-plugins)
+  through an optional WebView2 Runtime. No document provider ships yet.
   See [plugin setup](FsRover/help.md#inspector-plugins)
   and the [ABI design and roadmap](plugin.md).
 - Read S.M.A.R.T. health data from physical disks.

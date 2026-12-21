@@ -172,6 +172,16 @@
       <AdditionalManifestFiles>$(ProjectDir)FsRover.manifest</AdditionalManifestFiles>
     </Manifest>
   </ItemDefinitionGroup>
+  <PropertyGroup>
+    <WebViewSDK>$(ProjectDir)..\packages\Microsoft.Web.WebView2.1.0.3650.58\build\native</WebViewSDK>
+    <WebViewArch>$(Platform)</WebViewArch>
+    <WebViewArch Condition="'$(Platform)'=='Win32'">x86</WebViewArch>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>$(WebViewSDK)\$(WebViewArch)\WebView2LoaderStatic.lib;version.lib;shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\common\extract_core.cpp" />
     <ClCompile Include="..\common\fusefs.cpp" />
@@ -186,6 +196,10 @@
       <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <ClCompile Include="viewerstream.cpp" />
+    <ClCompile Include="webprotocol.cpp" />
+    <ClCompile Include="webview.cpp">
+      <AdditionalIncludeDirectories>$(WebViewSDK)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="backend.cpp" />
     <ClCompile Include="blake2\blake2s-ref.c" />
     <ClCompile Include="blake2\blake2sp-ref.c">
@@ -241,6 +255,8 @@
     <ClInclude Include="pluginreport.h" />
     <ClInclude Include="pluginworker.h" />
     <ClInclude Include="viewerstream.h" />
+    <ClInclude Include="webview.h" />
+    <ClInclude Include="webprotocol.h" />
     <ClInclude Include="pluginstream.h" />
     <ClInclude Include="backend.h" />
     <ClInclude Include="blake2\blake2-impl.h" />

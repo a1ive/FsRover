@@ -281,7 +281,7 @@ on_list_rclick (NMITEMACTIVATE *ia)
 	AppendMenuW (menu, MF_STRING | busy | (file_item >= 0 ? 0u : MF_GRAYED), IDM_HEX, res_str (IDS_MENU_HEX).c_str ());
 	UINT view = g_view_seq;
 	if (file_item >= 0)
-		append_inspectors (menu, g_entries[(size_t) file_item].name);
+		append_plugin_menus (menu, g_entries[(size_t) file_item].name);
 	AppendMenuW (menu, MF_STRING | busy | (file_item >= 0 ? 0u : MF_GRAYED), IDM_FILE_MAP, res_str (IDS_MAP_TITLE).c_str ());
 	AppendMenuW (menu, MF_STRING | busy | (file_item >= 0 ? 0u : MF_GRAYED), IDM_PROPS, res_str (IDS_MENU_PROPS).c_str ());
 	AppendMenuW (menu, MF_SEPARATOR, 0, nullptr);
@@ -292,7 +292,7 @@ on_list_rclick (NMITEMACTIVATE *ia)
 	if (cmd >= IDM_INSPECT_BASE && file_item >= 0)
 	{
 		if (view == g_view_seq && view == g_seq_list && file_item == selected_single_file ())
-			show_inspector (cmd - IDM_INSPECT_BASE, join_path (g_path, g_entries[(size_t) file_item].name));
+			open_plugin (cmd, join_path (g_path, g_entries[(size_t) file_item].name));
 		return;
 	}
 	if (cmd == IDM_EXTRACT)

@@ -233,8 +233,8 @@ manifest parse_manifest (const std::string &utf8)
 	require (r.s.empty ());
 	root.get ("schema").number (1, 1);
 	root.get ("abi").get ("major").number (1, 1);
-	root.get ("abi").get ("min_minor").number (0, 0);
 	manifest m;
+	m.minimum = RP_ABI (1, root.get ("abi").get ("min_minor").number (0, 1));
 	m.id = id (root);
 	m.name = root.get ("name").str ();
 	m.version = root.get ("version").str ();
@@ -256,6 +256,11 @@ manifest parse_manifest (const std::string &utf8)
 		auto &kind = v.get ("kind").str ();
 		if (kind == "viewer")
 			h.kind = RP_VIEWER;
+		else if (kind == "web_viewer")
+		{
+			require (m.minimum >= RP_ABI_1_1, "Web Viewer requires ABI 1.1");
+			h.kind = RP_WEB_VIEWER;
+		}
 		else if (kind == "inspector")
 			h.kind = RP_INSPECTOR;
 		else

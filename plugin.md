@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.0 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)，尚未开放预览菜单或浏览器容器。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单，只有[测试模块](tests/plugin/web.c)，尚未随包提供 PDF 或 EPUB 处理器。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -16,7 +16,7 @@
 
 | 能力 | 入口与输入 | 返回给宿主的结果 | 首批用途 |
 |---|---|---|---|
-| Web Viewer（P4 拟新增） | 文件菜单，单个逻辑 Stream | 入口、资源元数据及按范围读取的内容 | PDF、EPUB |
+| Web Viewer（ABI 1.1） | 文件菜单，单个逻辑 Stream | 入口、资源元数据及按范围读取的内容 | PDF、EPUB |
 | 系统预览（Windows 宿主） | 文件菜单，流或显式选择的已有挂载路径 | Shell 处理器管理的预览子窗口 | RTF、具备相应处理器的 Office 文档等 |
 | 分页位图 Viewer（保留） | 文件菜单，单个逻辑 Stream | 页面尺寸、像素区域 | 字体、需要精确像素的文档 |
 | Inspector | 文件属性页或“检查”，单个逻辑 Stream | 分组、字段、表格和可定位的文件范围 | 熵分析、EXIF、PE、证书 |
@@ -58,7 +58,7 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 
 ### 3.1 安装包与清单
 
-每个插件占用独立目录。以下示例为拟议的 Windows x64 安装包 `plugins/pdf/plugin.json`，同目录包含 `pdf.dll`。示例采用第 4.4 节拟议的 Web 扩展，当前宿主尚不接受。WebView2 Loader 由宿主提供。
+每个插件占用独立目录。以下示例为拟议的 Windows x64 安装包 `plugins/pdf/plugin.json`，同目录包含 `pdf.dll`。示例采用第 4.4 节的 Web 扩展，PDF 处理器在 P4.3 实现。WebView2 Loader 由宿主提供。
 
 ```json
 {
@@ -83,7 +83,7 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 ```
 
 - 清单采用 UTF-8。顶层示例字段及每项的 `id/name/kind` 必填。ID 只允许小写 ASCII 字母、数字、点、下划线和连字符，长度 1～128 字节。插件 ID 全局唯一，处理器 ID 在模块内唯一。重复键、冲突 ID、错误类型和未知 schema 拒绝注册并记录原因。
-- `target` 首批取 `windows-x86`、`windows-x64`、`windows-arm64`、`linux-x64`，按宿主进程架构筛选。`version` 是发行版本字符串，`abi` 决定二进制兼容性。1.0 的 `kind` 取 `viewer`、`inspector`、`device_tool`。P4 拟追加 `web_viewer`。系统预览由宿主发现，不注册为 Rover 模块，不接受清单指定的 CLSID。
+- `target` 首批取 `windows-x86`、`windows-x64`、`windows-arm64`、`linux-x64`，按宿主进程架构筛选。`version` 是发行版本字符串，`abi` 决定二进制兼容性。1.0 的 `kind` 取 `viewer`、`inspector`、`device_tool`。1.1 追加 `web_viewer`。系统预览由宿主发现，不注册为 Rover 模块，不接受清单指定的 CLSID。
 - 文件处理器可声明扩展名和固定偏移签名，各自为候选提示，缺省均为空。扩展名含前导点，按 ASCII 忽略大小写匹配文件名后缀。任一签名逐字节相等即命中，前缀不足时该签名不命中。两者全空表示仅手动选择的通用处理器，如熵分析。设备处理器用 `device_kinds` 和 `buses` 限定范围，首版只接受 `["physical"]`，总线省略表示不限。`priority` 为 −100～100 的整数，默认 0。
 - 建议初始上限为每份清单 64 KiB、每模块 64 个处理器、每处理器 16 个签名。签名为非空偶数位十六进制，偏移为非负整数，整个范围须落在前 64 KiB。超限拒绝清单。未知的可选描述字段可忽略。
 
@@ -139,6 +139,7 @@ extern "C" {
 
 #define RP_ABI(major, minor) (((uint32_t)(major) << 16) | (uint32_t)(minor))
 #define RP_ABI_1_0 RP_ABI(1, 0)
+#define RP_ABI_1_1 RP_ABI(1, 1)
 #define RP_HEADER uint32_t struct_size; uint32_t abi_version
 #define RP_END(type, field) (offsetof(type, field) + sizeof(((type *)0)->field))
 
@@ -167,9 +168,11 @@ typedef struct rp_view_impl *rp_view;
 #define RP_VIEWER      1u
 #define RP_INSPECTOR   2u
 #define RP_DEVICE_TOOL 3u
+#define RP_WEB_VIEWER  4u
 #define RP_CAP_VIEWER      0x01u
 #define RP_CAP_INSPECTOR   0x02u
 #define RP_CAP_DEVICE_TOOL 0x04u
+#define RP_CAP_WEB_VIEWER  0x08u
 ```
 
 | 状态 | 调用者处理 |
@@ -330,9 +333,39 @@ typedef struct rp_viewer_api {
 4. 切页或缩放取消旧请求，按会话、页、DPI、区域及代次判定结果是否仍有效。缓冲仅在 `render` 调用内借用，失败或过期不显示。宿主负责翻页、滚动、缩放、复制和窗口消息。
 5. 关闭时先停止派发，等待在途调用返回，再对每个成功打开的会话调用一次 `close`。该函数释放会话及流引用，不能继续读取。插件不得持有 HWND、GTK 对象或已归还的像素指针。
 
-#### 4.4.2 Web Viewer 资源接口（P4 草案）
+#### 4.4.2 Web Viewer 资源接口（ABI 1.1）
 
-拟在 ABI 1.1 增加 `RP_WEB_VIEWER`（4）、`RP_CAP_WEB_VIEWER`（0x08），在 `rp_handler` 的 `device_tool` 之后追加可选的 `const rp_web_viewer_api *web_viewer`。保留 1.0 前缀及 `viewer` 的原义。含 Web 处理器的包声明 `min_minor = 1`，旧宿主跳过整包。新宿主按第 4.7 节检查版本、长度、能力位与函数表，不读取旧描述符尾部。下表是待验证的调用约定，不属于本节的 1.0 头文件。
+ABI 1.1 增加 `RP_WEB_VIEWER`（4）、`RP_CAP_WEB_VIEWER`（0x08），在 `rp_handler` 的 `device_tool` 之后追加可选的 `const rp_web_viewer_api *web_viewer`。保留 1.0 前缀及 `viewer` 的原义。含 Web 处理器的包声明 `min_minor = 1`，旧宿主跳过整包。新宿主按第 4.7 节检查版本、长度、能力位与函数表，不读取旧描述符尾部。
+
+```c
+/* ABI 1.1. Paths are relative UTF-8, not URLs. Output strings live
+   until close. Resources must have known sizes and RP_STREAM_RANDOM.
+   Retain the borrowed source in open if needed, release it in close. */
+typedef struct rp_web_entry {
+	RP_HEADER;
+	const char *path;
+} rp_web_entry;
+
+typedef struct rp_web_resource {
+	RP_HEADER;
+	uint64_t id;
+	const char *mime;
+	uint64_t size;
+	uint32_t flags;
+} rp_web_resource;
+
+typedef struct rp_web_viewer_api {
+	RP_HEADER;
+	rp_status (RP_CALL *open)(rp_module module, const char *id,
+		rp_job job, rp_stream stream, rp_view *out);
+	rp_status (RP_CALL *get_entry)(rp_view view, rp_job job, rp_web_entry *out);
+	rp_status (RP_CALL *get_resource)(rp_view view, rp_job job,
+		const char *path, rp_web_resource *out);
+	rp_status (RP_CALL *read_resource)(rp_view view, rp_job job, uint64_t id,
+		uint64_t offset, void *buffer, uint32_t length, uint32_t *got);
+	void (RP_CALL *close)(rp_view view);
+} rp_web_viewer_api;
+```
 
 | 操作 | 输入与输出 | 责任 |
 |---|---|---|
@@ -401,6 +434,7 @@ typedef struct rp_handler {
 	const rp_viewer_api *viewer;
 	const rp_inspector_api *inspector;
 	const rp_device_tool_api *device_tool;
+	const rp_web_viewer_api *web_viewer; /* optional since 1.1 */
 } rp_handler;
 
 typedef struct rp_host_api {
@@ -447,10 +481,10 @@ RP_EXPORT rp_status RP_CALL rover_plugin_init(uint32_t abi_version,
 ### 4.7 版本与结构体大小协商
 
 1. 版本高 16 位为主版本，低 16 位为次版本。清单主版本不符或最低次版本高于宿主时跳过加载。入口参数和 `host->abi_version` 均为宿主最高支持版本。初始化不得依赖完整新结构才能读取公共的两个 `uint32_t` 字段。
-2. 宿主清零自己分配的 `rp_plugin_api`，填入 `struct_size = sizeof(rp_plugin_api)` 和最高版本。插件先保存容量并验证双方必要前缀，再选择双方支持的最高共同次版本。无交集返回 `RP_E_ABI`。1.0 各结构的必要前缀到本节 `c` 代码块中列出的最后一个字段为止，可空字段也要占位。
+2. 宿主清零自己分配的 `rp_plugin_api`，填入 `struct_size = sizeof(rp_plugin_api)` 和最高版本。插件先保存容量并验证双方必要前缀，再选择双方支持的最高共同次版本。无交集返回 `RP_E_ABI`。1.0 的 `rp_handler` 必要前缀到 `device_tool`，其余 1.0 结构到代码块列出的最后一个字段为止。可空字段也要占位。
 3. 输入表由提供者填写实际可读长度和版本。输出结构由调用者先清零并填容量、版本，被调用者逐字段写入完整可容纳的部分，返回实际有效字节数及选定版本。不得用本地 `sizeof` 覆盖较小的调用者缓冲。`get_info`、`page_info` 同样遵循此规则。输出对象指针和普通标量无需头部。
 4. 对公共头部之后的任何字段 `f`，先验证表指针、主版本、协商次版本是否支持该字段以及 `struct_size >= RP_END(T, f)`，再读取并检查函数指针。输入表可以比协商版本新，只读共同前缀。次版本只能尾部追加可选字段。不得移动、复用旧字段、扩大内嵌联合体或改变旧语义。新增必需行为升主版本。
-5. 以拟议 Web 扩展为例，1.0 插件在 1.1 宿主上选择 1.0，宿主只检查 `rp_handler` 到 `device_tool` 的前缀。协商 1.1 且声明 `web_viewer` 的处理器必须包含有效的新字段。结构长度充足也不能绕过版本检查。
+5. 以 Web 扩展为例，1.0 插件在 1.1 宿主上选择 1.0，宿主只检查 `rp_handler` 到 `device_tool` 的前缀。协商 1.1 且声明 `web_viewer` 的处理器必须包含有效的新字段。结构长度充足也不能绕过版本检查。
 6. 初始化失败由插件自行回滚，宿主不调用 `shutdown`。初始化成功须返回完整、可用的销毁入口。后续枚举或清单核对失败时，通过已验证的 `shutdown` 清理一次。若成功返回的表本身损坏，禁止调用未验证指针，将模块停用并保留至进程退出。
 
 ## 5. 调度、取消与退出
@@ -511,18 +545,25 @@ GUI                         插件工作线程                 GRUB 属主线程
 **P4.1 宿主约定**
 
 - [`plugin_worker`](FsRover/pluginworker.h) 是模块复用的串行队列。宿主在对应队列上建立 `viewer_session`，以 `open()` 和 `request()` 提交操作。Windows 宿主自行管理 Shell 队列。对象、来源、处理器和回调在构造时绑定；宿主负责让队列和模块存活到 `close()` 的共享结果完成。GUI 不同步等待这些结果。
-- `stream()` 可返回整个文件、子区间或指定资源的只读 COM 视图。资源回调是宿主内部接口，待 P4.2 接入正式资源协议。未提供资源读取器时只允许源文件视图，配置了读取器则禁止绕过资源表直接取源文件。调用线程通过自由线程封送器访问视图，GUI、后端和模块线程上的阻塞读取均被拒绝。每个克隆独立定位，同一游标的并发操作返回 `STG_E_INUSE`。
+- `stream()` 可返回整个文件、子区间或指定资源的只读 COM 视图。P4.2 由 `web_document` 在模块工作线程上将资源回调转到 ABI 1.1 函数表。未提供资源读取器时只允许源文件视图，配置了读取器则禁止绕过资源表直接取源文件。调用线程通过自由线程封送器访问视图，GUI、后端和模块线程上的阻塞读取均被拒绝。每个克隆独立定位，同一游标的并发操作返回 `STG_E_INUSE`。
 - `cancel_current()` 只取消当前操作。读取失败时返回零字节，游标不前移，调用者丢弃缓冲内容。声明长度之内意外读到零字节按 I/O 故障处理。`close()` 可重复调用，立即撤权并唤醒尚未执行的请求，等待在途回调返回后安排唯一一次清理。来源代次失效时宿主通过弱引用登记表自动发起相同清理。残留 COM 视图返回 `STG_E_REVERTED`。
 
 ### 5.5 WebView2 宿主
 
-宿主按 [WebView2 分发说明](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)使用 `Microsoft.Web.WebView2` SDK，拟静态链接 Loader，按需检测 Evergreen Runtime 和所需接口。缺失时仅禁用 Web 入口，不自动安装。按 [WebView2 线程模型](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/threading-model)在有消息泵的 STA 创建、调整和关闭控制器。
+宿主按 [WebView2 分发说明](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)使用 [Microsoft.Web.WebView2 1.0.3650.58](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58) SDK，静态链接 Loader，按需检测 Evergreen Runtime 和所需接口。缺失时仅禁用 Web 入口，不自动安装。按 [WebView2 线程模型](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/threading-model)在有消息泵的 STA 创建、调整和关闭控制器。
 
 1. 每个会话分配不可预测的独立 HTTPS 来源，如 `https://<随机值>.viewer.invalid/document.pdf`。先注册拦截规则，再导航到入口。无须监听本地端口。按来源、请求方法和插件资源表校验请求，统一解析相对路径并校验编码、目录边界、分隔符和别名。未知资源、越界路径和已撤销的会话须返回明确的错误响应，不能因未设置响应而回退到网络或宿主文件系统。
 2. `WebResourceRequested` 取得 deferral，将请求副本交给工作队列。回到所属 STA 复核代次，调用 `CreateWebResourceResponse` 设置响应，再完成 deferral。成功、失败、异常和关闭均须且只能完成一次。按[响应流约定](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2webresourceresponse)，完成前须确保整个响应区间可读，不能依赖之后向流追加数据。响应流独立保活，事件结束后仍可能收到读取。
 3. 仅支持 `GET` 与 `HEAD`。完整响应为 `200`，`HEAD` 无正文。对 `GET` 的合法单段字节范围返回 `206` 和 `Content-Range`，只暴露该区间；不可满足时返回 `416` 和 `bytes */总长度`。多段请求首版忽略 Range 并按完整响应处理。检查端点、后缀范围和长度溢出。由宿主生成准确的 `Content-Type`、`Content-Length`、`Accept-Ranges: bytes`、`Cache-Control: no-store` 和内联显示策略。不得把插件字符串直接拼入响应头。
 4. 按[安全指南](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security)限制顶层和子框架导航、外部子资源、新窗口、外部协议、下载及权限请求。关闭宿主对象和不需要的消息桥，对书内内容禁用脚本并设置 CSP。隐藏不需要的 PDF 保存、打印按钮，同时验证快捷键和菜单。工具栏隐藏不能代替访问控制。
 5. 使用独立[用户数据目录](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/user-data-folder)和 InPrivate 配置。关闭时注销事件、关闭控制器，待浏览器释放目录后清理，并处理异常退出残留。`no-store` 和 InPrivate 均不能证明明文从未落盘。若无法满足敏感来源的保密要求，禁用相应预览并说明原因。浏览器进程不隔离宿主内的 EPUB 解析代码。
+
+**P4.2 实现边界**　只在普通权限下为 Windows 镜像设备 `(imgN)` 及其分区提供手动入口。对解密卷、物理设备、组合设备及二次映射不开放。用户启用对应包后仍须逐次确认内容可信且非敏感。宿主不自动运行处理器。Runtime 缺失时菜单置灰，所需接口不可用时终止初始化。
+
+- 入口和资源键使用未经 URL 编码的相对 UTF-8 路径，最长 2048 字节。宿主只接受规范拼写，拒绝空段、点段、段尾的点或空格、控制字符、反斜杠、冒号、百分号、查询和片段标记。浏览器先解析相对引用，锚点不参与资源查找。宿主对解析后的路径执行解码与重新编码比对，只向插件传递本会话内的键。键不映射到宿主文件。插件仍须按本书清单拒绝未声明资源。
+- 每个窗口最多同时等待 64 个资源请求，最多记录 4096 个不同的键。同一键的 ID、长度、类型、标志均不得变化。资源须有 `RP_STREAM_RANDOM` 且长度已知。只接收 [MIME 白名单](FsRover/webprotocol.cpp)中的小写类型，不接收参数。PDF 限 x64、最大 16 MiB。协议测试不代表已支持实际文档。
+- 宿主使用 `%LOCALAPPDATA%\FsRover-WebView2\<GUID>\data`。关闭窗口后异步等待浏览器退出再清理。下次预览关闭时重试有会话标记且不再使用的残留目录。浏览器自身的后台活动和磁盘缓存不在内容拦截保证之内。
+- Windows 构建通过 [packages.config](FsRover/packages.config) 从 NuGet 还原 SDK，静态 Loader 的 BSD 三条款见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。升级时同步该配置、[工程路径](FsRover/FsRover.vcxproj)及[测试链接路径](tests/plugin/run.py)，复核签名和许可，重跑三架构构建、包检查和运行测试。Evergreen Runtime 由系统独立维护，不打包或在运行时下载。
 
 ### 5.6 Windows Shell Preview Handler
 
@@ -570,7 +611,7 @@ P1 已提供 Windows 实验性基础，P2 已验证连续读取和报告语义�
 当前实现由 [Windows 管理器](FsRover/pluginhost.cpp)、[GUI](FsRover/plugindlg.cpp)、[后端](FsRover/backend.cpp) 和 [共用模型](common/plugin) 组成。以下限制适用于 P1。
 
 - 仅从本地固定磁盘、临时目录外的程序目录发现 `plugins/<目录>/plugin.json`。提权会话采用第 3.3 节的随包校验策略。启用仅限本次会话，按需加载前重新核对清单和 DLL 集合。关闭入口不会热卸载。
-- Windows 模块名使用 ASCII 字母、数字、点、下划线或连字符，以 `.dll` 结尾。最多扫描 256 个包，每包最多 128 个 DLL。仅 Inspector 可执行，手动选择时扩展名匹配项优先。P1 以文本显示报告，P3 起使用结构化视图。
+- Windows 模块名使用 ASCII 字母、数字、点、下划线或连字符，以 `.dll` 结尾。最多扫描 256 个包，每包最多 128 个 DLL。P1 阶段仅 Inspector 可执行，手动选择时扩展名匹配项优先。P1 以文本显示报告，P3 起使用结构化视图。
 - 单个模态对话框绑定本次选择、任务与来源代次。各模块各有串行工作线程，文件仅由后端打开一次。卸载或设备移除保守地使所有旧流失效。单次最多读取 1 MiB，复用现有底层缓存。Inspector 返回前必须归还额外引用。跨调用持有流留给 P4。
 - [独立回归测试](tests/plugin/run.py)覆盖以下验收项。版本兼容通过模拟的次版本与哨兵验证，未知长度通过隐藏真实文件的大小提示验证。
 
@@ -644,7 +685,7 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 - 对照第 5.6 节重测处理器及版本，区分关联发现、进程外激活、接口支持、初始化和实际显示。记录未安装、仅路径和已注册但激活失败的情况。
 - 若 WebView2 整份读取或内存开销超过预算，明确可接受的文件上限及超限提示，再决定支持范围。无法限制外部访问或满足缓存策略时收紧适用来源。两条路线分别记录继续或暂缓的依据。
 
-**P4.0 结论（2026-12-21，普通权限 Windows x64）**　[独立原型与复现步骤](tests/plugin/p4/README.md)记录了各档位的首屏、翻页、内存及残留。以下限制是后续接入建议，尚未在产品中执行。
+**P4.0 结论（2026-12-21，普通权限 Windows x64）**　[独立原型与复现步骤](tests/plugin/p4/README.md)记录了各档位的首屏、翻页、内存及残留。P4.2 已在资源层执行以下 PDF 长度与架构限制。
 
 - **WebView2 有条件继续。** Runtime 159.0.4402.72 的主动 Range 对照通过，但内置 PDF 阅读器对四档合成样本均只发一次完整 GET。500 MiB 档首屏约 5.9 秒，进程树私有内存采样峰值约 5.5 GiB。16 MiB 档约 0.59 秒、305 MiB，64 MiB 档最高 764 MiB。暂以单窗口进程树私有内存 512 MiB 为试验预算，建议 x64 首版只允许单个已知长度且不超过 16 MiB 的 PDF。文档复杂度仍会影响内存，接入后复测。超限提示“此 PDF 超过 16 MiB 预览上限，可改用 HEX 查看或手动提取”。未知长度不尝试整流探测。暂缓大文件和其他架构的 PDF 支持。
 - **Shell 流式预览继续，路径兼容留给 P4.6。** Windows RTF Previewer 通过内存流显示了样本文字。Word（DOCX、默认 RTF）、Excel、PowerPoint 和 Edge PDF 均只支持文件初始化，生成的本地文件可见。不得据此推断已有挂载可用。未知扩展名查无关联，激活失败只做了故障注入。
@@ -663,6 +704,11 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 - 同步 SDK、清单解析、处理器校验、菜单与 WebView2 容器。用测试模块验证新旧宿主协商、入口与资源读取、`200/206/416`、`HEAD`、并发子资源、失效请求和关闭中的 deferral。
 - 验证跨会话 URL、路径穿越、外部资源、脚本、下载和权限限制。覆盖 Runtime 缺失、浏览器进程失败、无插件、提权和全局禁用。核对 Loader、SDK 来源、版本、许可、更新方式、三架构构建及发布包。
+
+**P4.2 验收（2026-12-21）**　[复现步骤](tests/plugin/README.md#p42-web-viewer)。Windows x64、Evergreen 159.0.4402.72，在 Release GUI 内从 TAR 选择单个文件，加载独立编译的 ABI 1.1 测试 DLL。真实页面取得入口和两份并发 CSS，页面脚本没有改变标题，外部导航、子框架、下载和定位被阻止。右键、Ctrl+S、Ctrl+P 未打开菜单或对话框。关闭慢请求触发取消，浏览器主进程异常终止后可返回主窗口。无插件和 `--no-plugins` 时无 Web 入口。无效 Runtime 路径使入口置灰。提权限制使用令牌模拟。
+
+- 用 1.0 和 1.1 调用方、旧前缀及错误函数表验证协商。用真实 Runtime 创建请求与响应，向生产回调注入可计数的事件参数，验证跨会话、非法方法、未知键、`HEAD`、`200/206/416` 的头与区间内容、撤销时 `410` 和 deferral 单次完成。路径规范化及溢出另做边界测试。测试不代表内置 PDF 阅读器会主动发送 Range。
+- 验证 InPrivate、正常退出清理、过期目录重试和活动目录保护。P1～P4.1 回归通过，含 WinFsp。x64、x86、ARM64 Release 各 0 警告、0 错误，本地按工作流组装并核对三个 ZIP、架构、依赖和许可。另用改动前的 1.0 头文件独立编译 C Inspector，x64 新宿主加载通过。x86 GUI 也通过页面显示、缩放窗口、右键与快捷键、关闭冒烟检查。ARM64 未运行。尚未验证真实 UAC、全机无外联或无明文残留。
 
 #### P4.3　PDF Viewer 插件
 
