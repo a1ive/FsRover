@@ -18,7 +18,8 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
 - Inspect files with built-in properties, hashes, text, image, hex, and storage-map views.
 - Run trusted Inspector DLLs in the Windows GUI with the [experimental plugin SDK](sdk/rover_plugin.h).
   Enable [Entropy Inspector](plugins/entropy/entropy.c), [PE Inspector](plugins/pe/pe.c)
-  or [EXIF Inspector](plugins/exif/exif.c) under **Settings → Plugins** for this session.
+  or [EXIF Inspector](plugins/exif/exif.c) for this session by checking its box
+  under **Settings → Plugins**.
   Choose **Inspect** from a file’s context menu or properties to measure Shannon
   entropy, examine PE headers, sections and data directories, or read photo
   metadata in JPEG, TIFF, PNG and WebP. Copy rows, export JSON or follow a

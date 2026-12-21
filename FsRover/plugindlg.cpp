@@ -5,6 +5,7 @@
 #include "strconv.h"
 #include "pluginreport.h"
 #include <algorithm>
+#include <uxtheme.h>
 
 namespace mainwnd
 {
@@ -26,73 +27,180 @@ struct choice
 };
 std::vector<choice> choices;
 
-void update_manager (HWND wnd, int index)
+constexpr UINT WM_APP_PLUGIN_CHECK = WM_APP + 8;
+
+std::wstring plugin_path (const plugins::package &p)
 {
-	HWND list = GetDlgItem (wnd, IDC_PLUGIN_LIST);
-	SendMessageW (list, LB_RESETCONTENT, 0, 0);
-	for (auto &p : packages)
-	{
-		auto label = p.directory.substr (p.directory.rfind (L'\\') + 1) + L"    " + widen (p.info.id);
-		label += L"    " + widen (p.info.version);
-		if (!p.problem.empty ())
-			label = L"!  " + label;
-		else
-			label = (p.enabled ? L"[+]  " : L"[-]  ") + label;
-		SendMessageW (list, LB_ADDSTRING, 0, (LPARAM) label.c_str ());
-	}
-	bool available = !packages.empty ();
-	std::wstring description = root;
-	UINT action = IDS_PLUGIN_ENABLE;
-	if (available)
-	{
-		auto &p = packages[index];
-		SendMessageW (list, LB_SETCURSEL, index, 0);
-		description = p.directory;
-		if (!p.info.module.empty ())
-			description += L"\\" + widen (p.info.module);
-		description += L"\r\n";
-		description += p.problem.empty () ? res_str (IDS_PLUGIN_TRUST) : widen (p.problem);
-		action = p.enabled ? IDS_PLUGIN_DISABLE : IDS_PLUGIN_ENABLE;
-		available = p.problem.empty ();
-	}
-	if (is_elevated ())
-		description = res_str (IDS_PLUGIN_ADMIN) + L"\r\n" + description;
-	SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, description.c_str ());
-	SetDlgItemTextW (wnd, IDC_PLUGIN_TOGGLE, res_str (action).c_str ());
-	EnableWindow (GetDlgItem (wnd, IDC_PLUGIN_TOGGLE), available);
+	return p.info.module.empty () ? p.directory : p.directory + L"\\" + widen (p.info.module);
 }
 
-INT_PTR CALLBACK manager_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM)
+void show_details (HWND wnd, int index)
 {
-	if (msg == WM_INITDIALOG)
+	std::wstring description;
+	if (is_elevated ())
+		description = res_str (IDS_PLUGIN_ADMIN) + L"\r\n";
+	if (index >= 0)
 	{
-		SetWindowTextW (wnd, res_str (IDS_PLUGINS).c_str ());
-		SetDlgItemTextW (wnd, IDCANCEL, res_str (IDS_MAP_CLOSE).c_str ());
-		update_manager (wnd, 0);
+		auto &p = packages[index];
+		if (!p.problem.empty ())
+			description += widen (p.problem) + L"\r\n";
+		else if (!is_elevated ())
+			description += res_str (IDS_PLUGIN_TRUST) + L"\r\n";
+		description += ltr_run (plugin_path (p));
+	}
+	else
+		description += ltr_run (root);
+	SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, description.c_str ());
+}
+
+void size_columns (HWND list)
+{
+	RECT rc;
+	GetClientRect (list, &rc);
+	auto dpi = dpi_for_window (list);
+	auto width = [&] (UINT id, int minimum)
+	{
+		return (std::max) (dpi_scale (dpi, minimum),
+			ListView_GetStringWidth (list, res_str (id).c_str ()) + dpi_scale (dpi, 24));
+	};
+	int enabled = width (IDS_PLUGIN_ENABLED, 58);
+	int version = width (IDS_PLUGIN_VERSION, 82);
+	int remaining = rc.right - enabled - version;
+	int name = remaining * 45 / 100;
+	ListView_SetColumnWidth (list, 0, enabled);
+	ListView_SetColumnWidth (list, 1, name);
+	ListView_SetColumnWidth (list, 2, remaining - name);
+	ListView_SetColumnWidth (list, 3, version);
+}
+
+UINT check_image (const plugins::package &p)
+{
+	return p.problem.empty () ? INDEXTOSTATEIMAGEMASK (p.enabled ? 2 : 1) : 0;
+}
+
+void show_check (HWND list, int index)
+{
+	auto &p = packages[index];
+	ListView_SetItemState (list, index, check_image (p), LVIS_STATEIMAGEMASK);
+	if (!p.problem.empty ())
+	{
+		/* No interactive state image for an unavailable package. */
+		wchar_t warning[] = L"\u26A0";
+		ListView_SetItemText (list, index, 0, warning);
+	}
+}
+
+void init_manager (HWND wnd, HWND list)
+{
+	SetWindowTextW (wnd, res_str (IDS_PLUGINS).c_str ());
+	SetDlgItemTextW (wnd, IDCANCEL, res_str (IDS_MAP_CLOSE).c_str ());
+	SetDlgItemTextW (wnd, IDC_PLUGIN_SESSION,
+		res_str (packages.empty () ? IDS_PLUGIN_EMPTY : IDS_PLUGIN_SESSION).c_str ());
+	SetWindowTheme (list, L"Explorer", nullptr);
+	ListView_SetExtendedListViewStyle (list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER
+		| LVS_EX_CHECKBOXES | LVS_EX_LABELTIP);
+	std::wstring titles[] = { res_str (IDS_PLUGIN_ENABLED), res_str (IDS_COL_NAME),
+		L"ID", res_str (IDS_PLUGIN_VERSION) };
+	for (int i = 0; i < (int) ARRAYSIZE (titles); ++i)
+	{
+		LVCOLUMNW col {};
+		col.mask = LVCF_TEXT | LVCF_WIDTH;
+		col.pszText = titles[i].data ();
+		ListView_InsertColumn (list, i, &col);
+	}
+	for (int i = 0; i < (int) packages.size (); ++i)
+	{
+		auto &p = packages[i];
+		auto name = p.info.name.empty () ? p.directory.substr (p.directory.rfind (L'\\') + 1)
+			: widen (p.info.name);
+		auto id = widen (p.info.id);
+		auto version = widen (p.info.version);
+		LVITEMW item {};
+		item.iItem = i;
+		ListView_InsertItem (list, &item);
+		ListView_SetItemText (list, i, 1, name.data ());
+		ListView_SetItemText (list, i, 2, id.data ());
+		ListView_SetItemText (list, i, 3, version.data ());
+		show_check (list, i);
+	}
+	size_columns (list);
+	if (!packages.empty ())
+		ListView_SetItemState (list, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+	show_details (wnd, packages.empty () ? -1 : 0);
+}
+
+INT_PTR CALLBACK manager_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+	HWND list = (HWND) GetWindowLongPtrW (wnd, DWLP_USER);
+	switch (msg)
+	{
+	case WM_INITDIALOG:
+		/* Ignore the unchecked states inserted by LVS_EX_CHECKBOXES while
+		   restoring the session. Start handling notifications afterwards. */
+		list = GetDlgItem (wnd, IDC_PLUGIN_LIST);
+		init_manager (wnd, list);
+		SetWindowLongPtrW (wnd, DWLP_USER, (LONG_PTR) list);
+		return TRUE;
+	case WM_DPICHANGED:
+		PostMessageW (wnd, WM_APP_DPI_CHANGED, 0, 0);
+		break;
+	case WM_APP_DPI_CHANGED:
+		size_columns (list);
+		return TRUE;
+	case WM_NOTIFY:
+	{
+		auto *hdr = (NMHDR *) lp;
+		if (hdr->hwndFrom != list || (hdr->code != LVN_ITEMCHANGING && hdr->code != LVN_ITEMCHANGED))
+			break;
+		auto *change = (NMLISTVIEW *) lp;
+		int i = change->iItem;
+		if ((size_t) i >= packages.size () || !(change->uChanged & LVIF_STATE))
+			break;
+		UINT diff = change->uNewState ^ change->uOldState;
+		if (hdr->code == LVN_ITEMCHANGED)
+		{
+			if (diff & LVIS_SELECTED)
+				show_details (wnd, ListView_GetNextItem (list, -1, LVNI_SELECTED));
+			break;
+		}
+		if (!(diff & LVIS_STATEIMAGEMASK))
+			break;
+		auto &p = packages[i];
+		UINT state = change->uNewState & LVIS_STATEIMAGEMASK;
+		if (state == check_image (p))
+			break;
+		/* Veto the tentative check. Ask for trust outside the list's notification
+		   and only publish the state that the host actually accepted. */
+		if (p.problem.empty () && IsWindowEnabled (wnd))
+			PostMessageW (wnd, WM_APP_PLUGIN_CHECK, i, state == INDEXTOSTATEIMAGEMASK (2));
+		SetWindowLongPtrW (wnd, DWLP_MSGRESULT, TRUE);
 		return TRUE;
 	}
-	if (msg == WM_COMMAND)
-	{
-		int i = (int) SendDlgItemMessageW (wnd, IDC_PLUGIN_LIST, LB_GETCURSEL, 0, 0);
-		if (LOWORD (wp) == IDCANCEL || LOWORD (wp) == IDOK)
-			EndDialog (wnd, 0);
-		else if (i >= 0 && (size_t) i < packages.size ())
+	case WM_APP_PLUGIN_CHECK:
+		if (wp < packages.size () && IsWindowEnabled (wnd))
 		{
-			if (LOWORD (wp) == IDC_PLUGIN_TOGGLE)
+			int i = (int) wp;
+			auto &p = packages[i];
+			ListView_SetItemState (list, i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+			if (p.problem.empty () && p.enabled != (lp != 0))
 			{
-				auto &p = packages[i];
 				if (p.enabled)
 					p.enabled = false;
-				else if (p.problem.empty () && msg_box (wnd, (res_str (IDS_PLUGIN_TRUST) + L"\n\n" + p.directory
-					+ L"\\" + widen (p.info.module)).c_str (), res_str (IDS_PLUGINS).c_str (),
-					MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) == IDYES)
+				else if (msg_box (wnd, (res_str (IDS_PLUGIN_TRUST) + L"\n\n" + plugin_path (p)).c_str (),
+					res_str (IDS_PLUGINS).c_str (), MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) == IDYES)
 					plugins::enable (p, locale);
+				show_check (list, i);
 			}
-			else if (HIWORD (wp) != LBN_SELCHANGE)
-				return FALSE;
-			update_manager (wnd, i);
+			show_details (wnd, i);
 		}
 		return TRUE;
+	case WM_COMMAND:
+		if (LOWORD (wp) == IDCANCEL || LOWORD (wp) == IDOK)
+		{
+			EndDialog (wnd, 0);
+			return TRUE;
+		}
+		break;
 	}
 	return FALSE;
 }

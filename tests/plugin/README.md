@@ -39,7 +39,11 @@ outside the temporary folder. Start with `--file` and the generated
 `sample.tar`. Under **Settings → Plugins**, enable Entropy and inspect
 `test.tif`. Expect 26 bytes. Restart with a space appended to a copy of
 the PE manifest, or with an extra DLL in its folder. The PE entry should
-show a diagnostic with the enable button disabled. Entropy must still work.
+show a warning instead of a checkbox. Select it to read the diagnostic and
+press Space to verify that it cannot be enabled. For Entropy, cancel the trust
+prompt and verify the box stays clear. Enable it with Space, reopen the dialog
+and verify the check persists. Clear it with the mouse and confirm the command
+disappears from the file menu.
 Repeat with `--no-plugins` and verify the settings entry is absent.
 
 ## GUI smoke test

@@ -1810,16 +1810,18 @@ numbers before sharing an exported report.
 1. Place a trusted package in `plugins\<package>\` next to `FsRover.exe`.
    Each package has a UTF-8 `plugin.json`, its matching DLL and any private DLL
    dependencies. Use the same architecture as the running application.
-2. Restart FsRover. Choose **Settings → Plugins**, select
-   the package, check its location and enable it for this session. A leading
-   `!` indicates a problem. Select the entry to see the diagnostic.
+2. Restart FsRover and open **Settings → Plugins**. Check the name, ID,
+   version and location. Tick **Enabled** or press **Space** on the selected
+   row and confirm to enable the plugin for this session. Clear the checkbox
+   to disable it. A warning symbol replaces the checkbox when a plugin is
+   unavailable. Select that row to see the reason.
 3. Right-click a single file and choose **Inspect** and the handler. The
    **Inspect** button in file properties opens the same menu. Opening
    properties alone does not run a plugin. The dialog shows the report or
    an error. **Cancel** requests a stop at the next checkpoint. A blocking
    read may take time.
-4. Disable a package to stop new requests. Restart before updating or
-   removing installed DLLs. Use `--no-plugins` to skip discovery entirely.
+4. Restart before updating or removing installed DLLs. Use `--no-plugins`
+   to skip discovery entirely.
 
 Select a group or table on the left and a row on the right. **Copy selected**
 copies that row with tab separators. **Export JSON** saves the complete report
