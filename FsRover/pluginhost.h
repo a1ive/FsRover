@@ -27,6 +27,8 @@ struct package
 
 /* The GUI owns the registry. Workers receive immutable descriptors. */
 std::vector<package> discover (const std::wstring &root);
+bool preview_allowed () noexcept;
+bool preview_source (const std::string &path);
 bool enable (package &item, const std::string &locale);
 std::future<result> inspect (package &item, const handler &h, rp_job job,
 	const std::string &path, uint64_t source);

@@ -33,6 +33,11 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   then right-click a file and choose **Open with → PDF Viewer**.
   [Web Viewer plugins](FsRover/help.md#web-viewer-plugins) require a compatible
   WebView2 Runtime and a non-elevated session.
+- Use [System preview](FsRover/help.md#system-preview) on Windows to pass a
+  read-only stream to an installed preview handler. Enable it for the session
+  under **Settings → Plugins**. For RTF you can select **Windows RTF Previewer**
+  even when Word is the default. Handlers that require a file path cannot
+  preview image contents this way.
 - Read S.M.A.R.T. health data from physical disks.
 - Unlock LUKS1, LUKS2, BitLocker, GELI, VeraCrypt/TrueCrypt, and plain dm-crypt volumes.
 - Search a disk or image for lost partitions (NTFS, FAT, exFAT, ext2/3/4, XFS, Btrfs, HFS/HFS+,

@@ -325,3 +325,50 @@ to total exactly 16 MiB. `over.pdf` retains the original oversized file.
   during loading. Check that the previous page, selection and search are gone.
   Compare a trusted real document with an independent renderer by page index.
   PDF toolbar page indices can differ from the page numbers printed on paper.
+
+## P4.5 Shell stream preview
+
+Use a non-elevated x64 developer prompt and a Release x64 build on Windows
+with Windows RTF Previewer registered. No plugin DLL or WebView2 Runtime
+is required by this preview mode.
+
+```powershell
+python tests/plugin/shell.py
+python tests/plugin/trust.py
+python tests/plugin/viewer.py --mount
+```
+
+[shell_host.cpp](shell_host.cpp) links the Release resources and backend
+and compiles the production Shell dialog with only COM activation replaced.
+It uses the real local RTF registration. The changed-registration case
+alters the approved copy in memory. Nothing writes to the registry.
+Check rejection before activation, activation denied, failed initialization,
+failed rendering, RPC disconnect, a stalled call and normal close. The
+stall advances the heartbeat deadline and keeps the test handler blocked
+through the actual cleanup grace period. Verify GUI timers, empty backend
+file table, rejected late reads, site detach, resize, focus, accelerator
+forwarding and a successful subsequent session. The token tests simulate
+elevation and token failure. The mount test requires WinFsp and exercises
+the shared stream queue only.
+
+For real handler verification on an interactive desktop:
+
+1. Run FsRover with `--file build/p45/shell.tar`. Repeat with a TAR
+   containing a trusted multi-page RTF (for example a local .NET license)
+   and the generated P4.0 samples. Keep the archive and binary outside TEMP.
+   With no Rover packages installed, check the menu before enabling the
+   session checkbox, after clearing it and with `--no-plugins`.
+2. Enable **System preview**. Confirm that an unassociated extension gives
+   a diagnostic. On RTF, cancel the chooser once. Check the CLSID and
+   publisher, then select **Windows RTF Previewer** even if Word is the
+   first option. Do not change the system association.
+3. Check the heading and styled text against the original, focus the
+   preview, press Page Down, resize and close. Open the small RTF and check
+   that the first document is gone. Record the handler process, source
+   byte counter and remaining files in a fresh TEMP directory. TEMP only
+   covers the test process and processes inheriting that environment.
+4. Check removal during preview (or send a simulated device-removal
+   notification to the main window), reopen and exit from the main window
+   while previewing. Record any HRESULT. Test Office and PDF only with
+   trusted handlers. If only file input is available, verify the diagnostic
+   and absence of a path retry. Do not count this as document rendering.

@@ -168,6 +168,8 @@ struct viewer_state : std::enable_shared_from_this<viewer_state>
 			status = RP_E_GONE;
 		else if (op.task.cancelled)
 			status = RP_E_CANCELLED;
+		if (status && SUCCEEDED (totals.failure))
+			totals.failure = translate (status);
 		if (opening && status && !revoked)
 		{
 			/* Failed or cancelled opens are terminal. Roll back before

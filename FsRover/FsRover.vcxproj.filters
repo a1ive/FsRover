@@ -61,6 +61,9 @@
     <ClCompile Include="webprotocol.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
+    <ClCompile Include="shellview.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
     <ClCompile Include="webview.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
@@ -211,6 +214,9 @@
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="webprotocol.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="shellview.h">
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="webview.h">

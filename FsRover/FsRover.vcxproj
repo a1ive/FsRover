@@ -197,6 +197,7 @@
     </ClCompile>
     <ClCompile Include="viewerstream.cpp" />
     <ClCompile Include="webprotocol.cpp" />
+    <ClCompile Include="shellview.cpp" />
     <ClCompile Include="webview.cpp">
       <AdditionalIncludeDirectories>$(WebViewSDK)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
@@ -255,6 +256,7 @@
     <ClInclude Include="pluginreport.h" />
     <ClInclude Include="pluginworker.h" />
     <ClInclude Include="viewerstream.h" />
+    <ClInclude Include="shellview.h" />
     <ClInclude Include="webview.h" />
     <ClInclude Include="webprotocol.h" />
     <ClInclude Include="pluginstream.h" />

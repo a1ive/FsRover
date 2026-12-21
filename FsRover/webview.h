@@ -26,7 +26,6 @@ public:
 
 void finish_web_cleanup ();
 bool web_available ();
-bool web_source (const std::string &path);
 void show_web (HWND &active, const package &p, const handler &entry,
 	const std::string &path, uint64_t source);
 }

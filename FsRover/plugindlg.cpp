@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "mainwnd.h"
 #include "webview.h"
+#include "shellview.h"
 #include "resource.h"
 #include "strconv.h"
 #include "pluginreport.h"
@@ -17,7 +18,7 @@ std::string locale;
 std::wstring root;
 uint64_t menu_generation;
 HWND active;
-bool exit_requested;
+bool exit_requested, shell_enabled;
 
 struct choice
 {
@@ -96,6 +97,9 @@ void init_manager (HWND wnd, HWND list)
 	SetDlgItemTextW (wnd, IDCANCEL, res_str (IDS_MAP_CLOSE).c_str ());
 	SetDlgItemTextW (wnd, IDC_PLUGIN_SESSION,
 		res_str (packages.empty () ? IDS_PLUGIN_EMPTY : IDS_PLUGIN_SESSION).c_str ());
+	SetDlgItemTextW (wnd, IDC_SHELL_ENABLE, res_str (IDS_SHELL_ENABLE).c_str ());
+	EnableWindow (GetDlgItem (wnd, IDC_SHELL_ENABLE), plugins::preview_allowed ());
+	CheckDlgButton (wnd, IDC_SHELL_ENABLE, shell_enabled ? BST_CHECKED : BST_UNCHECKED);
 	SetWindowTheme (list, L"Explorer", nullptr);
 	ListView_SetExtendedListViewStyle (list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER
 		| LVS_EX_CHECKBOXES | LVS_EX_LABELTIP);
@@ -195,6 +199,11 @@ INT_PTR CALLBACK manager_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		}
 		return TRUE;
 	case WM_COMMAND:
+		if (LOWORD (wp) == IDC_SHELL_ENABLE)
+		{
+			shell_enabled = plugins::preview_allowed () && IsDlgButtonChecked (wnd, IDC_SHELL_ENABLE) == BST_CHECKED;
+			return TRUE;
+		}
 		if (LOWORD (wp) == IDCANCEL || LOWORD (wp) == IDOK)
 		{
 			EndDialog (wnd, 0);
@@ -362,6 +371,7 @@ void plugins_stop ()
 	choices.clear ();
 	viewers.clear ();
 	packages.clear ();
+	shell_enabled = false;
 	plugins::finish_web_cleanup ();
 }
 
@@ -420,10 +430,16 @@ void append_plugin_menus (HMENU menu, const std::string &name)
 	popup = handler_menu (name, RP_WEB_VIEWER, viewers);
 	if (popup)
 	{
-		bool enabled = !g_extracting && plugins::web_source (join_path (g_path, name))
+		bool enabled = !g_extracting && plugins::preview_source (join_path (g_path, name))
 			&& plugins::web_available ();
 		AppendMenuW (menu, MF_POPUP | (enabled ? 0u : MF_GRAYED), (UINT_PTR) popup,
 			res_str (IDS_OPEN_WITH).c_str ());
+	}
+	if (shell_enabled && plugins::preview_allowed ())
+	{
+		bool enabled = !g_extracting && plugins::preview_source (join_path (g_path, name));
+		AppendMenuW (menu, MF_STRING | (enabled ? 0u : MF_GRAYED), IDM_SHELL_PREVIEW,
+			res_str (IDS_SHELL_PREVIEW).c_str ());
 	}
 }
 
@@ -473,8 +489,19 @@ void open_plugin (int command, const std::string &path)
 			PostMessageW (g_main, WM_CLOSE, 0, 0);
 		return;
 	}
+	if (command == IDM_SHELL_PREVIEW)
+	{
+		if (!shell_enabled || g_cmdline.no_plugins || !plugins::preview_source (path) || !plugins::preview_allowed ())
+			return;
+		modal_scope hold;
+		plugins::show_shell (active, path, menu_generation, exit_requested);
+		active = nullptr;
+		if (std::exchange (exit_requested, false))
+			PostMessageW (g_main, WM_CLOSE, 0, 0);
+		return;
+	}
 	size_t index = command - IDM_WEB_BASE;
-	if (index >= viewers.size () || !plugins::web_source (path) || !plugins::web_available ())
+	if (index >= viewers.size () || !plugins::preview_source (path) || !plugins::web_available ())
 		return;
 	auto c = viewers[index];
 	modal_scope hold;

@@ -36,7 +36,9 @@ static void check_rejected (const std::wstring &root, const char *reason)
 #ifdef TEST_TOKEN
 static void check_changes (const std::wstring &root)
 {
+	CHECK (!preview_allowed ());
 	token_error = true;
+	CHECK (!preview_allowed ());
 	check_rejected (root, "token");
 	token_error = false;
 	auto list = discover (root);

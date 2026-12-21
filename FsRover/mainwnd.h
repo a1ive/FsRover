@@ -103,6 +103,7 @@ constexpr int IDM_SMART = 17;
 constexpr int IDM_LOST_SCAN = 18;
 constexpr int IDM_INSPECT_BASE = 100;
 constexpr int IDM_WEB_BASE = IDM_INSPECT_BASE + 256 * 64;
+constexpr int IDM_SHELL_PREVIEW = IDM_WEB_BASE + 256 * 64;
 
 /* Child controls, created by main.cpp.  */
 extern HWND g_address;

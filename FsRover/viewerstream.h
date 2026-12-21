@@ -28,6 +28,7 @@ struct viewer_stats
 {
 	uint64_t opens = 0, reads = 0, bytes = 0;
 	size_t pending = 0;
+	HRESULT failure = S_OK;
 	std::string diagnostic;
 };
 

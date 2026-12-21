@@ -20,8 +20,8 @@ static void protocol ()
 	for (auto key : { L"../x", L"b//c", L"a/./b", L"%2E%2E/x", L"a\\b", L"a%2Fb", L"%5C",
 		L"C%3A/a", L"%C0%80", L"%FF", L"%00", L"%252F", L"%61", L"a?", L"/", L"a." })
 		CHECK (web::decode (origin, origin + key).empty ());
-	CHECK (web_source (path) && web_source ("(img1,gpt1)/a") && !web_source ("(crypto0)/a")
-		&& !web_source ("(hd0)/a") && !web_source ("(img0bad)/a"));
+	CHECK (preview_source (path) && preview_source ("(img1,gpt1)/a") && !preview_source ("(crypto0)/a")
+		&& !preview_source ("(hd0)/a") && !preview_source ("(img0bad)/a"));
 	auto range = [] (std::wstring_view r) { return web::response ("text/html", 10, false, r); };
 	CHECK (range (L"bytes=4-").length == 6 && range (L"bytes=1-100").length == 9);
 	CHECK (range (L"bytes=-3").first == 7 && range (L"bytes=-100").first == 0);

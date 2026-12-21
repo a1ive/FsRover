@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需普通权限及兼容的 WebView2 Runtime，单文件上限 16 MiB。EPUB 与 Shell 尚未接入。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需普通权限及兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 EPUB 暂缓，P4.6 已有挂载路径尚未接入。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -12,12 +12,12 @@
 
 用户选中镜像中的 PDF，在“打开方式”中选择 PDF Viewer。插件声明文档入口，宿主将只读逻辑流作为响应交给 WebView2，由内置 PDF 阅读器处理翻页、缩放和搜索。EPUB 插件使用同一窗口提供章节及关联资源。两者均无须挂载，FsRover 也不提取临时文件。
 
-“系统预览”调用 Windows Shell Preview Handler。优先交付只读流。仅支持路径的处理器可由用户另选“通过已有挂载预览”，前提是当前文件已有可核实的只读挂载路径。不可用时说明原因，保留 HEX、文本及原有提取入口。
+“系统预览”调用 Windows Shell Preview Handler。优先交付只读流。P4.5 遇到仅支持路径的处理器时明确提示并停止。P4.6 计划允许用户另选“通过已有挂载预览”，前提是当前文件已有可核实的只读挂载路径。不可用时说明原因，保留 HEX、文本及原有提取入口。
 
 | 能力 | 入口与输入 | 返回给宿主的结果 | 首批用途 |
 |---|---|---|---|
 | Web Viewer（ABI 1.1） | 文件菜单，单个逻辑 Stream | 入口、资源元数据及按范围读取的内容 | PDF、EPUB |
-| 系统预览（Windows 宿主） | 文件菜单，流或显式选择的已有挂载路径 | Shell 处理器管理的预览子窗口 | RTF、具备相应处理器的 Office 文档等 |
+| 系统预览（Windows 宿主） | 文件菜单，只读流（已有挂载路径留给 P4.6） | Shell 处理器管理的预览子窗口 | RTF、具备相应处理器的 Office 文档等 |
 | 分页位图 Viewer（保留） | 文件菜单，单个逻辑 Stream | 页面尺寸、像素区域 | 字体、需要精确像素的文档 |
 | Inspector | 文件属性页或“检查”，单个逻辑 Stream | 分组、字段、表格和可定位的文件范围 | 熵分析、EXIF、PE、证书 |
 | DeviceTool | 设备树“诊断”，选中的 Device | 同一套结构化报告，支持重新查询 | SMART、NVMe 健康日志、经审核的厂商诊断 |
@@ -574,6 +574,10 @@ GUI                         插件工作线程                 GRUB 属主线程
 3. 只有用户明确选择已有挂载时，才用新实例调用 `IInitializeWithFile::Initialize(path, STGM_READ)`。核对同一对象、逻辑视图、来源代次、Dokan/WinFsp 挂载实例及可见的只读路径。不能保证映射一致、挂载正在撤销或处理器看不到路径时拒绝。路径会暴露挂载命名空间，须在选择时说明。预览期间持有挂载引用，关闭后释放。不得自动挂载、提权、创建临时明文文件或向 Rover 插件提供真实路径。
 4. 用带消息泵的专用 STA 承担可能阻塞的 COM 调用，为处理器提供 `IObjectWithSite::SetSite` 所需的 `IPreviewHandlerFrame`，调用 `SetWindow`、`DoPreview`，转发 `SetRect`、焦点及加速键。关闭时调用 `Unload`、`SetSite(nullptr)`，释放接口并销毁容器。处理器退出或无响应时停止投递，撤销流并报告失败，不强杀共享代理或用户的 Office 进程。
 
+**P4.5 实现边界**　普通权限在“设置 → 插件”按会话勾选系统预览，无需 Rover DLL。沿用 Web 的镜像来源限制。右键单个文件选择“系统预览”，在独立 STA 查询默认关联，RTF 另查 Windows 内置 CLSID 并去重。仅列出机器 PreviewHandlers 清单中有本地固定盘服务器注册的处理器，拒绝当前用户覆盖的 CLSID 和 TreatAs 重定向。确认窗口显示机器注册名、CLSID、服务器及离线签名检查取得的发布者，无法验证时明示。签名信息只描述注册文件，不能证明运行中进程的身份或隔离程度。
+
+STA 在确认后重新查询所选注册，成功取得流接口后才打开来源。主窗口的模态对话框负责取消、读取量、诊断和排空。处理器子窗口放在 STA 自己的顶层窗口中，避免把主线程输入队列连接到外部窗口。STA 每秒调用 QueryFocus 检查连接。15 秒无消息泵进展即撤销流，关闭排空后仍阻塞且已等待 3 秒则允许主窗口继续。卡住的 STA 及其窗口可能保留到调用返回或程序退出。不会结束共享代理进程。
+
 **本机前期探测（普通权限 x64，非产品验收）**
 
 | 关联或显式候选 | `IInitializeWithStream` | `IInitializeWithFile` | 验证范围 |
@@ -582,7 +586,7 @@ GUI                         插件工作线程                 GRUB 属主线程
 | PDF 默认 Microsoft PDF Previewer（Edge 159.0.4402.72） | 不支持 | 支持 | 仅 COM 激活及接口查询 |
 | 显式 Windows RTF Previewer | 支持 | 不支持 | 合成内存流 43 字节，`DoPreview` 成功，RichEdit 读回预期文字，`Unload` 成功 |
 
-该表只记录前期接口探测。P4.0 已补测本机可见窗口和本地样本路径，见第 7 节。实际镜像流、Office 挂载路径及其他平台仍待验证。
+该表只记录前期接口探测。P4.0 已补测本机可见窗口和本地样本路径，见第 7 节。P4.5 已验证镜像内 RTF 流及仅路径诊断。Office 挂载路径留给 P4.6。
 
 ## 6. 插件开发与验证示例
 
@@ -738,6 +742,21 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 - 接入系统预览入口、进程外激活、STA 容器和只读流。先用镜像中的真实 RTF 验证 Windows RTF Previewer，覆盖默认关联被 Word 接管时的手动选择。按实际可用处理器补测其他格式。
 - 验证真实内容、窗口缩放、焦点、键盘、切换、关闭、处理器异常和退出。对仅路径、无处理器、权限拒绝及失效来源给出明确诊断，无隐式文件提取。
+
+**P4.5 验收（2026-12-21）**　[复现步骤](tests/plugin/README.md#p45-shell-stream-preview)。Windows 普通权限，独立目录中只放 FsRover.exe。以下为 x64 产品窗口，RTF 手选和切换另在 x86 产品窗口复测。
+
+| 格式与处理器 | CLSID | 版本 | 产品结果 |
+|---|---|---|---|
+| RTF 手选 Windows RTF Previewer | {A42C2CCB-67D3-46FA-ABE6-7D2F3488C7A3} | shell32 10.0.26100.10248 | prevhost.exe 中 RichEdit 显示两份流内容 |
+| 默认 RTF、DOCX 的 Word | {84F66100-FF7C-4FB4-B0C0-02CD7FB668FE} | 16.0.17932.21222 | 仅路径 |
+| XLSX 的 Excel | {00020827-0000-0000-C000-000000000046} | 16.0.17932.21222 | 仅路径 |
+| PPTX 的 PowerPoint | {65235197-874B-4A07-BDC5-E65EA825B718} | 16.0.17932.21222 | 仅路径 |
+| PDF 的 Microsoft PDF Previewer | {3A84F9C2-6164-485C-A7D9-4B27F8AC009E} | 159.0.4402.72 | 仅路径 |
+
+- TAR 内 .NET 授权文档 eula.rtf 的标题、列表和正文可见，逻辑读取 13,581 字节。点击聚焦、Page Down、调整窗口后重排、关闭后切换至 36 字节的合成 RTF 均通过。模拟设备移除得到 0x80030102，重新打开后从主窗口退出，进程退出码为 0。
+- 仅路径各项只做激活及接口查询，流接口均返回 0x80004002，确认支持文件接口后停止，未传递路径或文件内容。无关联返回 0x80070483。本机 TXT 关联的用户级 PowerToys Monaco 未通过机器注册策略，提示 0x80070005。未更改默认关联。
+- x64 混合测试的重定向 TEMP 留下 Excel 和 PowerPoint 的 4 个诊断日志共 50,042 字节，未匹配到样本完整原文或成员名。x86 仅 RTF 测试的重定向 TEMP 为空。检查不覆盖全部系统代理、其他缓存或网络活动。
+- 替身验证取消、确认后候选变化、拒绝激活、初始化和渲染失败、RPC 断连、模拟心跳超时、正常卸载及迟到读取拒绝。未终止真实处理器。Release x64、x86、ARM64 构建通过，ARM64 仅编译，提权限制用令牌模拟验证。
 
 #### P4.6　复用已有只读挂载（可选）
 

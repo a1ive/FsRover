@@ -516,7 +516,13 @@ struct web_provider
 	rp_view view = nullptr;
 };
 
-bool web_source (const std::string &path)
+bool preview_allowed () noexcept
+{
+	try { return !bundled_only (); }
+	catch (...) { return false; }
+}
+
+bool preview_source (const std::string &path)
 {
 	/* Only Windows image devices and their partitions. Exclude decrypted,
 	   physical, loopback and composite devices even on direct dispatch. */
@@ -532,7 +538,7 @@ bool web_source (const std::string &path)
 
 plugin_worker &web_document::lane (const package &p, const handler &h, const std::string &path)
 {
-	if (!p.enabled || !p.worker || h.kind != RP_WEB_VIEWER || bundled_only () || !web_source (path))
+	if (!p.enabled || !p.worker || h.kind != RP_WEB_VIEWER || bundled_only () || !preview_source (path))
 		throw std::invalid_argument ("Web preview disabled");
 	return p.worker->worker;
 }

@@ -1794,6 +1794,29 @@ a separate InPrivate browser profile. The host attempts cleanup after
 browser exit and retries stale profiles on subsequent previews. Browser
 data may persist on disk. Native providers run with your account's access.
 
+### System preview
+
+1. Run FsRover without elevation from a fixed local drive outside the
+   temporary folder. In **Settings → Plugins** check **Enable system preview
+   for this session**. This works without any Rover plugin DLLs. It starts
+   off each time and is unavailable with `--no-plugins`.
+2. Right-click one file in an image or archive and choose **System preview**.
+   Check the selected handler, class ID, registered program and publisher
+   before confirming. The publisher check uses locally available signature
+   information. For RTF, select **Windows RTF Previewer** from the list if
+   Word is the default. This leaves your Windows file associations unchanged.
+3. Close the preview window to return to the list. You can also cancel from
+   the handler dialog. If a handler stops responding, FsRover revokes the
+   stream. A blocked system process may take longer to close.
+
+Use only trusted handlers and non-sensitive documents. FsRover passes a
+read-only stream to an out-of-process Windows handler. The handler can
+cache data or use the network. Physical disks and decrypted volumes are
+excluded. FsRover checks the machine registration and rejects per-user class
+overrides. Some Office and PDF handlers accept only a file path. In that
+case FsRover stops without extracting the file, mounting a drive or starting
+a different handler. Use **View hex**, **View text**, or extract manually.
+
 ### Inspector plugins
 
 The Windows GUI can run a native Inspector against one file, including a file
@@ -1887,7 +1910,7 @@ FsRover.exe [options]
 | `-d`, `--file-dec=FILE` | path | The same, but run the compression filters over the image first (a `.img.gz`, `.iso.xz`, …). |
 | `-n`, `--no-times` | — | Start with **Settings → Preserve Timestamps** turned off. |
 | `-c`, `--fs-encoding=ENCODING` | name | Select the byte-oriented file name encoding: `UTF-8`, `GBK`, `Big5`, `Shift-JIS`, or `EUC-KR`. |
-| `--no-plugins` | — | Skip discovery and loading of external plugins. Built-in viewers remain available. |
+| `--no-plugins` | — | Skip plugin discovery and system preview. Built-in viewers remain available. |
 | `--efivars` | — | Show the [UEFI variables](#uefi-variables--efivarfs) as `(efivars)` from the start, without the confirmation the menu item asks for. Needs an elevated token. Long form only. |
 | `-h`, `--help` | — | Show the usage box and exit. |
 

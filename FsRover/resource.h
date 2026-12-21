@@ -85,6 +85,19 @@
 
 /* Session plugin settings and inspector results. */
 #define IDD_PLUGINS		115
+#define IDD_SHELL		118
+#define IDC_SHELL_ENABLE	1603
+#define IDC_SHELL_LIST		1604
+#define IDC_SHELL_TRUST		1605
+#define IDS_SHELL_PREVIEW	1643
+#define IDS_SHELL_ENABLE	1644
+#define IDS_SHELL_TRUST	1645
+#define IDS_SHELL_NONE	1646
+#define IDS_SHELL_FILE	1647
+#define IDS_SHELL_DENIED	1648
+#define IDS_SHELL_GONE	1649
+#define IDS_SHELL_TIMEOUT	1650
+#define IDS_SHELL_UNKNOWN	1651
 #define IDD_WEB			117
 #define IDS_OPEN_WITH		1640
 #define IDS_WEB_TRUST		1641
