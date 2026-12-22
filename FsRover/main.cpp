@@ -584,9 +584,9 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		return 0;
 	case WM_APP_DOKAN_GONE:
 	{
-		/* Driver-side unmount; the pointer may already be gone
+		/* Driver-side unmount; the ID may already be stale
 		   if we unmounted it ourselves.  */
-		dokan_mount *m = dokanfs_find_ptr ((void *) lp);
+		dokan_mount *m = dokanfs_find_id ((UINT_PTR) lp);
 		if (m)
 			do_dokan_unmount (m);
 		return 0;
@@ -595,7 +595,7 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 	{
 		/* A mount with the open-Explorer option went live; it
 		   may already be gone again.  */
-		dokan_mount *m = dokanfs_find_ptr ((void *) lp);
+		dokan_mount *m = dokanfs_find_id ((UINT_PTR) lp);
 		if (m)
 			ShellExecuteW (nullptr, L"open", (dokanfs_letter (m) + L"\\").c_str (), nullptr, nullptr, SW_SHOWNORMAL);
 		return 0;
@@ -621,7 +621,11 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 			if (msg_box (wnd, res_str (IDS_ASK_UNMOUNT_ALL).c_str (), res_str (IDS_APP_TITLE).c_str (),
 				MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES)
 				return 0;
-			dokanfs_unmount_all ();
+			if (!dokanfs_unmount_all ())
+			{
+				set_status (res_str (IDS_SHELL_BUSY).c_str ());
+				return 0;
+			}
 		}
 		DestroyWindow (wnd);
 		return 0;

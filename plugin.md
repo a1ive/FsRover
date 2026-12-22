@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需普通权限及兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已有挂载路径尚未接入。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需普通权限及兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -12,12 +12,12 @@
 
 用户选中镜像中的 PDF，在“打开方式”中选择 PDF Viewer。插件声明文档入口，宿主将只读逻辑流作为响应交给 WebView2，由内置 PDF 阅读器处理翻页、缩放和搜索。EPUB 插件使用同一窗口提供章节及关联资源。两者均无须挂载，FsRover 也不提取临时文件。
 
-“系统预览”调用 Windows Shell Preview Handler。优先交付只读流。P4.5 遇到仅支持路径的处理器时明确提示并停止。P4.6 计划允许用户另选“通过已有挂载预览”，前提是当前文件已有可核实的只读挂载路径。不可用时说明原因，保留 HEX、文本及原有提取入口。
+“系统预览”调用 Windows Shell Preview Handler。优先交付只读流。遇到仅支持路径的处理器时，允许用户另选“通过已有挂载预览”，前提是当前文件已有可核实的只读挂载路径。不可用时说明原因，保留 HEX、文本及原有提取入口。
 
 | 能力 | 入口与输入 | 返回给宿主的结果 | 首批用途 |
 |---|---|---|---|
 | Web Viewer（ABI 1.1） | 文件菜单，单个逻辑 Stream | 入口、资源元数据及按范围读取的内容 | PDF、EPUB |
-| 系统预览（Windows 宿主） | 文件菜单，只读流（已有挂载路径留给 P4.6） | Shell 处理器管理的预览子窗口 | RTF、具备相应处理器的 Office 文档等 |
+| 系统预览（Windows 宿主） | 文件菜单，优先只读流，路径需单独确认 | Shell 处理器管理的预览子窗口 | RTF、具备相应处理器的 Office 文档等 |
 | 分页位图 Viewer（保留） | 文件菜单，单个逻辑 Stream | 页面尺寸、像素区域 | 字体、需要精确像素的文档 |
 | Inspector | 文件属性页或“检查”，单个逻辑 Stream | 分组、字段、表格和可定位的文件范围 | 熵分析、EXIF、PE、证书 |
 | DeviceTool | 设备树“诊断”，选中的 Device | 同一套结构化报告，支持重新查询 | SMART、NVMe 健康日志、经审核的厂商诊断 |
@@ -578,6 +578,12 @@ GUI                         插件工作线程                 GRUB 属主线程
 
 STA 在确认后重新查询所选注册，成功取得流接口后才打开来源。主窗口的模态对话框负责取消、读取量、诊断和排空。处理器子窗口放在 STA 自己的顶层窗口中，避免把主线程输入队列连接到外部窗口。STA 每秒调用 QueryFocus 检查连接。15 秒无消息泵进展即撤销流，关闭排空后仍阻塞且已等待 3 秒则允许主窗口继续。卡住的 STA 及其窗口可能保留到调用返回或程序退出。不会结束共享代理进程。
 
+**P4.6 实现边界**　只有流接口查询返回 `E_NOINTERFACE` 且文件接口可用时才检查本进程挂载表。释放探测实例，核对镜像或分区、来源代次、挂载实例及只读映射。在确认窗口显示后端、盘符路径（长路径缩略）和访问范围，独立的“通过已有挂载预览”按钮默认不选中。确认后复查注册和权限，用新实例初始化。任何一步失败都不会试另一个盘符、自动挂载、提权、提取或向 Rover 插件提供路径。
+
+- GUI 持有挂载表，检查 UTF-8 往返和路径分量。STA 核对解析结果、普通文件属性、可用的 inode 和逻辑长度。拒绝符号链接、大小写冲突、设备别名、流名、WinFsp 转义字符和达到 MAX_PATH 的路径。Rover 查询在后端串行执行。只读句柄的最终 NT 路径必须与挂载时的 DOS 设备目标和相对路径一致，卷必须报告只读。传给处理器的是普通盘符路径。宿主无法原子约束其他进程如何解析路径或阻止其缓存、联网及另开文件。
+- 预览持有挂载引用及只共享读的文件句柄。撤销时停止会话，处理器卸载、接口释放、句柄关闭后通知 GUI 继续卸载。通知按实例编号匹配，迟到通知不会命中新挂载。处理器卡住时保持引用，可能延迟卸载及退出。来源代次失效或切换文件名编码后须重新挂载才能复用路径。
+- WinFsp 仍优先。普通权限可使用已安装且支持当前会话的 Dokan 驱动，安装驱动仍需提权。Dokan 除只读卷标志外还在打开阶段拒绝写入和删除意图。关闭内嵌驱动只移除安装功能，不禁用已安装的挂载后端。
+
 **本机前期探测（普通权限 x64，非产品验收）**
 
 | 关联或显式候选 | `IInitializeWithStream` | `IInitializeWithFile` | 验证范围 |
@@ -586,7 +592,7 @@ STA 在确认后重新查询所选注册，成功取得流接口后才打开来�
 | PDF 默认 Microsoft PDF Previewer（Edge 159.0.4402.72） | 不支持 | 支持 | 仅 COM 激活及接口查询 |
 | 显式 Windows RTF Previewer | 支持 | 不支持 | 合成内存流 43 字节，`DoPreview` 成功，RichEdit 读回预期文字，`Unload` 成功 |
 
-该表只记录前期接口探测。P4.0 已补测本机可见窗口和本地样本路径，见第 7 节。P4.5 已验证镜像内 RTF 流及仅路径诊断。Office 挂载路径留给 P4.6。
+该表只记录前期接口探测。P4.0 已补测本机可见窗口和本地样本路径，见第 7 节。P4.5 已验证镜像内 RTF 流及仅路径诊断。已有挂载上的实际显示见 P4.6 验收。
 
 ## 6. 插件开发与验证示例
 
@@ -770,6 +776,20 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 - 分别验证 Dokan、WinFsp 下的实际 Office 文档和 PDF。记录进程可见性、文件锁、写入拒绝、卸载协商、处理器关闭后解锁及同盘符复用。未挂载、挂载功能关闭或视图不一致时，保留流式入口，禁止误开其他文件。
 - 按处理器、版本、格式和挂载后端记录实际显示结果。某项未通过时只停用该组合，不把接口探测计为路径预览成功。
+
+**P4.6 验收（2026-12-22）**　[复现步骤](tests/plugin/README.md#p46-mounted-file-preview)。Windows x64 普通权限，使用 P4.0 生成的真实格式样本封装为 TAR。下表为生产对话框与真实进程外处理器的窗口检查，CLSID 与 P4.5 表相同。
+
+| 格式 | 处理器及版本 | WinFsp 2.1.25156 | Dokan 2.3.1.1000 |
+|---|---|---|---|
+| DOCX | Word 16.0.17932.21222 | 标题及横线可见 | 标题及横线可见 |
+| XLSX | Excel 16.0.17932.21222 | A1 文字可见 | A1 文字可见 |
+| PPTX | PowerPoint 16.0.17932.21222 | 幻灯片文字可见 | 幻灯片文字可见 |
+| PDF | Microsoft PDF Previewer 159.0.4402.72 | 蓝色 ONE 页，页码 1/2 | 蓝色 ONE 页，页码 1/2 |
+| RTF | 默认 Word 16.0.17932.21222 | 正文可见 | 正文可见 |
+
+- Office 各自的 EXE 和 PDF 的 prevhost.exe / WebView2 均有可见子窗口。早期采样出现过一次 Word RTF 白屏，另一次重复 DOCX 截图未通过可见性检查。验证程序改为稍后调整窗口并等待非空画面。两个后端的未授权取消只激活一次，确认后均重新激活。独占读在持有句柄时返回 32，关闭后可立即成功。没有预览句柄时，申请写权限分别返回 5 和 19。预览期间卸载 DOCX 触发 0x80030102，释放后同一盘符可挂载另一镜像，旧实例通知失效。
+- 独立目录只放 FsRover.exe，完整 GUI 在两个后端验证 DOCX、PDF、手选 Windows RTF Previewer 流式显示、未挂载诊断、取消、预览中卸载和同盘符重新挂载。未初始化挂载管理器、代次或编码变化、不同设备、链接及歧义路径均未交出路径。
+- Release x64、x86、ARM64 构建通过，x86、ARM64 仅编译。x64 另验证分别关闭内嵌 Dokan、管理功能及同时关闭时的 GUI 构建。处理器与驱动结论仅限上述本机版本及样本。未验证跨用户会话、物理拔盘、真实提权、全机无缓存或无网络访问。
 
 ### P5　SMART DeviceTool
 

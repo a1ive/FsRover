@@ -32,7 +32,7 @@ bool winfspfs_available (void);
 void winfspfs_shutdown (void);
 
 winfsp_mount *winfspfs_mount (fusefs *fs, wchar_t letter,
-	bool open_explorer, void *notify_context, std::wstring *error);
+	bool open_explorer, UINT_PTR mount_id, std::wstring *error);
 void winfspfs_unmount (winfsp_mount *mount);
 
 #endif

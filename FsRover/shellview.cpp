@@ -5,6 +5,7 @@
 #include "pluginhost.h"
 #include "viewerstream.h"
 #include "shellview.h"
+#include "dokanfs.h"
 #include <chrono>
 #include <shlobj.h>
 #include <shlwapi.h>
@@ -168,6 +169,8 @@ struct exchange_state
 	uint64_t source = 0;
 	std::vector<candidate> options;
 	std::atomic<bool> listed = false, needs_stream = false, supplied = false;
+	std::atomic<bool> needs_file = false, supplied_file = false, verified = false, approved = false;
+	std::shared_ptr<mounted_file> mount;
 	std::atomic<int> selection = -1;
 	ComPtr<IStream> stream; // viewer_stream aggregates the free-threaded marshaler
 	std::atomic<bool> stop = false, done = false;
@@ -184,6 +187,7 @@ struct preview
 	ComPtr<IObjectWithSite> site;
 	ComPtr<frame> host;
 	bool initialized = false;
+	HANDLE pin = INVALID_HANDLE_VALUE;
 
 	explicit preview (exchange_state &s) : state (s) {}
 
@@ -237,6 +241,53 @@ struct preview
 		return !state.stop && (!host || !host->closing);
 	}
 
+	void verify_mount ()
+	{
+		if (!state.mount->valid ())
+			throw failure { L"Mount", STG_E_REVERTED };
+	}
+
+	bool initialize_file (const candidate &option, REFCLSID cls)
+	{
+		/* The probe gets no path. Drop every interface before asking for
+		   separate consent, then recheck registration and activate anew. */
+		ComPtr<IInitializeWithFile> file;
+		auto hr = handler.As (&file);
+		if (hr == E_NOINTERFACE)
+			throw failure { L"IInitializeWithStream", hr, IDS_REPORT_UNSUPPORTED };
+		check (L"IInitializeWithFile", hr);
+		file.Reset ();
+		handler.Reset ();
+		state.needs_file = true;
+		while (!state.supplied_file)
+			if (!pump ())
+				return false;
+		if (!state.mount)
+			throw failure { L"IInitializeWithStream", E_NOINTERFACE, IDS_SHELL_FILE };
+		pin = state.mount->open ();
+		if (pin == INVALID_HANDLE_VALUE)
+			throw failure { L"Mount", HRESULT_FROM_WIN32 (ERROR_INVALID_DATA), IDS_SHELL_MISMATCH };
+		state.verified = true;
+		while (!state.approved)
+		{
+			if (!pump ())
+				return false;
+			verify_mount ();
+		}
+		if (!preview_allowed () || option != lookup (state.ext, option.manual))
+			throw failure { L"CLSID", E_ACCESSDENIED };
+		verify_mount ();
+		if (state.stop)
+			return false;
+		check (L"CoCreateInstance", CoCreateInstance (cls, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS (&handler)));
+		check (L"IInitializeWithFile", handler.As (&file));
+		verify_mount ();
+		if (state.stop)
+			return false;
+		check (L"IInitializeWithFile::Initialize", file->Initialize (state.mount->path.c_str (), STGM_READ));
+		return true;
+	}
+
 	void run ()
 	{
 		try { state.options.push_back (lookup (state.ext, false)); }
@@ -270,22 +321,23 @@ struct preview
 			return;
 		if (hr == E_NOINTERFACE)
 		{
-			ComPtr<IInitializeWithFile> file;
-			hr = handler.As (&file);
-			if (hr == E_NOINTERFACE)
-				throw failure { L"IInitializeWithStream", hr, IDS_REPORT_UNSUPPORTED };
-			check (L"IInitializeWithFile", hr);
-			throw failure { L"IInitializeWithStream", E_NOINTERFACE, IDS_SHELL_FILE };
-		}
-		check (L"IInitializeWithStream", hr);
-		state.needs_stream = true;
-		while (!state.supplied)
-			if (!pump ())
+			if (!initialize_file (option, cls))
 				return;
-		if (state.stop || state.source != generation ())
-			return;
-		check (L"Initialize", input->Initialize (state.stream.Get (), STGM_READ));
+		}
+		else
+		{
+			check (L"IInitializeWithStream", hr);
+			state.needs_stream = true;
+			while (!state.supplied)
+				if (!pump ())
+					return;
+			if (state.stop || state.source != generation ())
+				return;
+			check (L"Initialize", input->Initialize (state.stream.Get (), STGM_READ));
+		}
 		initialized = true;
+		if (state.approved)
+			verify_mount ();
 		if (state.stop)
 			return;
 		host = Make<frame> ();
@@ -332,6 +384,8 @@ struct preview
 			}
 			if (!state.stop && GetTickCount64 () >= next)
 			{
+				if (state.approved)
+					verify_mount ();
 				HWND child;
 				hr = handler->QueryFocus (&child);
 				/* Some handlers return E_FAIL when focus is elsewhere. */
@@ -360,6 +414,8 @@ struct preview
 		site.Reset ();
 		handler.Reset ();
 		host.Reset ();
+		if (pin != INVALID_HANDLE_VALUE)
+			CloseHandle (pin);
 		if (hwnd)
 			DestroyWindow (hwnd);
 	}
@@ -406,7 +462,7 @@ struct chooser
 	std::unique_ptr<viewer_session> session;
 	std::future<rp_status> opening;
 	std::shared_future<rp_status> closing;
-	bool populated = false, failed = false;
+	bool populated = false, failed = false, offered = false;
 	const bool &exiting;
 	failure error {};
 	ULONGLONG stopped = 0;
@@ -456,12 +512,44 @@ struct chooser
 		state->selection = (int) index;
 	}
 
+	void offer_mount ()
+	{
+		if (!state->supplied_file)
+		{
+			state->mount = dokanfs_preview (path, source);
+			state->supplied_file = true;
+		}
+		if (offered || !state->verified)
+			return;
+		auto button = GetDlgItem (active, IDC_SHELL_MOUNT);
+		wchar_t compact[44] {};
+		PathCompactPathExW (compact, state->mount->path.c_str (), ARRAYSIZE (compact), 0);
+		std::wstring label = state->mount->winfsp ? L"WinFsp  " : L"Dokan  ";
+		label += compact;
+		auto warning = ltr_run (label) + L"\r\n" + res_str (IDS_SHELL_EXPOSE);
+		SetDlgItemTextW (active, IDC_SHELL_TRUST, warning.c_str ());
+		SetWindowTextW (button, res_str (IDS_SHELL_MOUNT).c_str ());
+		ShowWindow (GetDlgItem (active, IDOK), SW_HIDE);
+		ShowWindow (button, SW_SHOW);
+		EnableWindow (button, TRUE);
+		offered = true;
+	}
+
+	void approve_mount ()
+	{
+		if (!offered || state->approved || state->stop || source != generation ())
+			return;
+		EnableWindow (GetDlgItem (active, IDC_SHELL_MOUNT), FALSE);
+		state->approved = true;
+	}
+
 	void stop ()
 	{
 		state->stop = true;
 		if (!stopped)
 		{
 			stopped = GetTickCount64 ();
+			EnableWindow (GetDlgItem (active, IDC_SHELL_MOUNT), FALSE);
 			if (session)
 				closing = session->close ();
 			EnableWindow (GetDlgItem (active, IDOK), FALSE);
@@ -473,7 +561,9 @@ struct chooser
 	void tick ()
 	{
 		if (source != generation ())
-			error = { L"IStream", STG_E_REVERTED };
+			error = { state->needs_file ? L"Mount" : L"IStream", STG_E_REVERTED };
+		if (!stopped && state->mount && !state->mount->valid ())
+			error = { L"Mount", STG_E_REVERTED };
 		if (!stopped && session)
 		{
 			auto stats = session->stats ();
@@ -498,6 +588,7 @@ struct chooser
 			{
 				if (sta.joinable ())
 					sta.join ();
+				state->mount.reset ();
 				if (!error.stage)
 					error = state->error;
 			}
@@ -505,8 +596,8 @@ struct chooser
 			{
 				if (now < stopped + 3000)
 					return;
-				/* A wedged RPC must not keep the GUI or a file alive. Only
-				   self-owned STA state and a revoked weak stream can remain. */
+				/* A wedged RPC retains only self-owned state. A path lease
+				   must stay pinned until the STA can release the handler. */
 				sta.detach ();
 				if (!error.stage)
 					error = { L"STA", HRESULT_FROM_WIN32 (ERROR_TIMEOUT), IDS_SHELL_TIMEOUT };
@@ -535,6 +626,11 @@ struct chooser
 			details ();
 			populated = true;
 			EnableWindow (GetDlgItem (active, IDOK), TRUE);
+		}
+		if (state->needs_file)
+		{
+			offer_mount ();
+			return;
 		}
 		if (!state->needs_stream || state->supplied)
 			return;
@@ -585,6 +681,8 @@ INT_PTR CALLBACK choose (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		}
 		else if (msg == WM_COMMAND && LOWORD (wp) == IDOK)
 			c->confirm ();
+		else if (msg == WM_COMMAND && LOWORD (wp) == IDC_SHELL_MOUNT && HIWORD (wp) == BN_CLICKED)
+			c->approve_mount ();
 		else if (msg == WM_COMMAND && LOWORD (wp) == IDC_SHELL_LIST && HIWORD (wp) == CBN_SELCHANGE && c->populated)
 			c->details ();
 		else if (msg == WM_TIMER && wp == 1)

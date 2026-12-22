@@ -145,7 +145,11 @@ BEGIN
 	IDS_SHELL_ENABLE	"このセッションでシステム プレビューを有効にする"
 	IDS_SHELL_TRUST	"信頼できるハンドラーと機密でないファイルのみを使用してください。キャッシュや通信が発生する場合があります。読み取り専用ストリームを渡しますか？"
 	IDS_SHELL_NONE	"関連付けられたプレビュー ハンドラーがありません。"
-	IDS_SHELL_FILE	"このハンドラーにはパスが必要です。HEX で表示するか手動で展開してください。"
+	IDS_SHELL_MOUNT	"マウント済みドライブで表示"
+	IDS_SHELL_EXPOSE	"パスが必要です。ハンドラーはこの読み取り専用ドライブ上の他のファイルも読み取ることができ、内容をキャッシュする場合があります。"
+	IDS_SHELL_BUSY	"プレビューがドライブを解放するのを待っています。"
+	IDS_SHELL_MISMATCH	"ファイルのパスを確認できません。マウントを確認するか HEX を使用してください。"
+	IDS_SHELL_FILE	"パスが必要ですが、対応する読み取り専用マウントがありません。HEX で表示するか手動で展開してください。"
 	IDS_SHELL_DENIED	"アクセスが拒否されたか、登録が信頼できません。"
 	IDS_SHELL_GONE	"ソースが無効なためプレビューを停止しました。"
 	IDS_SHELL_TIMEOUT	"応答がないためプレビューを停止しました。"
@@ -238,7 +242,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"バックエンドワーカーを起動できませんでした。"
 	IDS_BACKEND_STOP_FAILED	"バックエンドワーカーを正常に停止できませんでした。"
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"Dokan の使用には管理者権限が必要です"
+	IDS_DOKAN_NEED_ADMIN	"Dokan のインストールには管理者権限が必要です"
 	IDS_DOKAN_WOW64		"Dokan のインストールには 64 ビット版の FsRover が必要です"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"バックエンド: %s"

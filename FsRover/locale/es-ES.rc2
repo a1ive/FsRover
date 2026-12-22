@@ -145,7 +145,11 @@ BEGIN
 	IDS_SHELL_ENABLE	"Activar la vista previa del sistema para esta sesión"
 	IDS_SHELL_TRUST	"Use solo controladores de confianza y archivos no sensibles. El controlador puede guardar datos en caché o acceder a la red. ¿Enviar un flujo de solo lectura?"
 	IDS_SHELL_NONE	"No hay un controlador de vista previa asociado."
-	IDS_SHELL_FILE	"Este controlador requiere una ruta de archivo. Use HEX o extraiga el archivo manualmente."
+	IDS_SHELL_MOUNT	"Usar unidad montada"
+	IDS_SHELL_EXPOSE	"El controlador necesita una ruta. Puede leer otros archivos de la unidad de solo lectura y guardar datos en caché."
+	IDS_SHELL_BUSY	"Esperando a que la vista previa libere la unidad."
+	IDS_SHELL_MISMATCH	"No se pudo verificar la ruta de este archivo. Compruebe la unidad o use HEX."
+	IDS_SHELL_FILE	"El controlador necesita una ruta. No hay una unidad de solo lectura compatible. Use HEX o extraiga el archivo."
 	IDS_SHELL_DENIED	"Acceso denegado o registro del controlador no fiable."
 	IDS_SHELL_GONE	"Origen no disponible. Vista previa detenida."
 	IDS_SHELL_TIMEOUT	"El controlador no responde. Vista previa detenida."
@@ -238,7 +242,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"No se pudo iniciar el proceso de trabajo del motor."
 	IDS_BACKEND_STOP_FAILED	"El proceso de trabajo del motor no se detuvo correctamente."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"Dokan requiere derechos de administrador"
+	IDS_DOKAN_NEED_ADMIN	"Instalar Dokan requiere derechos de administrador"
 	IDS_DOKAN_WOW64		"Para instalar Dokan se necesita la versión de 64 bits de FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"Motor: %s"

@@ -1668,7 +1668,7 @@ host.
 | Backend | Integration | Required permission |
 | --- | --- | --- |
 | WinFsp | WinFsp-FUSE 2.8 ABI | None |
-| Dokan | Dokany API 231 | Administrator (elevated) |
+| Dokan | Dokany API 231 | Current session with a compatible installed driver. Installation requires elevation. |
 
 ### Behaviour of a mounted volume
 
@@ -1824,17 +1824,31 @@ data may persist on disk. Native providers run with your account's access.
    before confirming. The publisher check uses locally available signature
    information. For RTF, select **Windows RTF Previewer** from the list if
    Word is the default. This leaves your Windows file associations unchanged.
-3. Close the preview window to return to the list. You can also cancel from
+3. If the handler accepts only a file path, **Preview via mounted drive**
+   becomes available when FsRover can verify the file on a read-only drive
+   mounted by this instance. Check the backend and drive letter before
+   approving. This exposes the mounted namespace to the handler, including
+   other files on that drive. Cancel if you want to share only a stream.
+4. Close the preview window to return to the list. You can also cancel from
    the handler dialog. If a handler stops responding, FsRover revokes the
    stream. A blocked system process may take longer to close.
 
-Use only trusted handlers and non-sensitive documents. FsRover passes a
-read-only stream to an out-of-process Windows handler. The handler can
-cache data or use the network. Physical disks and decrypted volumes are
-excluded. FsRover checks the machine registration and rejects per-user class
-overrides. Some Office and PDF handlers accept only a file path. In that
-case FsRover stops without extracting the file, mounting a drive or starting
-a different handler. Use **View hex**, **View text**, or extract manually.
+Use only trusted handlers and non-sensitive documents. A Windows handler
+runs out of process and may cache data or use the network. Physical disks
+and decrypted volumes are excluded. FsRover checks the machine registration
+and rejects per-user class overrides.
+
+FsRover tries a read-only stream first. It never switches to a path after a
+stream error. For some Office and PDF handlers, you may first need to
+right-click the image or partition in the tree and choose **Mount to drive
+letter**. System preview never mounts a drive, requests elevation or extracts
+a temporary copy. Links, ambiguous names, paths of 260 or more characters
+and stale mounts are ineligible. If the mapping cannot be verified, use
+**View hex**, **View text**, or extract manually.
+
+Unmounting closes the preview and waits for the handler to release the file.
+A stalled handler can delay unmounting and exit. After a device removal or
+a filename encoding change, remount the volume before using path preview.
 
 ### Inspector plugins
 

@@ -145,7 +145,11 @@ BEGIN
 	IDS_SHELL_ENABLE	"이 세션에서 시스템 미리 보기 사용"
 	IDS_SHELL_TRUST	"신뢰할 수 있는 처리기와 민감하지 않은 파일만 사용하세요. 처리기가 내용을 캐시하거나 네트워크에 액세스할 수 있습니다. 읽기 전용 스트림을 보내시겠습니까?"
 	IDS_SHELL_NONE	"연결된 미리 보기 처리기가 없습니다."
-	IDS_SHELL_FILE	"파일 경로가 필요합니다. HEX로 보거나 직접 추출하세요."
+	IDS_SHELL_MOUNT	"탑재된 드라이브로 미리 보기"
+	IDS_SHELL_EXPOSE	"처리기에 경로가 필요합니다. 이 읽기 전용 드라이브의 다른 파일을 읽고 내용을 로컬에 캐시할 수 있습니다."
+	IDS_SHELL_BUSY	"미리 보기에서 드라이브를 해제할 때까지 기다리는 중입니다."
+	IDS_SHELL_MISMATCH	"탑재된 파일 경로를 확인할 수 없습니다. 드라이브를 확인하거나 HEX를 사용하세요."
+	IDS_SHELL_FILE	"파일 경로가 필요하지만 일치하는 읽기 전용 드라이브가 없습니다. HEX로 보거나 직접 추출하세요."
 	IDS_SHELL_DENIED	"액세스가 거부되었거나 처리기 등록을 신뢰할 수 없습니다."
 	IDS_SHELL_GONE	"원본을 사용할 수 없어 미리 보기가 중지되었습니다."
 	IDS_SHELL_TIMEOUT	"처리기가 응답하지 않아 미리 보기가 중지되었습니다."
@@ -238,7 +242,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"백엔드 작업 스레드를 시작할 수 없습니다."
 	IDS_BACKEND_STOP_FAILED	"백엔드 작업 스레드가 정상적으로 종료되지 않았습니다."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"Dokan을 사용하려면 관리자 권한이 필요합니다"
+	IDS_DOKAN_NEED_ADMIN	"Dokan을 설치하려면 관리자 권한이 필요합니다"
 	IDS_DOKAN_WOW64		"Dokan을 설치하려면 64비트 FsRover가 필요합니다"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"백엔드: %s"

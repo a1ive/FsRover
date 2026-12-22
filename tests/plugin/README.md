@@ -414,5 +414,42 @@ For real handler verification on an interactive desktop:
 4. Check removal during preview (or send a simulated device-removal
    notification to the main window), reopen and exit from the main window
    while previewing. Record any HRESULT. Test Office and PDF only with
-   trusted handlers. If only file input is available, verify the diagnostic
+   trusted handlers. Without a mount, verify the file-only diagnostic
    and absence of a path retry. Do not count this as document rendering.
+
+## P4.6 Mounted file preview
+
+Use an ordinary x64 developer prompt after a Release x64 build. Install
+WinFsp and/or Dokan first and leave a free drive letter above D. These
+tests create and unmount their own read-only TAR images. They never
+install a driver or change associations.
+
+```powershell
+python tests/plugin/mounted.py
+python tests/plugin/mounted.py --desktop
+```
+
+The first command checks each available backend. Check the log for skipped
+backends. [mounted_host.cpp](mounted_host.cpp) rejects ambiguous names,
+links, mismatched devices and invalidated references. It tests write
+denial without a preview handle, deferred unmount and reuse of the same
+letter for a different image containing different bytes under the same name.
+
+The second command requires the [P4.0 Python dependencies](p4/README.md),
+an unobstructed interactive desktop and trusted machine registrations for
+Word (DOCX and RTF), Excel (XLSX), PowerPoint (PPTX) and Microsoft PDF
+Previewer. The host counts activations while forwarding to real COM.
+It confirms the first prompt, then cancels or explicitly approves the
+second. Verify the handler and version, one activation on cancellation,
+two on approval, exclusive read denied during preview, write access
+denied and exclusive read restored after close. The DOCX unmount case
+must invalidate the preview before the pending unmount completes.
+
+Inspect the PNGs in the printed `build/p46/<timestamp>` directory.
+The test rejects blank or obscured captures. Verify the actual DOCX
+heading, XLSX A1 cell, slide text, blue ONE page and RTF text in each
+backend's screenshots. Repeat with FsRover.exe, the same TAR, and system
+preview enabled. Before mounting, verify the path-only diagnostic. Mount
+the image in the tree, check the backend, path and warning, cancel once,
+then approve. Request unmount during preview, remount on the same letter
+and select Windows RTF Previewer to check the stream path independently.

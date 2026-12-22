@@ -145,7 +145,11 @@ BEGIN
 	IDS_SHELL_ENABLE	"本次会话启用系统预览"
 	IDS_SHELL_TRUST	"仅向受信任的处理器提供非敏感文件。处理器可能缓存内容或访问网络。要将文件以只读流交给所选处理器吗？"
 	IDS_SHELL_NONE	"没有关联的预览处理器。"
-	IDS_SHELL_FILE	"此处理器需要文件路径，不接受只读流。可使用 HEX 查看或手动提取。"
+	IDS_SHELL_MOUNT	"通过已有挂载预览"
+	IDS_SHELL_EXPOSE	"处理器需要文件路径。继续将允许它访问该只读挂载中的其他文件，也可能在本机缓存内容。"
+	IDS_SHELL_BUSY	"正在等待系统预览释放挂载。"
+	IDS_SHELL_MISMATCH	"无法确认挂载路径与当前文件一致。请检查挂载或使用 HEX 查看。"
+	IDS_SHELL_FILE	"此处理器需要文件路径，未找到可用的匹配只读挂载。可使用 HEX 查看或手动提取。"
 	IDS_SHELL_DENIED	"访问被拒绝或处理器注册不受信任。"
 	IDS_SHELL_GONE	"来源已失效，预览已停止。"
 	IDS_SHELL_TIMEOUT	"处理器无响应，预览已停止。"
@@ -238,7 +242,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"无法启动后端工作线程。"
 	IDS_BACKEND_STOP_FAILED	"后端工作线程未能正常停止。"
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"使用 Dokan 需要管理员权限"
+	IDS_DOKAN_NEED_ADMIN	"安装 Dokan 需要管理员权限"
 	IDS_DOKAN_WOW64		"安装 Dokan 需要 64 位版本的 FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"后端：%s"

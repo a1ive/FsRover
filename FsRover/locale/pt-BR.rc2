@@ -145,7 +145,11 @@ BEGIN
 	IDS_SHELL_ENABLE	"Ativar a prévia do sistema nesta sessão"
 	IDS_SHELL_TRUST	"Use apenas manipuladores confiáveis e arquivos não confidenciais. O manipulador pode armazenar dados em cache ou acessar a rede. Enviar um fluxo somente leitura?"
 	IDS_SHELL_NONE	"Nenhum manipulador de visualização associado."
-	IDS_SHELL_FILE	"Este manipulador requer um caminho de arquivo. Use HEX ou extraia manualmente."
+	IDS_SHELL_MOUNT	"Usar unidade montada"
+	IDS_SHELL_EXPOSE	"O manipulador precisa de um caminho. Ele pode ler outros arquivos da unidade somente leitura e armazenar dados em cache."
+	IDS_SHELL_BUSY	"Aguardando a visualização liberar a unidade."
+	IDS_SHELL_MISMATCH	"Não foi possível verificar o caminho do arquivo. Confira a unidade ou use HEX."
+	IDS_SHELL_FILE	"O manipulador exige um caminho. Não há unidade somente leitura correspondente. Use HEX ou extraia o arquivo."
 	IDS_SHELL_DENIED	"Acesso negado ou registro do manipulador não confiável."
 	IDS_SHELL_GONE	"Origem indisponível. Prévia interrompida."
 	IDS_SHELL_TIMEOUT	"O manipulador não responde. Prévia interrompida."
@@ -238,7 +242,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"Não foi possível iniciar o processo de trabalho do mecanismo."
 	IDS_BACKEND_STOP_FAILED	"O processo de trabalho do mecanismo não parou corretamente."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"O Dokan requer direitos de administrador"
+	IDS_DOKAN_NEED_ADMIN	"A instalação do Dokan requer direitos de administrador"
 	IDS_DOKAN_WOW64		"A instalação do Dokan requer a versão de 64 bits do FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"Mecanismo: %s"

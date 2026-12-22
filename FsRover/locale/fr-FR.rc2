@@ -145,7 +145,11 @@ BEGIN
 	IDS_SHELL_ENABLE	"Activer l’aperçu système pour cette session"
 	IDS_SHELL_TRUST	"Le gestionnaire peut mettre les données en cache ou accéder au réseau. Confiez uniquement des fichiers non sensibles à un gestionnaire fiable. Envoyer le flux en lecture seule ?"
 	IDS_SHELL_NONE	"Aucun gestionnaire d’aperçu associé."
-	IDS_SHELL_FILE	"Ce gestionnaire exige un chemin de fichier. Utilisez HEX ou extrayez le fichier manuellement."
+	IDS_SHELL_MOUNT	"Utiliser le lecteur monté"
+	IDS_SHELL_EXPOSE	"Le gestionnaire exige un chemin. Il peut lire d’autres fichiers sur ce lecteur en lecture seule et conserver des données en cache."
+	IDS_SHELL_BUSY	"En attente de la libération du lecteur par l’aperçu."
+	IDS_SHELL_MISMATCH	"Chemin du fichier non vérifié. Vérifiez le montage ou utilisez HEX."
+	IDS_SHELL_FILE	"Ce gestionnaire exige un chemin. Aucun lecteur en lecture seule ne correspond. Utilisez HEX ou extrayez le fichier."
 	IDS_SHELL_DENIED	"Accès refusé ou inscription du gestionnaire non fiable."
 	IDS_SHELL_GONE	"Source indisponible. Aperçu arrêté."
 	IDS_SHELL_TIMEOUT	"Le gestionnaire ne répond pas. Aperçu arrêté."
@@ -238,7 +242,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"Impossible de démarrer le processus du moteur."
 	IDS_BACKEND_STOP_FAILED	"Le processus du moteur ne s'est pas arrêté correctement."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"Dokan nécessite des droits d'administrateur"
+	IDS_DOKAN_NEED_ADMIN	"L’installation de Dokan nécessite des droits d’administrateur"
 	IDS_DOKAN_WOW64		"L'installation de Dokan nécessite la version 64 bits de FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"Moteur : %s"

@@ -145,7 +145,11 @@ BEGIN
 	IDS_SHELL_ENABLE	"Enable system preview for this session"
 	IDS_SHELL_TRUST	"Use only trusted handlers and non-sensitive files. Handlers may cache data or access the network. Send a read-only stream to this handler?"
 	IDS_SHELL_NONE	"No preview handler is associated with this file type."
-	IDS_SHELL_FILE	"This handler requires a file path and cannot use a stream. Use HEX or extract manually."
+	IDS_SHELL_MOUNT	"Preview via mounted drive"
+	IDS_SHELL_EXPOSE	"This handler needs a path. It can access other files on this read-only drive and may cache content locally."
+	IDS_SHELL_BUSY	"Waiting for System Preview to release the drive."
+	IDS_SHELL_MISMATCH	"The mounted path could not be verified for this file. Check the mount or use HEX."
+	IDS_SHELL_FILE	"This handler needs a path. No matching read-only mount is available. Use HEX or extract manually."
 	IDS_SHELL_DENIED	"Access denied or untrusted handler registration."
 	IDS_SHELL_GONE	"The source is no longer available. Preview stopped."
 	IDS_SHELL_TIMEOUT	"The handler is not responding. Preview stopped."
@@ -238,7 +242,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"Could not start the backend worker."
 	IDS_BACKEND_STOP_FAILED	"The backend worker did not stop cleanly."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"Dokan requires administrator rights"
+	IDS_DOKAN_NEED_ADMIN	"Installing Dokan requires administrator rights"
 	IDS_DOKAN_WOW64		"Installing Dokan needs the 64-bit build of FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"Backend: %s"

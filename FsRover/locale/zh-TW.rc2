@@ -145,7 +145,11 @@ BEGIN
 	IDS_SHELL_ENABLE	"本次工作階段啟用系統預覽"
 	IDS_SHELL_TRUST	"僅向信任的處理常式提供非敏感檔案。處理常式可能快取內容或存取網路。要將唯讀串流交給所選處理常式嗎？"
 	IDS_SHELL_NONE	"沒有關聯的預覽處理常式。"
-	IDS_SHELL_FILE	"此處理常式需要檔案路徑，不接受唯讀串流。可使用 HEX 檢視或手動解壓縮。"
+	IDS_SHELL_MOUNT	"透過現有掛載預覽"
+	IDS_SHELL_EXPOSE	"處理常式需要檔案路徑。繼續將允許它存取此唯讀掛載中的其他檔案，也可能在本機快取內容。"
+	IDS_SHELL_BUSY	"正在等候系統預覽釋放掛載。"
+	IDS_SHELL_MISMATCH	"無法確認掛載路徑與目前檔案一致。請檢查掛載或使用 HEX 檢視。"
+	IDS_SHELL_FILE	"此處理常式需要檔案路徑，找不到相符的唯讀掛載。可使用 HEX 檢視或手動解壓縮。"
 	IDS_SHELL_DENIED	"拒絕存取或處理常式註冊不受信任。"
 	IDS_SHELL_GONE	"來源已失效，已停止預覽。"
 	IDS_SHELL_TIMEOUT	"處理常式沒有回應，已停止預覽。"
@@ -238,7 +242,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"無法啟動後端工作執行緒。"
 	IDS_BACKEND_STOP_FAILED	"後端工作執行緒未能正常停止。"
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"使用 Dokan 需要系統管理員權限"
+	IDS_DOKAN_NEED_ADMIN	"安裝 Dokan 需要系統管理員權限"
 	IDS_DOKAN_WOW64		"安裝 Dokan 需要 64 位元版本的 FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"後端：%s"
