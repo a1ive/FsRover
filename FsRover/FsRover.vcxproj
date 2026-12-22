@@ -66,6 +66,7 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros">
+    <FSROVER_BUNDLE_SMART Condition="'$(FSROVER_BUNDLE_SMART)'==''">1</FSROVER_BUNDLE_SMART>
     <FSROVER_EMBED_DOKAN Condition="'$(FSROVER_EMBED_DOKAN)'==''">1</FSROVER_EMBED_DOKAN>
     <FSROVER_ENABLE_ADMIN_FEATURES Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'==''">1</FSROVER_ENABLE_ADMIN_FEATURES>
   </PropertyGroup>
@@ -362,7 +363,7 @@
   </ImportGroup>
   <!-- Only explicitly referenced release packages can enter the compiled table.
        Never enumerate the (possibly shared) deployment directory. -->
-  <!-- Opt-in until protocol and distribution validation is complete. -->
+  <!-- The two-file plugin stays separate from the redistribution notices. -->
   <Target Name="BuildSmartPlugin" BeforeTargets="HashBundledPlugins"
           Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'=='1' and '$(FSROVER_BUNDLE_SMART)'=='1'">
     <MSBuild Projects="..\plugins\smart\smart.vcxproj" Targets="Build"
@@ -370,8 +371,12 @@
              Properties="Configuration=Release;Platform=$(Platform);BuildProjectReferences=true" />
     <ItemGroup>
       <SmartFile Include="$(ProjectDir)..\build\$(Platform)\p50\plugins\smart\plugin.json;$(ProjectDir)..\build\$(Platform)\p50\plugins\smart\smart.dll" />
+      <SmartLicense Include="$(ProjectDir)..\plugins\smart\third_party\smartmontools\COPYING;$(ProjectDir)..\plugins\smart\third_party\smartmontools\doc\AUTHORS;$(ProjectDir)..\plugins\smart\third_party\BSD_LICENSE;$(ProjectDir)..\plugins\smart\third_party\Linux-syscall-note" />
       <BundledFile Include="@(SmartFile)"><Package>smart</Package></BundledFile>
     </ItemGroup>
+    <Copy SourceFiles="@(SmartLicense)" DestinationFolder="$(OutDir)licenses\smartmontools\" SkipUnchangedFiles="true">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
     <Copy SourceFiles="@(SmartFile)" DestinationFolder="$(OutDir)plugins\smart\">
       <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
     </Copy>
@@ -400,11 +405,12 @@
       <FileWrites Include="@(LibcdiRuntimeCopiedFiles)" />
     </ItemGroup>
   </Target>
-  <Target Name="RemoveDisabledLibcdi" AfterTargets="Build" Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'=='0'">
+  <Target Name="RemoveDisabledLibcdi" AfterTargets="Build" Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'=='0' or !Exists('$(LibcdiRuntimeSource)')">
     <!-- Remove a sidecar left by an earlier SMART-enabled build. -->
     <Delete Files="$(OutDir)$([System.IO.Path]::GetFileName('$(LibcdiRuntimeSource)'))" />
   </Target>
   <Target Name="ValidateFeatureOptions" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(FSROVER_BUNDLE_SMART)'!='0' and '$(FSROVER_BUNDLE_SMART)'!='1'" Text="FSROVER_BUNDLE_SMART must be 0 or 1." />
     <Error Condition="'$(FSROVER_EMBED_DOKAN)'!='0' and '$(FSROVER_EMBED_DOKAN)'!='1'" Text="FSROVER_EMBED_DOKAN must be 0 or 1." />
     <Error Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'!='0' and '$(FSROVER_ENABLE_ADMIN_FEATURES)'!='1'" Text="FSROVER_ENABLE_ADMIN_FEATURES must be 0 or 1." />
   </Target>

@@ -10,7 +10,8 @@ import tarfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 BUILD = ROOT / "build/x64"
-OUT = ROOT / "build/p52/live"
+COMPARE = sys.argv[1:] == ["--comparison"]
+OUT = ROOT / ("build/p54/live" if COMPARE else "build/p52/live")
 SDK = ROOT / "packages/Microsoft.Web.WebView2.1.0.3650.58/build/native"
 OUT.mkdir(exist_ok=True, parents=True)
 
@@ -30,7 +31,7 @@ def verify(path):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 2:
+    if not COMPARE and len(sys.argv) == 2:
         verify(Path(sys.argv[1]))
         sys.exit(0)
     subprocess.run(["cl", "/nologo", "/MT", "/W4", "/WX", "/utf-8", "/std:c++20", "/EHsc",
@@ -41,6 +42,16 @@ if __name__ == "__main__":
                     BUILD / "grub.lib", BUILD / "filetype.lib", "shell32.lib", "user32.lib", "gdi32.lib",
                     "advapi32.lib", "ole32.lib", "uuid.lib", SDK / "x64/WebView2LoaderStatic.lib",
                     "version.lib", "shlwapi.lib"], cwd=OUT, check=True)
+    if COMPARE:
+        smart = ROOT / "plugins/smart"
+        objects = BUILD / "p50/obj/smart"
+        subprocess.run(["cl", "/nologo", "/MT", "/W3", "/WX", "/utf-8", "/std:c++20", "/EHsc",
+                        "/DHAVE_CONFIG_H", f"/I{ROOT / 'sdk'}", f"/I{smart / 'config/msvc'}",
+                        f"/I{smart / 'config'}", f"/I{smart / 'third_party/smartmontools/include'}",
+                        HERE / "capture.cpp", "/Fecapture.exe", "/link",
+                        *(objects / f"{file}.obj" for file in ("ata", "scsi", "nvme", "report")),
+                        BUILD / "p50/libsmartmon.lib", "ole32.lib", "oleaut32.lib", "advapi32.lib",
+                        "user32.lib"], cwd=OUT, check=True)
     package = OUT / "plugins/smart"
     package.mkdir(parents=True, exist_ok=True)
     for f in ("smart.dll", "plugin.json"):

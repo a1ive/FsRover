@@ -29,7 +29,7 @@ file (libmagic)          BSD-2-Clause             filetype/file/
 Dokany                   LGPL-3.0-or-later        FsRover/dokan/
 WinFsp-FUSE ABI          GPL-3.0 + FLOSS exc.     FsRover/winfsp_fuse.h
 libcdi                   MIT                      FsRover/libcdi/
-libsmartmon (P5.0)       GPL-2.0-or-later, BSD    plugins/smart/third_party/smartmontools/
+libsmartmon              GPL-2.0-or-later, BSD    plugins/smart/third_party/smartmontools/
 MD4C                     MIT                      FsRover/md4c/
 NanoSVG                  zlib                     FsRover/nanosvg/
 tiny-webp                BSD-3-Clause             FsRover/tiny-webp/
@@ -423,19 +423,23 @@ later version; Rover uses it under GPL-3.0-or-later.  See
 <https://www.cgsecurity.org/wiki/TestDisk>.
 
 
-3.8 libsmartmon - standalone SMART plugin
-----------------------------------------
+3.8 libsmartmon - SMART plugin
+------------------------------
 
-The standalone build uses a subset of the upstream smartmontools
-submodule at commit 2c2bd31b8380. Core sources are GPL-2.0-or-later.
-See COPYING, doc/AUTHORS and individual notices in the submodule.
-plugins/smart/README.rover.md describes the separate configuration
-and patches. The Linux NVMe UAPI header carries GPL-2.0 WITH
-Linux-syscall-note, reproduced in plugins/smart/third_party/.
+The SMART plugin statically links a subset of smartmontools from
+https://github.com/smartmontools/smartmontools at commit
+2c2bd31b83800e2a1f654c0d0c6324bf4ef4910c. Core sources are
+GPL-2.0-or-later. See plugins/smart/README.rover.md for the independent
+configuration, local patches and build instructions.
 
-sg_unaligned.h, Copyright (c) 2014-2018 Douglas Gilbert, uses the BSD
-terms in plugins/smart/third_party/BSD_LICENSE. Include that notice, its conditions
-and disclaimer in binary distributions of the plugin.
+Windows distributions containing this plugin include the following
+files under licenses/smartmontools/ alongside the main license:
+
+* COPYING and AUTHORS from smartmontools (COPYING and doc/AUTHORS).
+* BSD_LICENSE for sg_unaligned.h, Copyright (c) 2014-2018 Douglas Gilbert.
+  Retain the notice, conditions and disclaimer in binary distributions.
+* Linux-syscall-note for the Linux NVMe UAPI header used in Linux builds
+  (GPL-2.0 WITH Linux-syscall-note).
 
 
 4. COMPONENTS WITH SPECIAL LICENSES

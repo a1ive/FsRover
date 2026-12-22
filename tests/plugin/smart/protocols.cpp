@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <fstream>
 
 #define CHECK(x) do { if (!(x)) { fprintf (stderr, "FAIL line %d: %s\n", __LINE__, #x); std::exit (1); } } while (0)
 
@@ -207,6 +208,41 @@ void test_scsi ()
 	CHECK (r.run ("scsi") == RP_E_UNSUPPORTED);
 	puts ("PASS SCSI inquiry/capacity/supported pages/IE/temperature/read errors, bounds and missing health");
 }
+}
+
+// Optional replay in the directory produced by capture.exe. Compare the same
+// sample, independent of temperature changes between live queries.
+void test_capture ()
+{
+	auto load = [] (const char *path, size_t size) {
+		std::ifstream in (path, std::ios::binary);
+		bytes result (size);
+		CHECK (in.read (reinterpret_cast<char *> (result.data ()), size));
+		CHECK (in.peek () == EOF);
+		return result;
+	};
+	replay r;
+	r.replies[op::identify] = load ("ata.id", 512);
+	r.replies[op::status] = load ("ata.status", 2);
+	r.replies[op::attributes] = load ("ata.data", 512);
+	r.replies[op::thresholds] = load ("ata.thr", 512);
+	CHECK (!r.run ("sata"));
+	r.sequence ({ op::identify, op::status, op::attributes, op::thresholds });
+	printf ("ATA sample %s C, %s\n", plugins::display (r.field ("Temperature (°C)")).c_str (),
+		r.field ("Drive status").data.c_str ());
+	r.replies[op::controller] = load ("nvme.id", 4096);
+	auto &log = r.replies[op::health_log] = load ("nvme.data", 512);
+	int kelvin = log[1] + 256 * log[2];
+	CHECK (kelvin > 1 && kelvin < 65534);
+	for (int t : { kelvin, kelvin - 1, kelvin + 1 })
+	{
+		log[1] = (uint8_t) t;
+		log[2] = (uint8_t) (t >> 8);
+		CHECK (!r.run ("nvme"));
+		r.sequence ({ op::controller, op::health_log });
+		CHECK (r.field ("Temperature (°C)").data == std::to_string (t - 273));
+		printf ("PASS NVMe %s %d K -> %d C\n", t == kelvin ? "sample" : "synthetic", t, t - 273);
+	}
 }
 
 void test_protocols ()

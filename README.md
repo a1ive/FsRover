@@ -24,7 +24,7 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   entropy, examine PE headers, sections and data directories, or read photo
   metadata in JPEG, TIFF, PNG and WebP. Copy rows, export JSON or follow a
   file range to the hex viewer. When running as administrator, only bundled
-  Inspectors and Web Viewers are eligible. Their manifests and DLLs must match the
+  Inspectors, Web Viewers and SMART are eligible. Their manifests and DLLs must match the
   SHA-256 hashes built into `FsRover.exe`. Start with `--no-plugins` to skip discovery.
   See [plugin setup](FsRover/help.md#inspector-plugins)
   and the [ABI design and roadmap](plugin.md).
@@ -81,17 +81,20 @@ See [FsRover/help.md](FsRover/help.md) for per-format details and limitations.
 
 ## Experimental SMART diagnostics
 
-The [experimental SMART build](tests/plugin/smart/README.md) uses a pinned
-smartmontools submodule. Run `git submodule update --init -- plugins/smart/third_party/smartmontools`
-before building it. The normal product builds still work without this step.
+Windows Release builds with admin features include the SMART plugin by
+default. Before building, put Git and Python 3.8+ on PATH and run
+`git submodule update --init -- plugins/smart/third_party/smartmontools`.
+See the [pinned smartmontools sources and patches](plugins/smart/README.rover.md)
+and [build and package checks](tests/plugin/smart/README.md). To build without
+this dependency, pass `/p:FSROVER_BUNDLE_SMART=0` or disable all admin features
+with `/p:FSROVER_ENABLE_ADMIN_FEATURES=0`. The Dokan switch is independent.
 
-Add `/p:FSROVER_BUNDLE_SMART=1` to a Windows Release solution build with
-admin features enabled to include the experimental DeviceTool package and
-pin its hashes. The [Diagnostics → SMART](FsRover/help.md#7-smart) command
-reads direct ATA/SATA, NVMe and SCSI/SAS devices. The module never starts
-smartctl or scans for other disks. [USB bridges and RAID](plugins/smart/bridges.md)
-remain excluded.
-The existing libcdi viewer remains available separately.
+In an elevated session, enable SMART under **Settings → Plugins** and approve
+direct access for this session. [Diagnostics → SMART](FsRover/help.md#7-smart)
+queries only the selected direct ATA/SATA, NVMe or SCSI/SAS disk. It never
+starts smartctl. [USB bridges and RAID](plugins/smart/bridges.md) remain
+excluded. The separate legacy viewer uses the optional libcdi DLL and scans
+drives on first use. The plugin never falls back to that viewer.
 
 ## Linux build
 

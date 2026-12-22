@@ -29,15 +29,12 @@ jobs:
           - architecture: x64
             platform: x64
             output_directory: x64
-            libcdi_dll: libcdi.dll
           - architecture: x86
             platform: x86
             output_directory: Win32
-            libcdi_dll: libcdix86.dll
           - architecture: ARM64
             platform: ARM64
             output_directory: ARM64
-            libcdi_dll: libcdiaa64.dll
 
     steps:
       - name: Check out repository
@@ -107,26 +104,8 @@ jobs:
         shell: pwsh
         run: |
           $artifactDirectory = Join-Path $env:RUNNER_TEMP "Rover-${{ matrix.architecture }}"
-          New-Item -ItemType Directory -Path $artifactDirectory -Force | Out-Null
-          Copy-Item -LiteralPath "build\${{ matrix.output_directory }}\FsRover.exe" -Destination $artifactDirectory
-          Copy-Item -LiteralPath "build\${{ matrix.output_directory }}\CliRover.exe" -Destination $artifactDirectory
-          $libcdiPath = "build\${{ matrix.output_directory }}\${{ matrix.libcdi_dll }}"
-          if (Test-Path -LiteralPath $libcdiPath) {
-            Copy-Item -LiteralPath $libcdiPath -Destination $artifactDirectory
-          }
-          $plugins = @('entropy', 'pe', 'exif', 'epub')
-          if ('${{ matrix.architecture }}' -eq 'x64') {
-            $plugins += 'pdf'
-          }
-          foreach ($plugin in $plugins) {
-            $package = Join-Path $artifactDirectory "plugins\$plugin"
-            New-Item -ItemType Directory -Path $package -Force | Out-Null
-            foreach ($file in "$plugin.dll", 'plugin.json') {
-              Copy-Item -LiteralPath "build\${{ matrix.output_directory }}\plugins\$plugin\$file" -Destination $package
-            }
-          }
-          Copy-Item -LiteralPath LICENSE -Destination $artifactDirectory
-          Copy-Item -LiteralPath THIRD_PARTY_NOTICES.txt -Destination $artifactDirectory
+          python scripts/package_windows.py ${{ matrix.architecture }} $artifactDirectory --stage "build\${{ matrix.output_directory }}"
+          if ($LASTEXITCODE) { throw "Invalid Windows artifact." }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -210,33 +189,9 @@ jobs:
           $assetPaths = New-Object System.Collections.Generic.List[string]
           foreach ($architecture in @('x64', 'x86', 'ARM64')) {
             $sourceDirectory = Join-Path 'release-input' "Rover-$architecture"
-            $programPath = Join-Path $sourceDirectory 'FsRover.exe'
-            $cliProgramPath = Join-Path $sourceDirectory 'CliRover.exe'
-            $licensePath = Join-Path $sourceDirectory 'LICENSE'
-            $noticesPath = Join-Path $sourceDirectory 'THIRD_PARTY_NOTICES.txt'
-            if (-not (Test-Path -LiteralPath $programPath) -or
-                -not (Test-Path -LiteralPath $cliProgramPath) -or
-                -not (Test-Path -LiteralPath $licensePath) -or
-                -not (Test-Path -LiteralPath $noticesPath)) {
-              throw "Incomplete release input for $architecture."
-            }
-
-            $plugins = @('entropy', 'pe', 'exif', 'epub')
-            if ($architecture -eq 'x64') {
-              $plugins += 'pdf'
-            }
-            foreach ($plugin in $plugins) {
-              $package = Join-Path $sourceDirectory "plugins\$plugin"
-              $manifest = Get-Content -LiteralPath (Join-Path $package 'plugin.json') -Raw | ConvertFrom-Json
-              if ($manifest.target -cne "windows-$($architecture.ToLowerInvariant())" -or
-                  $manifest.module -cne "$plugin.dll" -or
-                  -not (Test-Path -LiteralPath (Join-Path $package "$plugin.dll") -PathType Leaf)) {
-                throw "Invalid $plugin package for $architecture."
-              }
-            }
-
             $assetPath = Join-Path $releaseDirectory "Rover-$safeTagName-$architecture.zip"
-            Compress-Archive -Path (Join-Path $sourceDirectory '*') -DestinationPath $assetPath -Force
+            python scripts/package_windows.py $architecture $sourceDirectory --zip $assetPath
+            if ($LASTEXITCODE) { throw "Invalid release package for $architecture." }
             $assetPaths.Add($assetPath)
           }
 

@@ -4,6 +4,7 @@
 #include "resource.h"
 #include <rover.h>
 #include <cstdio>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include "../../../FsRover/plugindlg.cpp"
@@ -14,6 +15,7 @@ static bool ready, progress_seen, done, success, ok;
 static unsigned step;
 static std::string name;
 static ULONGLONG started;
+static std::chrono::steady_clock::time_point action;
 
 static LRESULT CALLBACK receive (HWND w, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -73,6 +75,10 @@ static void CALLBACK drive (HWND, UINT, UINT_PTR, DWORD)
 		PostMessageW (active, WM_CLOSE, 0, 0);
 		return;
 	}
+	if (!IsWindowVisible (active))
+		return;
+	auto ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now () - action).count ();
+	printf ("%s %s visible_ms=%.2f\n", name.c_str (), step ? "refresh" : "open", ms);
 	bool toggled = false;
 	std::ofstream log (name + "-" + std::to_string (step) + ".tsv");
 	for (int i = 0; i < ListView_GetItemCount (groups); ++i)
@@ -105,6 +111,7 @@ static void CALLBACK drive (HWND, UINT, UINT_PTR, DWORD)
 		g_extracting, GetTickCount64 () - started);
 	ok &= toggled && log.good ();
 	++step;
+	action = std::chrono::steady_clock::now ();
 	SendMessageW (refresh, BM_CLICK, 0, 0);
 	ok &= !IsWindowEnabled (refresh);
 	if (step == 2)
@@ -135,6 +142,7 @@ static bool run_disk (int number, uint64_t size, const char *expected)
 	auto timer = SetTimer (nullptr, 0, 15, drive);
 	if (!timer)
 		return false;
+	action = std::chrono::steady_clock::now ();
 	open_diagnostic (IDM_DEVICE_BASE);
 	KillTimer (nullptr, timer);
 	printf ("%s closed step=%u extraction=%d\n", name.c_str (), step, g_extracting);

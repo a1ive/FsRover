@@ -58,10 +58,13 @@ lookup (const char *model, bool known)
 
 void test_protocols ();
 void test_bridges ();
+void test_capture ();
 
 int
-main ()
+main (int argc, char **argv)
 {
+	if (argc != 1 && (argc != 2 || std::strcmp (argv[1], "--capture")))
+		return 2;
 	quiet_hook hook;
 	smartmon::lib_global_hook::set (hook);
 	const bool ok = smartmon::init_drive_database (true)
@@ -72,6 +75,8 @@ main ()
 	{
 		test_protocols ();
 		test_bridges ();
+		if (argc == 2)
+			test_capture ();
 	}
 	smartmon::lib_global_hook::reset ();
 	std::puts (ok ? "PASS built-in presets" : "FAIL built-in presets");

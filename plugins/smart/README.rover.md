@@ -1,4 +1,4 @@
-# libsmartmon for the standalone SMART DeviceTool
+# libsmartmon for the SMART DeviceTool
 
 [smartmontools](https://github.com/smartmontools/smartmontools/tree/2c2bd31b83800e2a1f654c0d0c6324bf4ef4910c)
 is an unmodified Git submodule at `third_party/smartmontools`. The gitlink
@@ -16,6 +16,13 @@ The [standalone build and tests](../../tests/plugin/smart/README.md) need
 Git and Python 3.8 or later on PATH. Once initialized, builds work offline.
 They never fetch, update or edit the submodule. There is no dependency on
 `ref/`, a system smartmontools package or Autotools.
+
+Windows builds with admin features bundle this module by default. Set
+`FSROVER_BUNDLE_SMART=0` to omit it. The host pins the exact manifest and
+DLL in `plugins/smart/`. Distribute COPYING, AUTHORS, BSD_LICENSE and
+Linux-syscall-note in `licenses/smartmontools/` outside the plugin directory.
+See [Windows package checks](../../scripts/package_windows.py) and
+[third-party notices](../../THIRD_PARTY_NOTICES.txt).
 
 ## Build inputs
 

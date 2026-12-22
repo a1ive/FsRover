@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux 独立设备宿主验证 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。分页位图 Viewer、Linux 产品插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux 独立设备宿主验证 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。分页位图 Viewer、Linux 产品插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -97,7 +97,7 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 
 ### 3.3 信任与加载策略
 
-Windows 所有插件默认关闭，用户显式启用后仅在本次会话有效。普通权限允许用户自行信任第三方包。当前提权时仅允许同一构建随附的 Entropy、PE、EXIF、EPUB 以及 x64 的 PDF 包。P5.1 在管理功能开启时允许用 `FSROVER_BUNDLE_SMART=1` 单独构建并校验 SMART 包。设备直访还须按第 4.5 节逐包批准。默认发布和 SSD Flash ID 接入仍待后续验收。程序目录须位于本地固定磁盘的非临时位置。便携版依赖可信的主程序和构建环境，SHA-256 用于确认插件与构建时的文件一致，不能验证主程序本身的发布者。
+Windows 所有插件默认关闭，用户显式启用后仅在本次会话有效。普通权限允许用户自行信任第三方包。当前提权时仅允许同一构建随附的 Entropy、PE、EXIF、EPUB、SMART 以及 x64 的 PDF 包。Windows 管理功能开启时默认构建并校验 SMART 包。设备直访还须按第 4.5 节逐包批准。SSD Flash ID 接入仍待后续验收。程序目录须位于本地固定磁盘的非临时位置。便携版依赖可信的主程序和构建环境，SHA-256 用于确认插件与构建时的文件一致，不能验证主程序本身的发布者。
 
 - Release 构建在三个平台生成 Entropy、PE、EXIF 和 EPUB，x64 另生成 PDF。GUI 项目的 `HashBundledPlugins` 只取当前架构显式标记的随包项目输出，对每个包的 `plugin.json` 和同名 DLL 原始字节分别求 SHA-256，生成中间文件 `bundled_plugins.inc` 并编入宿主。发布时须使用同一批产物，不能再单独重签、重排 JSON 或替换 DLL。
 - 提权时在解析清单前按包目录、文件名和摘要验证清单，随后检查 DLL。启用和首次加载前复核，令牌查询失败即拒绝。启用期间持有文件和路径各级目录句柄，拒绝重解析点。当前随包 DLL 无私有依赖，单个 DLL 上限 16 MiB，包内出现其他 DLL 即拒绝，依赖搜索仅指定 [`LOAD_LIBRARY_SEARCH_SYSTEM32`](https://learn.microsoft.com/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw)。引入私有依赖前须扩展构建摘要和加载策略。
@@ -800,7 +800,7 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 ### P5　设备诊断 DeviceTool（SMART 与 SSD Flash ID）
 
-**状态**　P5.0 已完成独立构建与离线验证，P5.1 已接入 Windows 宿主和独立 Linux 验证程序。P5.2 已接入直连协议，P5.3 已完成桥接离线审核与异常处理。Windows 随包构建仍需显式指定 `/p:FSROVER_BUNDLE_SMART=1`。P5.0～P5.4 用同一份 SMART 插件源码服务 Windows 和 Linux，P5.5～P5.7 增加独立的 SSD Flash ID 插件。P5 交付 Windows GUI 的设备诊断、可独立构建的 Linux 插件及验证程序。GTK 和 CLI 的产品入口留给 P6。迁移期间保留 [现有 Windows 对话框](FsRover/smartdlg.cpp) 和可选 libcdi 作对照，不为 libcdi 另写插件，不在新查询失败时自动调用旧实现。
+**状态**　P5.0 已完成独立构建与离线验证，P5.1 已接入 Windows 宿主和独立 Linux 验证程序。P5.2 已接入直连协议，P5.3 已完成桥接离线审核与异常处理。P5.4 已默认随 Windows 管理功能构建 SMART 包，可用 `/p:FSROVER_BUNDLE_SMART=0` 单独关闭。实盘验证范围与旧版字段覆盖尚未达到移除条件。P5.0～P5.4 用同一份 SMART 插件源码服务 Windows 和 Linux，P5.5～P5.7 增加独立的 SSD Flash ID 插件。P5 交付 Windows GUI 的设备诊断、可独立构建的 Linux 插件及验证程序。GTK 和 CLI 的产品入口留给 P6。迁移期间保留 [现有 Windows 对话框](FsRover/smartdlg.cpp) 和可选 libcdi 作对照，不为 libcdi 另写插件，不在新查询失败时自动调用旧实现。
 
 #### SMART 构建与依赖
 
@@ -864,7 +864,7 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 
 **P5.1 实现与验证（2026-12-22）**　[复现步骤](tests/plugin/smart/README.md)及[设备服务](FsRover/plugindevice.cpp)。
 
-- Windows 默认构建仍可不初始化子模块。启用 `/p:FSROVER_BUNDLE_SMART=1` 后，管理功能开启的构建生成 SMART 包并将两个文件的 SHA-256 写入宿主。需管理员令牌、宿主盘模式、可信随包摘要、会话启用和单独直访批准。发现和菜单不打开设备，原有 libcdi 入口保留。管理功能关闭时不构建或注册该包。
+- P5.1 验收时 Windows 默认构建可不初始化子模块。P5.4 起默认启用 `/p:FSROVER_BUNDLE_SMART=1`，管理功能开启的构建生成 SMART 包并将两个文件的 SHA-256 写入宿主。需管理员令牌、宿主盘模式、可信随包摘要、会话启用和单独直访批准。发现和菜单不打开设备，原有 libcdi 入口保留。管理功能关闭时不构建或注册该包。
 - 设备树只从整盘 `windisk hdN` 记录 DOS 对象映射和代次。用户发起查询后，模块线程打开指定目标核对盘号、GUID、对象映射、设备类型和总线。RAID、虚拟盘、存储空间和未知总线在加载模块前拒绝。每次调用独立借用 `device/job/report`，设备报告拒绝 `RP_RANGE`。刷新时保留上次成功报告的时间，身份失效则关闭窗口。宿主设备查询服务暂不提供协议命令。
 - Windows x64、x86、ARM64 默认 Release 和独立 SMART 工程均 0 警告、0 错误。x64 额外验证随包开关及管理功能关闭。x64 测试程序使用真实插件管理及报告对话框与[测试 DLL](tests/plugin/smart/device_fixture.cpp)，模拟令牌和存储元数据，验证两次授权、菜单派发、过期借用、刷新去重、失败保留、取消、关闭、切换、移除、同号替换及退出卸载。另通过 Inspector、随包信任和 Viewer 回归。x86 独立模块运行通过，ARM64 仅构建与静态检查。
 - [Linux x64 独立宿主](tests/plugin/smart/device_host.cpp) CTest 3/3。新宿主加载 P5.0 模块，旧版本宿主被新模块拒绝。模拟 sysfs 树覆盖缺少定位字段、同名和同号复用、分区、命名空间与控制器错配。WSL 虚拟盘另验证 sysfs 和 `O_PATH` 的 `st_rdev`，普通用户只读打开返回 `RP_E_DENIED`。未验证真实提权、物理拔插、实盘协议、真实提取并发、GTK、CLI 或远程 CI。
@@ -901,6 +901,21 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 - 同机同盘依次记录旧对话框、SMART 插件和 `smartctl` 结果。按 SATA、NVMe、USB 桥区分已覆盖型号与限制，SCSI/SAS 在旧实现无数据时单列。核对型号、容量、温度、属性状态、原始值、寿命与健康差异，区分计数变化、解释规则和读取缺失。`smartctl` 与插件共享上游代码，另用 libcdi 或独立解码核对关键字段。分别测首次打开至报告可见、单盘刷新耗时和访问设备数。
 - 同步 [MSBuild](FsRover/FsRover.vcxproj)、[发布工作流](.github/workflows/msbuild.yml)、测试说明、README、GUI 帮助及第三方声明。验证 Windows 三架构默认构建和管理功能、内嵌 Dokan 分别关闭及同时关闭的组合。检查输出目录和解压后的发布 ZIP，包含两个主程序、适用的插件及许可材料，随包摘要一致。迁移期保留现有可选 `libcdi.dll`（x64）、`libcdix86.dll`（x86）、`libcdiaa64.dll`（ARM64）及其禁用清理规则，缺库不影响新插件。
 - 仅在原支持范围的实盘对照通过、关键字段差异已解释、只读和身份检查通过、发布包可用后移除旧入口、绑定、预编译 DLL 及复制规则。若有功能退化或验证缺口，保留旧入口并列出待补项。移除后复查干净构建与增量构建、ZIP 无旧 DLL，禁用或缺少 SMART 插件时基础浏览仍可用。
+
+**P5.4 实施与验收（2026-12-22）**
+
+- Windows 默认构建固定插件清单与 DLL 摘要，仍须逐会话启用及直访批准。关闭管理功能同时排除 SMART 与 libcdi。单独关闭 SMART 随包构建不影响旧入口。两项任一关闭即可跳过子模块。管理功能打开但旧 DLL 缺失时清理旧副本，新插件独立可用。
+- [发布脚本](scripts/package_windows.py)按构建清单校验目录、文件名、架构和摘要，单独分发 `licenses/smartmontools/`，解压复核每个文件。[验证步骤](tests/plugin/smart/README.md)覆盖三架构和两个原有开关的四种组合。另测 x86 缺少 libcdi、单独关闭 SMART 及恢复默认。
+- 实盘使用 Windows x64、实际插件与报告窗口、同版本 smartctl 前后采样，另取回包由 Python 独立解码。旧对话框用 9.9.5 参考源码离线回放，保留属性和健康解释，替换扫描与 I/O。原版可能枚举未授权目标并在失败后尝试启用 SMART，未在实盘执行。
+
+| 直连实盘 | 打开至报告可见 / 刷新 | 核对结果与差异 |
+|---|---|---|
+| hd4 Netac SSD 512GB，U0330A0 | 85.20 / 112.83 ms | 512110190592 字节，40°C，SMART 通过。30 项当前值、最差值、阈值、状态和六字节原始值一致。旧版按厂商规则显示 A9 寿命 100%，F2/F1 按 32 MiB 单位折算读写量。当前数据库未匹配该型号，保留原值，不推断剩余寿命。 |
+| hd7 kimtigo SSD 1TB，SN14320 | 80.29 / 45.94 ms | 1024209543168 字节，告警 0、备用空间 100%、阈值 1%、已用 0%，10 项计数一致。旧版按 100 减已用量显示寿命，另列温度时长、两个传感器与热管理共 8 项。实盘打开和刷新为 33、35°C，smartctl 前后均 34°C，严格温度检查未通过。同一份 307 K 回包在两套解码器和独立检查中均为 34°C。不同时间的采样不能证明偏差原因。 |
+
+每次打开或刷新仅以所选 1 块盘为目标，身份复核可多次打开同一设备。计时为提取期间的一次窗口观测，包含轮询和界面更新。旧对话框回放访问 0 块实盘，无法据此比较全盘扫描与单盘查询的性能。
+
+**移除条件未满足，继续保留旧入口。** 待补受控环境下原版扫描的目标数与耗时、同盘温度复测、厂商寿命及附加字段取舍、USB 桥接与物理拔出、SCSI/SAS 实机，以及原有 RAID 成员的覆盖评估。当前不自动回退，不开放桥接或 RAID。旧版移除后才适用的清理检查尚未执行。
 
 #### P5.5　SSD Flash ID 离线解码与差分验证
 

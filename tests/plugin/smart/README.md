@@ -1,6 +1,6 @@
-# P5.0–P5.3 SMART and DeviceTool checks
+# P5.0–P5.4 SMART and DeviceTool checks
 
-Run from the repository root. The output is deliberately outside the GUI's
+Run from the repository root. Standalone test output stays outside the GUI's
 plugin directory. The module registers `org.fsrover.smart/health`. The default
 tests need neither elevation nor physical disk access. Only the explicit
 live test below issues disk queries. The existing libcdi viewer is separate.
@@ -8,7 +8,7 @@ live test below issues disk queries. The existing libcdi viewer is separate.
 ## Initialize the dependency
 
 Use Git and Python 3.8 or newer. Clone with `--recurse-submodules`, or
-run this from an existing checkout before building the standalone plugin
+run this from an existing checkout before building SMART or the default Windows solution
 and after the recorded submodule revision changes.
 
 ```sh
@@ -17,8 +17,9 @@ git submodule update --init -- plugins/smart/third_party/smartmontools
 
 The build checks the revision and applies the [local patches](../../../plugins/smart/patches/)
 to intermediate files. Run `git -C plugins/smart/third_party/smartmontools status --short`
-afterwards to check that the upstream checkout remains clean. The regular
-product build does not require this submodule.
+afterwards to check that the upstream checkout remains clean. Windows builds with
+`FSROVER_BUNDLE_SMART=0` or `FSROVER_ENABLE_ADMIN_FEATURES=0` and the
+regular LinuxRover build skip the dependency.
 
 ## Windows
 
@@ -58,8 +59,8 @@ failed refresh, cancellation, close, selection changes, removal, disk number
 reuse, exit and unloading. It sets the extraction flag without running an
 extraction. The test needs a desktop session.
 
-For the real read-only package, add `/p:FSROVER_BUNDLE_SMART=1`
-to the Release solution build. Check the two SMART entries in
+The default Release solution builds the real read-only package.
+Check the two SMART entries in
 `build/x64/FsRover/bundled_plugins.inc`. Repeat with
 `/p:FSROVER_ENABLE_ADMIN_FEATURES=0` and check both entries and the
 copied package files disappear. MSBuild can leave the empty `plugins/smart`
@@ -97,8 +98,8 @@ access denial, report budget, unsupported buses and cancellation.
 The Windows dialog fixture also checks that changing the displayed base
 leaves both the task and the simulated device-open count unchanged.
 
-For the **optional live test**, build Release x64 with
-`/p:FSROVER_BUNDLE_SMART=1`, then run `python tests/plugin/smart/live.py`
+For the **optional live test**, build the default Release x64 solution,
+then run `python tests/plugin/smart/live.py`
 from the developer prompt. This prepares `build/p52/live` with a TAR fixture,
 the verified product DLL and a test executable linked to the Release GUI
 objects and resources. The executable compiles the dialog source into the
@@ -140,13 +141,13 @@ conflicting transport hints before any block device is opened.
 
 The Windows test above also exercises failure handling. To test the
 admin feature switch, build and run the matching probe for each setting
-from an x64 VS developer PowerShell. The last build restores the opt-in
+from an x64 VS developer PowerShell. The last build restores the default
 SMART package.
 
 ```powershell
-MSBuild.exe /m /nr:false /p:Configuration=Release /p:Platform=x64 /p:FSROVER_BUNDLE_SMART=1 /p:FSROVER_ENABLE_ADMIN_FEATURES=0 Rover.slnx
+MSBuild.exe /m /nr:false /p:Configuration=Release /p:Platform=x64 /p:FSROVER_ENABLE_ADMIN_FEATURES=0 Rover.slnx
 python tests/plugin/smart/windows.py --admin-off
-MSBuild.exe /m /nr:false /p:Configuration=Release /p:Platform=x64 /p:FSROVER_BUNDLE_SMART=1 Rover.slnx
+MSBuild.exe /m /nr:false /p:Configuration=Release /p:Platform=x64 Rover.slnx
 python tests/plugin/smart/windows.py
 ```
 
@@ -168,6 +169,69 @@ python tests/plugin/smart/windows.py
   Exit must keep the DLL mapped and delay the owner's close message until
   the event is released. The test does not reproduce physical hot-unplug
   or kernel driver timing.
+
+## P5.4 distribution and same-disk comparison
+
+Repeat the Release solution build on x64, x86 (output Win32) and ARM64
+for the defaults, `FSROVER_ENABLE_ADMIN_FEATURES=0`, `FSROVER_EMBED_DOKAN=0`
+and both zero. Use the same output tree to check incremental cleanup.
+For each combination run both commands below before the next build, with
+the matching architecture, build directory and a fresh staging directory.
+
+```powershell
+python scripts/package_windows.py x64 build/p54/stage-x64 --stage build/x64
+python scripts/package_windows.py x64 build/p54/stage-x64 --zip build/p54/Rover-x64.zip
+```
+
+Pass `--no-admin` to both commands when admin features are off. The Dokan
+setting does not affect the package layout. Also test an admin build with
+`/p:FSROVER_BUNDLE_SMART=0` and `--no-smart`. Simulate absent legacy input
+without moving binaries using `/p:LibcdiRuntimeSource=missing\libcdix86.dll`
+on x86. Only the matching legacy DLL is optional. Restore defaults afterwards.
+
+Staging compares the deployed packages against the generated host table
+and checks the four smartmontools notices against their sources. ZIP creation
+checks the exact file list, PE machine types, manifest targets, module names
+and hashes embedded in FsRover.exe, then extracts and checks every byte.
+Keep test executables, captures, PDBs and private libraries out of the ZIP.
+
+### Optional x64 hardware and offline checks
+
+Use trusted local outputs and a fresh `build/p54/live`. The following checks
+are specific to a healthy SATA SSD with six-byte raw attributes and 512-byte
+logical sectors, and a healthy NVMe SSD with stable counters. Keep the
+captures private. The tools remove known serial fields but vendor data can
+contain identifiers.
+
+1. In a non-elevated developer shell run `python tests/plugin/smart/live.py --comparison`.
+   This builds the P5.2 harness and a separate capture program. Repeat the
+   explicit P5.2 procedure above using `build/p54` in place of `build/p52`.
+   Between the first smartctl reads and live.exe run
+   `capture.exe SATA_NUMBER SATA_BYTES NVME_NUMBER NVME_BYTES` from the live
+   directory with exactly the same approved arguments. It uses the product
+   read transport to save ATA Identify, return status, data, thresholds,
+   NVMe Identify Controller and health log 02. No libcdi is needed.
+2. Return to a **non-elevated** developer shell. With the local 9.9.5 reference
+   in `ref/libcdi` and the VS MFC tools, run `python tests/plugin/smart/legacy.py`
+   from the root. It builds a private copy with enumeration and I/O replaced
+   by replay. The legacy driver checks a test-only export before calling Init.
+   Never use the production DLL for this test. Its initial scan can reach
+   unrelated disks and its retry path can attempt SMART enable.
+3. From `build/p54/live` run `..\legacy\legacy.exe` and
+   `..\..\x64\p50\smartdb.exe --capture` after building smartcheck. The latter
+   checks the captured NVMe temperature and synthetic adjacent Kelvin values.
+   From the repository root run
+   `python tests/plugin/smart/compare.py build/p54 SATA_NUMBER NVME_NUMBER --replay`
+   and `python tests/plugin/smart/live.py build/p54/live/extracted`.
+   The comparator checks both GUI snapshots, verifies raw bytes independently
+   and checks legacy refresh against open. It reports temperature differences
+   and exits unsuccessfully if outside the smartctl interval, even when all
+   stable fields match. Investigate vendor-specific units separately.
+4. Record first visible report and single refresh per disk. The GUI harness
+   polls every 15 ms. The measurements include message dispatch and rendering
+   while extracting. Report selected target counts separately from handle
+   opens. Legacy timings measure cached replay and UI work only. Hardware
+   coverage for other buses and a real legacy scan remain separate gates.
 
 ## Evidence
 

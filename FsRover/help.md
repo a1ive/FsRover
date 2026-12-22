@@ -1712,16 +1712,15 @@ host.
 
 ## 7. S.M.A.R.T.
 
-**View S.M.A.R.T.** on a physical disk (`hd0`, `hd1`, …) in the tree opens the
-drive's own health report: status and temperature, identity and transfer mode,
-the counters the drive keeps, and every S.M.A.R.T. attribute it exposes with the
-values behind it. **Refresh** re-reads the drive; **HEX** shows raw values in
-hexadecimal.
+The **Diagnostics → SMART** plugin reads the selected physical disk.
+The separate **View S.M.A.R.T.** command opens the legacy viewer, which
+scans drives on first use. Both commands are available from the context
+menu of a whole physical disk (`hd0`, `hd1`, …) when their requirements are met.
 
 ### Experimental Diagnostics menu
 
-Developer builds with the SMART DeviceTool package have a separate
-**Diagnostics → SMART** command. In an elevated session, open **Settings →
+Standard Windows builds include a separate **Diagnostics → SMART** plugin.
+It works without libcdi and starts disabled. In an elevated session, open **Settings →
 Plugins**, check SMART and confirm both the plugin and direct disk access.
 Both approvals expire when the program closes. The host checks the bundled
 package against this build. Image-only sessions and `--no-plugins` disable
@@ -1754,7 +1753,7 @@ revoked or the selected disk changes, the report closes. A blocked
 driver call must return before the plugin can finish closing. FsRover
 does not request elevation or launch the legacy viewer on failure.
 
-### Requirements
+### Legacy SMART viewer requirements
 
 - **libcdi**, a DLL build of
   [CrystalDiskInfo](https://github.com/hiyohiyo/CrystalDiskInfo), next to
@@ -1762,11 +1761,12 @@ does not request elevation or launch the legacy viewer on failure.
   (ARM64). Download it from [NWinfo Releases](https://github.com/a1ive/nwinfo/releases).
 - **Administrator rights**, as for any raw drive access.
 
-### Notes
+### Legacy SMART viewer notes
 
-- The first view scans every drive in the machine and takes a few seconds; the
-  result is kept for the rest of the session, so later views and other drives
-  open immediately.
+- **Refresh** queries the selected drive again. **HEX** shows raw values
+  in hexadecimal. The initial scan can take several seconds. Its results
+  are cached for this session. The library may try to enable SMART after
+  a failed read. Use the plugin for a read-only query of one direct disk.
 - ATA, SATA, NVMe and many USB bridges are read, along with Intel VROC, LSI
   MegaRAID and CSMI RAID members. What each attribute means is the vendor's
   business.
@@ -1961,7 +1961,8 @@ temporary folder to use this feature.
 
 **Running as administrator** still requires you to enable each plugin for
 the session. Eligible packages are the bundled Entropy, PE and EXIF
-Inspectors, EPUB Viewer and, on x64, PDF Viewer.
+Inspectors, EPUB Viewer, SMART and, on x64, PDF Viewer. SMART also
+requires a separate approval for direct disk access.
 FsRover checks the SHA-256 hashes of `plugin.json` and the DLL against
 values built into this copy of `FsRover.exe`. Keep the original package
 directory names and do not add private DLLs. If verification fails, restore
