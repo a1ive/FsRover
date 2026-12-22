@@ -1,0 +1,3 @@
+[submodule "plugins/smart/third_party/smartmontools"]
+	path = plugins/smart/third_party/smartmontools
+	url = https://github.com/smartmontools/smartmontools.git
