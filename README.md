@@ -96,6 +96,10 @@ starts smartctl. [USB bridges and RAID](plugins/smart/bridges.md) remain
 excluded. The separate legacy viewer uses the optional libcdi DLL and scans
 drives on first use. The plugin never falls back to that viewer.
 
+The separate [SSD Flash ID decoder](plugins/flashid/README.rover.md) is
+available for [offline testing](tests/plugin/flashid/README.md) with saved
+metadata and response bytes. It has no device access or GUI entry.
+
 ## Linux build
 
 ```sh

@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux 独立设备宿主验证 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。分页位图 Viewer、Linux 产品插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux 独立设备宿主验证 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。分页位图 Viewer、Linux 产品插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -800,7 +800,7 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 ### P5　设备诊断 DeviceTool（SMART 与 SSD Flash ID）
 
-**状态**　P5.0 已完成独立构建与离线验证，P5.1 已接入 Windows 宿主和独立 Linux 验证程序。P5.2 已接入直连协议，P5.3 已完成桥接离线审核与异常处理。P5.4 已默认随 Windows 管理功能构建 SMART 包，可用 `/p:FSROVER_BUNDLE_SMART=0` 单独关闭。实盘验证范围与旧版字段覆盖尚未达到移除条件。P5.0～P5.4 用同一份 SMART 插件源码服务 Windows 和 Linux，P5.5～P5.7 增加独立的 SSD Flash ID 插件。P5 交付 Windows GUI 的设备诊断、可独立构建的 Linux 插件及验证程序。GTK 和 CLI 的产品入口留给 P6。迁移期间保留 [现有 Windows 对话框](FsRover/smartdlg.cpp) 和可选 libcdi 作对照，不为 libcdi 另写插件，不在新查询失败时自动调用旧实现。
+**状态**　P5.0 已完成独立构建与离线验证，P5.1 已接入 Windows 宿主和独立 Linux 验证程序。P5.2 已接入直连协议，P5.3 已完成桥接离线审核与异常处理。P5.4 已默认随 Windows 管理功能构建 SMART 包，可用 `/p:FSROVER_BUNDLE_SMART=0` 单独关闭。实盘验证范围与旧版字段覆盖尚未达到移除条件。P5.0～P5.4 用同一份 SMART 插件源码服务 Windows 和 Linux，P5.5 已完成 Flash ID 离线解析，P5.6～P5.7 接入独立插件并逐项审核设备访问。P5 交付 Windows GUI 的设备诊断、可独立构建的 Linux 插件及验证程序。GTK 和 CLI 的产品入口留给 P6。迁移期间保留 [现有 Windows 对话框](FsRover/smartdlg.cpp) 和可选 libcdi 作对照，不为 libcdi 另写插件，不在新查询失败时自动调用旧实现。
 
 #### SMART 构建与依赖
 
@@ -926,6 +926,12 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 - **报告语义**　概要列出型号、固件、主控、识别依据和有效 Bank 数。逐行保留原 Bank 编号、原始 ID（`RP_BYTES`）、厂商、颗粒类型、工艺或层数、页大小和匹配依据。区分设备返回值、数据库匹配、规则推断和未知。全零或全 FF 空槽跳过，后续编号不前移。保留实际长度，例如 Innogrit 的 6 字节 ID 不把补齐的两个零当作实测值。混用颗粒逐行显示，不从首行推断整盘配置。只有一条内嵌 ID 且无槽号时标为“未提供 Bank”，不推断颗粒总数。
 
 **验收**　在 `tests/plugin/flashid/` 保存脱敏样本、来源、预期字段及复现说明。用同一组字节分别运行参考 Rust 的纯解析逻辑与 C++ 实现，核对每个字段和 Bank 顺序，记录刻意保留的差异。覆盖已知及未知厂商、相似前缀、冲突线索、6/8 字节 ID、空槽、混合颗粒、截断回包及错误布局。另用人工标注样本核对原始偏移与长度。离线一致性只验证解码，不证明命令只读或设备兼容。
+
+**P5.5 实施与验收（2026-12-22）**
+
+- [独立 C++20 静态库](plugins/flashid/CMakeLists.txt)只接收保存的元数据及指定布局的回包。支持 18 个离线布局，覆盖参考树 13 个控制器源文件。标准 Identify 解析不返回序列号，候选识别保留冲突依据，不选择回包布局。报告经 `rp_report_api` 输出，保留每条 ID 的实际宽度、原槽号及回包偏移。来源、MIT 许可、常量表版本及与参考实现的差异见[移植记录](plugins/flashid/README.rover.md)。
+- [离线验证](tests/plugin/flashid/README.md)使用人工标注的合成回包。34 组报告、82 组无效或空输入、2,184 组 NAND 向量通过。固定 Rust 版本在内存传输上核对元数据候选、Bank 顺序和数据库字段。另核对 2 份合成及 P5.4 已脱敏的 2 份实盘 Identify。后两份仅验标准身份，不作为实盘 NAND ID。
+- Windows x64、x86 与 WSL Linux x64 的独立 Release 测试均通过，报告输出及数据库字段一致。ARM64 仅交叉编译。Linux ASan/UBSan 通过。未构建或发布 Flash ID 动态库，未接入 GUI、发送设备命令或验证任何主控的实盘兼容性。
 
 #### P5.6　独立 Flash ID 插件、同盘互斥与标准识别
 

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+cmake_minimum_required(VERSION 3.20)
+project(flashid LANGUAGES CXX)
+include(CTest)
+
+if(MSVC)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+  add_compile_options(/W4 /WX /utf-8 /permissive-)
+else()
+  add_compile_options(-Wall -Wextra -Wpedantic -Werror)
+endif()
+
+add_library(flashid STATIC detect.cpp nand_db.cpp controllers/decode.cpp report.cpp)
+target_compile_features(flashid PUBLIC cxx_std_20)
+target_include_directories(flashid PUBLIC . ../../sdk)
+if(BUILD_TESTING)
+  add_executable(flashcheck ../../tests/plugin/flashid/check.cpp ../../common/plugin/report.cpp)
+  target_link_libraries(flashcheck PRIVATE flashid)
+  add_test(NAME flashcheck COMMAND flashcheck)
+  find_package(Python3 3.8 QUIET COMPONENTS Interpreter)
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME flashid_samples COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/plugin/flashid/compare.py" "$<TARGET_FILE:flashcheck>")
+  endif()
+endif()
