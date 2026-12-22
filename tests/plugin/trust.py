@@ -31,6 +31,7 @@ def fixtures(base):
             out.write(b" ")
     shutil.copyfile(base / "plugins/entropy/entropy.dll", base / "extra/entropy/private.dll")
     shutil.copytree(BUILD / "plugins/pdf", base / "web/pdf")
+    shutil.copytree(BUILD / "plugins/epub", base / "book/epub")
     with tarfile.open(base / "sample.tar", "w") as archive:
         archive.add(BUILD / "CliRover.exe", arcname="test.exe")
         data = struct.pack("<2sHIHHHIII", b"II", 42, 8, 1, 0x112, 3, 1, 6, 0)

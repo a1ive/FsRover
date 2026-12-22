@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需普通权限及兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 EPUB 暂缓，P4.6 已有挂载路径尚未接入。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需普通权限及兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已有挂载路径尚未接入。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -99,7 +99,7 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 
 Windows 所有插件默认关闭，用户显式启用后仅在本次会话有效。普通权限允许用户自行信任第三方包。提权时仅允许同一构建随附的 Entropy、PE、EXIF 包。程序目录须位于本地固定磁盘的非临时位置。便携版依赖可信的主程序和构建环境，SHA-256 用于确认插件与构建时的文件一致，不能验证主程序本身的发布者。
 
-- Release 构建在三个平台生成 Entropy、PE、EXIF，x64 另生成仅普通权限可用的 PDF。GUI 项目的 `HashBundledPlugins` 只取显式标记的三个 Inspector 项目输出，对每个包的 `plugin.json` 和同名 DLL 原始字节分别求 SHA-256，生成中间文件 `bundled_plugins.inc` 并编入宿主。发布时须使用同一批产物，不能再单独重签、重排 JSON 或替换 DLL。
+- Release 构建在三个平台生成 Entropy、PE、EXIF 和 EPUB，x64 另生成 PDF。两种 Web Viewer 仅普通权限可用。GUI 项目的 `HashBundledPlugins` 只取显式标记的三个 Inspector 项目输出，对每个包的 `plugin.json` 和同名 DLL 原始字节分别求 SHA-256，生成中间文件 `bundled_plugins.inc` 并编入宿主。发布时须使用同一批产物，不能再单独重签、重排 JSON 或替换 DLL。
 - 提权时在解析清单前按包目录、文件名和摘要验证清单，随后检查 DLL。启用和首次加载前复核，令牌查询失败即拒绝。启用期间持有文件和路径各级目录句柄，拒绝重解析点。当前随包 DLL 无私有依赖，单个 DLL 上限 16 MiB，包内出现其他 DLL 即拒绝，依赖搜索仅指定 [`LOAD_LIBRARY_SEARCH_SYSTEM32`](https://learn.microsoft.com/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw)。引入私有依赖前须扩展构建摘要和加载策略。
 
 P4 首版仅在普通权限下开放两条预览路径。Web 插件沿用逐包启用，系统预览单独按会话启用，默认关闭。提权、无法确定权限或 `--no-plugins` 时均跳过两条路径的发现、初始化和激活，不改变现有随包 Inspector 的提权规则。
@@ -737,6 +737,14 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 - 用同一资源接口实现 EPUB 阅读。对照独立阅读器验证目录、章节顺序、前后跳转、滚动、相对链接、中文、图片、样式和嵌入字体。
 - 用缺失 OPF、损坏 ZIP、重复路径、解压超限、外链、脚本和 DRM 样本验证拒绝或受限显示，核对缓存回收、跨书隔离和关闭时的解压取消。
+
+**P4.4 验收（2026-12-22）**　[复现步骤](tests/plugin/README.md#p44-epub-viewer)。[EPUB 模块](plugins/epub/epub.cpp) 使用 ABI 1.1 的 `org.fsrover.epub/document`，无需修改 SDK。默认关闭，普通权限在“设置 → 插件”启用 EPUB，再选择“打开方式 → EPUB Viewer”。
+
+- [归档层](plugins/epub/archive.cpp) 仅经当前任务的只读逻辑流访问单卷 ZIP。核对首项 mimetype、目录与本地头、路径、重名和范围。只接受 Store、Deflate，按需解码并校验实际长度、CRC。直接编译仓库的 miniz 源码，未引入 GRUB 调用。输入 ≤256 MiB，目录 ≤4 MiB、最多 4095 项，单项解压 ≤16 MiB、压缩比 ≤200:1，声明总量 ≤128 MiB。一轮会话累计解码预算 256 MiB，含淘汰后重读。资源缓存按最近使用顺序淘汰，容量 24 MiB，生成目录、索引、解析工作区、浏览器内存另计。
+- [书籍层](plugins/epub/publication.cpp) 使用 Windows XmlLite 读取 container.xml、OPF、导航和章节，禁用 DTD、外部实体及解析器外部访问。容器 ≤256 KiB，OPF 和导航各 ≤2 MiB，单章源 XHTML ≤4 MiB、重建后 ≤8 MiB。目录按 spine 顺序保留封面等辅助页，从 EPUB 3 导航取每章首个标签，缺失时使用文件名。仅提供清单内支持的静态资源和宿主入口目录。重建 XHTML 时筛选元素、属性和书内引用，沿用宿主的 CSP 与隔离来源。支持 CSS、PNG/JPEG/GIF/WebP、TTF/OTF/WOFF/WOFF2。未实现脚本、DRM、字体解混淆、SVG 或固定版式还原，含 encryption.xml 或 rights.xml 的书直接拒绝。
+- x64 WebView2 Runtime 159.0.4402.72 对照 MuPDF 1.26.7。合成书把 ZIP、manifest 与阅读顺序打乱，独立解析导航并在 MuPDF 解析目标页，核对标题、三章顺序、中文、锚点、240 像素插图、标题颜色和嵌入 Consolas。首章在参考布局共 5 页，产品使用滚动。实际 WebView2 验证前后章、返回目录、相对链接、滚动、字体加载和脚本限制。[IDPF《白鲸》样书](https://idpf.github.io/epub3-samples/30/samples.html)共 144 个阅读项，编号 001～135 章节全部解码，第一章位于第 7 项，浏览器验证从目录进入该章及跳转第二章。仅对照内容和目的地，未要求排版逐像素相同。
+- 缺少 OPF、坏 ZIP、重复与越界路径、CRC、DTD、加密标记、项数、压缩比及单项和总量超限样本按预期失败。外链和脚本被移除，保留正文。两本同路径资源并发读取互不串书。两个 13 MiB 资源验证命中、淘汰及相同 ID 重读。在真实 DLL 的解压轮询处控制时序，关闭会话后任务取消、引用释放、队列排空。正常关闭后测试配置目录已回收，不保证系统无缓存或无外联。
+- Release x64、x86、ARM64 均 0 警告、0 错误，本地核对三个发布 ZIP。x64、x86 真实 GUI 打开并滚动合成书，x64 另验《白鲸》与错误提示。ARM64 仅编译和包检查。管理员策略使用令牌模拟，未运行远程 CI。
 
 #### P4.5　Shell 流式预览
 

@@ -170,6 +170,20 @@ struct window : std::enable_shared_from_this<window>
 			error = L"WebView2 - " + res_str (IDS_REPORT_ERROR) + L" " + std::to_wstring (status);
 	}
 
+	void provider_error (rp_status status, bool pdf_limit = false)
+	{
+		if (stop)
+			return;
+		fail (status, pdf_limit);
+		auto detail = doc.session.stats ().diagnostic;
+		if (!pdf_limit && !detail.empty ())
+		{
+			if (status != RP_E_UNSUPPORTED)
+				error = res_str (IDS_REPORT_ERROR) + L" " + std::to_wstring (status);
+			error += L"\r\n" + widen (detail);
+		}
+	}
+
 	ComPtr<ICoreWebView2WebResourceResponse> reply (const web::response &r, IStream *body = nullptr)
 	{
 		ComPtr<ICoreWebView2WebResourceResponse> out;
@@ -248,8 +262,10 @@ struct window : std::enable_shared_from_this<window>
 		{
 			int code = status == RP_E_GONE ? 410 : (status == RP_E_UNSUPPORTED ? 404 : 403);
 			check (item.args->put_Response (reply (web::response (code)).Get ()));
-			if (info.path == entry->path)
-				fail (status, status == RP_E_LIMIT && info.mime == "application/pdf");
+			COREWEBVIEW2_WEB_RESOURCE_CONTEXT context {};
+			if (info.path == entry->path || (SUCCEEDED (item.args->get_ResourceContext (&context))
+				&& context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT))
+				provider_error (status, status == RP_E_LIMIT && info.mime == "application/pdf");
 			return;
 		}
 		web::response r (info.mime, info.resource.size, item.head, item.range);
@@ -487,7 +503,7 @@ struct window : std::enable_shared_from_this<window>
 		{
 			auto result = operation.get ();
 			if (result)
-				fail (result);
+				provider_error (result);
 			else if (!entry)
 			{
 				entry = std::make_shared<web_info> ();

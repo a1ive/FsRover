@@ -33,6 +33,10 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   then right-click a file and choose **Open with → PDF Viewer**.
   [Web Viewer plugins](FsRover/help.md#web-viewer-plugins) require a compatible
   WebView2 Runtime and a non-elevated session.
+- Read static EPUB books in images and archives on Windows. Enable
+  [EPUB](plugins/epub/) in **Settings → Plugins** and choose **Open with →
+  EPUB Viewer**. Use the contents list or follow chapter links. The plugin
+  requires WebView2 and ordinary permissions. Encrypted books are unsupported.
 - Use [System preview](FsRover/help.md#system-preview) on Windows to pass a
   read-only stream to an installed preview handler. Enable it for the session
   under **Settings → Plugins**. For RTF you can select **Windows RTF Previewer**

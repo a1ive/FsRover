@@ -97,7 +97,7 @@ jobs:
           if (Test-Path -LiteralPath $libcdiPath) {
             Copy-Item -LiteralPath $libcdiPath -Destination $artifactDirectory
           }
-          $plugins = @('entropy', 'pe', 'exif')
+          $plugins = @('entropy', 'pe', 'exif', 'epub')
           if ('${{ matrix.architecture }}' -eq 'x64') {
             $plugins += 'pdf'
           }
@@ -204,7 +204,7 @@ jobs:
               throw "Incomplete release input for $architecture."
             }
 
-            $plugins = @('entropy', 'pe', 'exif')
+            $plugins = @('entropy', 'pe', 'exif', 'epub')
             if ($architecture -eq 'x64') {
               $plugins += 'pdf'
             }

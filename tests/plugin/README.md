@@ -273,7 +273,7 @@ isolated GUI copy under `build/p42/gui`. The release contains no test provider.
    `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` to a nonexistent path for one child
    process. Enable Web and verify the submenu is disabled.
 4. For each Windows release ZIP verify both executables, applicable libcdi,
-   the three Inspector packages, the x64-only PDF package, LICENSE and
+   the three Inspector packages, EPUB, the x64-only PDF package, LICENSE and
    THIRD_PARTY_NOTICES.txt.
    Check PE machine types, manifests, normal and delay imports. Neither
    WebView2Loader.dll nor a Runtime should be required in the package.
@@ -325,6 +325,50 @@ to total exactly 16 MiB. `over.pdf` retains the original oversized file.
   during loading. Check that the previous page, selection and search are gone.
   Compare a trusted real document with an independent renderer by page index.
   PDF toolbar page indices can differ from the page numbers printed on paper.
+
+## P4.4 EPUB Viewer
+
+Use the non-elevated x64 developer prompt after building Release x64.
+Install Pillow and PyMuPDF for Python 3.11 or later. The test reads
+`%WINDIR%\Fonts\consola.ttf` for a local embedded-font fixture. Do not
+redistribute the generated books. The optional desktop run needs a
+compatible WebView2 Runtime and an interactive desktop.
+
+```powershell
+python tests/plugin/epub.py
+python tests/plugin/epub.py --skip-build --desktop
+```
+
+For the real-book checks add `--real build/p44/moby.epub` to either command.
+Use the [IDPF Moby-Dick EPUB 3 sample](https://github.com/IDPF/epub3-samples/releases/download/20230704/moby-dick.epub)
+from the [EPUB 3 Samples Project](https://idpf.github.io/epub3-samples/30/samples.html),
+SHA-256 `81bc079841a38e91a02a7776d04786a2fc311cfd300064e9fc533ce7c54cf7b4`.
+The script never downloads books. It writes to `build/p44/`.
+
+* [epub.py](epub.py) makes a book with intentionally different ZIP, manifest
+  and spine orders. It parses the navigation XML independently, resolves
+  the three targets with MuPDF, verifies the chapter text, heading color,
+  image, font, internal link and end of the long chapter, and renders
+  reference PNGs. MuPDF paginates reflowable text. Compare content and
+  destinations, not pixel coordinates or line breaks.
+* [epub_host.cpp](epub_host.cpp) loads the Release DLL through the real
+  backend and verifies directory and OPF failures, duplicate names,
+  traversal, compression and size limits, DTDs, active content, CRCs,
+  resource ranges and two books with colliding keys. Two 13 MiB fixtures
+  force eviction. Backend byte counters distinguish a cache hit from a new
+  inflate. A controlled cancellation poll stops a real session mid-inflate
+  and checks close and stream release. The real-book option reads all 135
+  numbered XHTML chapters.
+* The desktop run uses the production WebView2 window code. Test-only
+  host automation checks chapter links and anchors, scrolling, computed
+  style, loaded fonts, image dimensions, script removal, fresh origins
+  and profile cleanup. For the product GUI, launch
+  `build/x64/FsRover.exe --file build/p44/books.tar`, enable EPUB under
+  **Settings → Plugins**, then select **Open with → EPUB Viewer**.
+  Check the generated contents, both navigation bars, the relative link
+  and wheel scrolling on `harbour.epub`. Check the DRM and corrupt archive
+  diagnostics. With the real sample, open “Loomings” (item 7 of 144)
+  and follow the link to the next chapter.
 
 ## P4.5 Shell stream preview
 

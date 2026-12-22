@@ -1783,6 +1783,25 @@ a PDF version header. The reader may load the whole file before displaying
 the first page. Complex pages can use much more memory than their file size.
 For larger files, use **View hex** or extract the file manually.
 
+All Windows builds include **EPUB** in `plugins\epub`. Enable it in
+**Settings → Plugins**, then right-click a trusted, non-sensitive book and
+choose **Open with → EPUB Viewer**. Pick a chapter from the generated
+contents list. Scroll to read, follow a link in the text, or use **Previous**,
+**Contents** and **Next** at the top and bottom of each chapter.
+
+The list follows the book’s spine, including auxiliary pages such as the
+cover. It uses chapter labels from EPUB 3 navigation when available and
+file names otherwise. Static XHTML, CSS, common raster images and embedded
+fonts are supported. Some formatting and interactive content may be omitted.
+Scripts, remote resources, DRM, obfuscated fonts and ZIP64 are unsupported.
+The plugin reads the archive directly and keeps a bounded in-memory cache.
+
+Books are limited to 256 MiB on input, 4,095 ZIP entries and 128 MiB of
+declared uncompressed data. Each entry is limited to 16 MiB and a 200:1
+expansion ratio. Chapters are limited to 4 MiB of source XHTML. Repeated
+navigation after cache eviction can reach the 256 MiB session decoding
+limit. Reopen the book to start a new session.
+
 The host requires a compatible Microsoft Edge WebView2 Evergreen Runtime.
 FsRover does not install it. If the Runtime is missing, the preview menu
 is disabled. The feature is unavailable when running as administrator,
