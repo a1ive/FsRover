@@ -2,7 +2,7 @@
 #pragma once
 #include "../common/plugin/manifest.h"
 #include "../common/plugin/report.h"
-#include "pluginstream.h"
+#include "plugindevice.h"
 #include <future>
 #include <memory>
 
@@ -30,7 +30,10 @@ std::vector<package> discover (const std::wstring &root);
 /* Shell handlers are external to the bundled plugin trust policy. */
 bool preview_allowed () noexcept;
 bool preview_source (const std::string &path);
-bool enable (package &item, const std::string &locale);
+bool direct_package (const manifest &info);
+bool enable (package &item, const std::string &locale, bool approve_device = false);
+std::future<result> diagnose (package &item, const handler &h, rp_job job,
+	std::shared_ptr<disk_target> disk, uint32_t action);
 std::future<result> inspect (package &item, const handler &h, rp_job job,
 	const std::string &path, uint64_t source);
 }

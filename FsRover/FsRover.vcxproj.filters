@@ -52,6 +52,9 @@
     <ClCompile Include="pluginreport.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
+    <ClCompile Include="plugindevice.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
     <ClCompile Include="pluginhost.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
@@ -199,6 +202,9 @@
       <Filter>common</Filter>
     </ClInclude>
     <ClInclude Include="cng_hash.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="plugindevice.h">
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="pluginhost.h">

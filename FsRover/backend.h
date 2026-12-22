@@ -297,6 +297,8 @@ constexpr int BACKEND_DEV_LOST = 7;	/* lostdisk lost partition window */
 struct backend_diskent
 {
 	std::string name;	/* grub device name, no parens */
+	UINT64 disk_generation = 0;
+	std::wstring disk_object;	/* NT target at enumeration, whole physical drives only */
 	bool is_partition;
 	int dev_id = BACKEND_DEV_OTHER;	/* BACKEND_DEV_* driver class */
 	UINT64 size;	/* bytes, BACKEND_SIZE_UNKNOWN if unknown */

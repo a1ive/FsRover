@@ -74,6 +74,14 @@ void report_view::show (HWND dialog, rp_report_impl report, const std::string &f
 	wnd = dialog;
 	path = file;
 	source = generation;
+	if (!pages.empty ())
+	{
+		ListView_SetItemCount (list, 0);
+		ListView_SetItemCount (groups, 0);
+		ListView_DeleteColumn (groups, 0);
+		pages.clear ();
+		current = 0;
+	}
 	snapshot = std::move (report);
 	groups = GetDlgItem (wnd, IDC_REPORT_GROUPS);
 	list = GetDlgItem (wnd, IDC_REPORT_ROWS);
@@ -189,7 +197,8 @@ void report_view::update ()
 	bool link = row && snapshot.size != RP_UNKNOWN && source == generation ()
 		&& std::any_of (row->values.begin (), row->values.end (),
 			[] (const cell &v) { return v.type == RP_RANGE && v.length; });
-	EnableWindow (GetDlgItem (wnd, IDC_REPORT_HEX), link);
+	if (!snapshot.device)
+		EnableWindow (GetDlgItem (wnd, IDC_REPORT_HEX), link);
 	EnableWindow (GetDlgItem (wnd, IDC_REPORT_COPY), row != nullptr);
 	auto heading = pages[current].heading;
 	auto detail = row ? line (*row) : heading ? widen (heading->label) : std::wstring ();

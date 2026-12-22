@@ -79,11 +79,17 @@ See [FsRover/help.md](FsRover/help.md) for per-format details and limitations.
 - **Partition tables:** MBR, GPT, Apple, BSD, DragonFly BSD, Acorn, Amiga, DVH, Plan 9, Sun, UnixWare, SCO Xenix 2.2+ divvy
 - **Backups:** Acronis True Image TIB/TIBX, TeraByte Image TBI, DiskGenius PMF/PMFX, Drive Snapshot SNA, Norton Ghost GHO/GHS, Lenovo OKR, ntfsclone, Partclone
 
-## Standalone SMART plugin
+## Experimental SMART diagnostics
 
 The [experimental SMART build](tests/plugin/smart/README.md) uses a pinned
 smartmontools submodule. Run `git submodule update --init -- plugins/smart/third_party/smartmontools`
 before building it. The normal product builds still work without this step.
+
+Add `/p:FSROVER_BUNDLE_SMART=1` to a Windows Release solution build with
+admin features enabled to include the experimental DeviceTool package and
+pin its hashes. The [diagnostics host](FsRover/help.md#7-smart) supports
+opening and refreshing reports. The SMART module currently returns
+unsupported. Use the existing libcdi viewer for health readings.
 
 ## Linux build
 

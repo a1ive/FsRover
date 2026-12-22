@@ -32,6 +32,7 @@
 
 #include "dokanfs.h"
 #include "mainwnd.h"
+#include "plugindevice.h"
 #include "resource.h"
 #include "strconv.h"
 
@@ -116,7 +117,8 @@ on_tree_rclick (void)
 	size_t i = (size_t) tvi.lParam;
 	if (i >= g_disks.size ())
 		return;
-	const backend_diskent &d = g_disks[i];
+	const backend_diskent d = g_disks[i]; // a nested menu loop may rebuild the tree
+	auto epoch = plugins::selection_epoch ();
 
 	/* Drive mounting needs a recognized filesystem on the device and
 	   either WinFsp or Dokan; otherwise the item is grey.  It stays
@@ -171,6 +173,7 @@ on_tree_rclick (void)
 	/* Neither S.M.A.R.T. nor Properties goes through the backend --
 	   one is libcdi's own I/O, the other reads the cached diskent --
 	   so both stay available during an extraction.  */
+	append_device_menu (menu, d);
 	if (is_drive)
 		AppendMenuW (menu, MF_STRING | (smart_available () ? 0u : MF_GRAYED), IDM_SMART, res_str (IDS_MENU_SMART).c_str ());
 #endif
@@ -178,6 +181,15 @@ on_tree_rclick (void)
 	AppendMenuW (menu, MF_STRING, IDM_PROPS, res_str (IDS_MENU_PROPS).c_str ());
 	int cmd = track_popup_menu (menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, g_main);
 	DestroyMenu (menu);
+	if (epoch != plugins::selection_epoch ())
+		return;
+#if FSROVER_ENABLE_ADMIN_FEATURES
+	if (cmd >= IDM_DEVICE_BASE)
+	{
+		open_diagnostic (cmd);
+		return;
+	}
+#endif
 	/* TrackPopupMenu never returns a grayed or absent item, so the
 	   guards below only restate what the menu already enforces.  */
 	switch (cmd)
@@ -238,6 +250,7 @@ on_tree_rclick (void)
 void
 on_tree_selchanged (NMTREEVIEWW *tv)
 {
+	plugins::selection_changed ();
 	/* TVC_UNKNOWN = programmatic (tree rebuild), not the user.  */
 	if (tv->action == TVC_UNKNOWN)
 		return;
@@ -283,6 +296,7 @@ fill_tree (backend_result *res)
 {
 	std::map<std::string, HTREEITEM> items;
 
+	plugins::selection_changed ();
 	g_disks = std::move (res->disks);
 	TreeView_DeleteAllItems (g_tree);
 

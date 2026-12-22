@@ -52,7 +52,7 @@ def main():
     manifest = json.loads((package / "plugin.json").read_text(encoding="utf-8"))
     require(manifest == {
         "schema": 1, "id": "org.fsrover.smart", "name": "SMART", "version": "0.1.0",
-        "target": args.target, "module": filename, "abi": {"major": 1, "min_minor": 0},
+        "target": args.target, "module": filename, "abi": {"major": 1, "min_minor": 0 if os.name == "nt" else 2},
         "handlers": [{"id": "health", "name": "SMART", "kind": "device_tool",
                       "device_kinds": ["physical"]}],
     }, "unexpected manifest")

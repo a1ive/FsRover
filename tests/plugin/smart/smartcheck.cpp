@@ -12,6 +12,13 @@
 	std::fprintf (stderr, "FAIL line %d: %s\n", __LINE__, #expr); return false; \
 } } while (0)
 
+static_assert (offsetof (rp_device_info, physical_number) == (sizeof (void *) == 8 ? 48 : 40));
+static_assert (offsetof (rp_device_info, locator_flags) == RP_END (rp_device_info, physical_number));
+static_assert (offsetof (rp_device_info, block_major) == (sizeof (void *) == 8 ? 56 : 48));
+static_assert (offsetof (rp_device_info, block_minor) == (sizeof (void *) == 8 ? 60 : 52));
+static_assert (offsetof (rp_device_info, disk_sequence) == (sizeof (void *) == 8 ? 64 : 56));
+static_assert (sizeof (rp_device_info) == RP_END (rp_device_info, disk_sequence));
+
 static uint32_t RP_CALL cancelled (rp_job) { return 0; }
 static void RP_CALL progress (rp_job, uint64_t, uint64_t) {}
 static void RP_CALL error (rp_job, const char *) {}
@@ -31,8 +38,18 @@ exercise (rp_init_fn init, uint32_t abi)
 	api.struct_size--;
 	CHECK (init (abi, &host, &api) == RP_E_ABI);
 	api.struct_size++;
+#ifdef _WIN32
+	constexpr auto required = RP_ABI_1_0;
+#else
+	constexpr auto required = RP_ABI_1_2;
+	if (abi < required)
+	{
+		CHECK (init (abi, &host, &api) == RP_E_ABI);
+		return true;
+	}
+#endif
 	CHECK (init (abi, &host, &api) == RP_OK);
-	CHECK (api.abi_version == RP_ABI_1_0 && api.struct_size == RP_END (rp_plugin_api, shutdown));
+	CHECK (api.abi_version == required && api.struct_size == RP_END (rp_plugin_api, shutdown));
 	CHECK (api.id && !std::strcmp (api.id, "org.fsrover.smart"));
 	CHECK (api.version && !std::strcmp (api.version, "0.1.0"));
 	CHECK (api.capabilities == RP_CAP_DEVICE_TOOL && api.handler_count == 1);
@@ -69,7 +86,7 @@ load_once ()
 	const auto init = reinterpret_cast<rp_init_fn> (dlsym (handle, "rover_plugin_init"));
 #endif
 	CHECK (init);
-	const bool ok = exercise (init, RP_ABI_1_0) && exercise (init, RP_ABI_1_1);
+	const bool ok = exercise (init, RP_ABI_1_0) && exercise (init, RP_ABI_1_1) && exercise (init, RP_ABI_1_2);
 #ifdef _WIN32
 	CHECK (FreeLibrary (handle));
 	CHECK (!GetModuleHandleW (L"smart.dll"));
@@ -85,6 +102,6 @@ main ()
 {
 	if (!load_once () || !load_once ())
 		return 1;
-	std::puts ("PASS dynamic load, ABI 1.0/1.1, descriptor, unsupported run, shutdown and unload x2");
+	std::puts ("PASS dynamic load, ABI 1.0/1.1/1.2, descriptor, unsupported run, shutdown and unload x2");
 	return 0;
 }

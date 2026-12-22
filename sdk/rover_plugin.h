@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* ABI 1.1 draft. See plugin.md for ownership, threading and version rules. */
+/* ABI 1.2 draft. See plugin.md for ownership, threading and version rules. */
 #ifndef FSROVER_PLUGIN_H
 #define FSROVER_PLUGIN_H
 
@@ -25,6 +25,7 @@ extern "C" {
 #define RP_ABI(major, minor) (((uint32_t)(major) << 16) | (uint32_t)(minor))
 #define RP_ABI_1_0 RP_ABI(1, 0)
 #define RP_ABI_1_1 RP_ABI(1, 1)
+#define RP_ABI_1_2 RP_ABI(1, 2)
 /* Inputs give available bytes. For output tables the caller initializes
    capacity + maximum ABI. Return the selected ABI and actual bytes written.
    Check RP_END before accessing a member, even on a matching major. */
@@ -213,6 +214,9 @@ typedef struct rp_web_viewer_api {
 #define RP_QUERY_NVME_HEALTH 1u
 #define RP_DEV_NVME_HEALTH 0x01u
 
+/* Borrowed only during run. Never derive an OS path from identity.
+   A Linux locator needs ABI >= 1.2, the complete tail and RP_LOC_BLOCK. */
+#define RP_LOC_BLOCK 0x01u
 typedef struct rp_device_info {
 	RP_HEADER;
 	uint32_t kind;
@@ -221,7 +225,11 @@ typedef struct rp_device_info {
 	const char *model;
 	const char *identity;
 	uint64_t size;
-	uint32_t physical_number;
+	uint32_t physical_number; /* Windows only. UINT32_MAX when unavailable. */
+	uint32_t locator_flags;   /* 1.2 */
+	uint32_t block_major;
+	uint32_t block_minor;
+	uint64_t disk_sequence;   /* Linux diskseq. Required with RP_LOC_BLOCK. */
 } rp_device_info;
 
 typedef struct rp_device_api {

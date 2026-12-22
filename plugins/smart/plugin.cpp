@@ -16,6 +16,12 @@
 
 namespace {
 
+#ifdef _WIN32
+constexpr auto required = RP_ABI_1_0;
+#else
+constexpr auto required = RP_ABI_1_2;
+#endif
+
 struct quiet_hook final : smartmon::lib_global_hook
 {
 	void lib_vprintf (const char *, va_list) override {}
@@ -28,9 +34,9 @@ run (rp_module, const char *, rp_job, rp_device, uint32_t, rp_report)
 	return RP_E_UNSUPPORTED;
 }
 
-const rp_device_tool_api tool = { sizeof (tool), RP_ABI_1_0, run };
+const rp_device_tool_api tool = { sizeof (tool), required, run };
 const rp_handler handler = {
-	RP_END (rp_handler, device_tool), RP_ABI_1_0, "health", "SMART",
+	RP_END (rp_handler, device_tool), required, "health", "SMART",
 	RP_DEVICE_TOOL, nullptr, nullptr, nullptr, &tool, nullptr
 };
 
@@ -61,6 +67,7 @@ rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 {
 	if ((abi >> 16) != 1 || !COMPATIBLE (host, rp_host_api, devices)
 		|| !COMPATIBLE (out, rp_plugin_api, shutdown)
+		|| abi < required || host->abi_version < required || out->abi_version < required
 		|| !COMPATIBLE (host->jobs, rp_job_api, error)
 		|| !host->jobs->cancelled || !host->jobs->progress || !host->jobs->error)
 		return RP_E_ABI;
@@ -76,7 +83,7 @@ rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 		static const bool ready = smartmon::init_drive_database (true);
 		if (ready)
 		{
-			*out = { RP_END (rp_plugin_api, shutdown), RP_ABI_1_0,
+			*out = { RP_END (rp_plugin_api, shutdown), required,
 				"org.fsrover.smart", "SMART", "0.1.0", "FsRover",
 				"SMART DeviceTool (registration only)", RP_CAP_DEVICE_TOOL,
 				nullptr, 1, get_handler, shutdown_plugin };

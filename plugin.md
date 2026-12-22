@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。分页位图 Viewer、DeviceTool 产品宿主、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux 独立设备宿主验证 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。分页位图 Viewer、SMART 协议查询、Linux 产品插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -97,7 +97,7 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 
 ### 3.3 信任与加载策略
 
-Windows 所有插件默认关闭，用户显式启用后仅在本次会话有效。普通权限允许用户自行信任第三方包。当前提权时仅允许同一构建随附的 Entropy、PE、EXIF、EPUB 以及 x64 的 PDF 包。P5 计划在管理功能开启的构建中分别纳入同批生成且通过验收的 SMART 和 SSD Flash ID 包，按第 4.5 节逐包检查设备访问权限。程序目录须位于本地固定磁盘的非临时位置。便携版依赖可信的主程序和构建环境，SHA-256 用于确认插件与构建时的文件一致，不能验证主程序本身的发布者。
+Windows 所有插件默认关闭，用户显式启用后仅在本次会话有效。普通权限允许用户自行信任第三方包。当前提权时仅允许同一构建随附的 Entropy、PE、EXIF、EPUB 以及 x64 的 PDF 包。P5.1 在管理功能开启时允许用 `FSROVER_BUNDLE_SMART=1` 单独构建并校验 SMART 包。设备直访还须按第 4.5 节逐包批准。默认发布和 SSD Flash ID 接入仍待后续验收。程序目录须位于本地固定磁盘的非临时位置。便携版依赖可信的主程序和构建环境，SHA-256 用于确认插件与构建时的文件一致，不能验证主程序本身的发布者。
 
 - Release 构建在三个平台生成 Entropy、PE、EXIF 和 EPUB，x64 另生成 PDF。GUI 项目的 `HashBundledPlugins` 只取当前架构显式标记的随包项目输出，对每个包的 `plugin.json` 和同名 DLL 原始字节分别求 SHA-256，生成中间文件 `bundled_plugins.inc` 并编入宿主。发布时须使用同一批产物，不能再单独重签、重排 JSON 或替换 DLL。
 - 提权时在解析清单前按包目录、文件名和摘要验证清单，随后检查 DLL。启用和首次加载前复核，令牌查询失败即拒绝。启用期间持有文件和路径各级目录句柄，拒绝重解析点。当前随包 DLL 无私有依赖，单个 DLL 上限 16 MiB，包内出现其他 DLL 即拒绝，依赖搜索仅指定 [`LOAD_LIBRARY_SEARCH_SYSTEM32`](https://learn.microsoft.com/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw)。引入私有依赖前须扩展构建摘要和加载策略。
@@ -140,6 +140,7 @@ extern "C" {
 #define RP_ABI(major, minor) (((uint32_t)(major) << 16) | (uint32_t)(minor))
 #define RP_ABI_1_0 RP_ABI(1, 0)
 #define RP_ABI_1_1 RP_ABI(1, 1)
+#define RP_ABI_1_2 RP_ABI(1, 2)
 #define RP_HEADER uint32_t struct_size; uint32_t abi_version
 #define RP_END(type, field) (offsetof(type, field) + sizeof(((type *)0)->field))
 
@@ -386,6 +387,7 @@ typedef struct rp_web_viewer_api {
 #define RP_DEVICE_PHYSICAL 1u
 #define RP_QUERY_NVME_HEALTH 1u
 #define RP_DEV_NVME_HEALTH 0x01u
+#define RP_LOC_BLOCK 0x01u
 
 typedef struct rp_device_info {
 	RP_HEADER;
@@ -396,6 +398,11 @@ typedef struct rp_device_info {
 	const char *identity;
 	uint64_t size;
 	uint32_t physical_number;
+	/* ABI 1.2 */
+	uint32_t locator_flags;
+	uint32_t block_major;
+	uint32_t block_minor;
+	uint64_t disk_sequence;
 } rp_device_info;
 
 typedef struct rp_device_api {
@@ -793,7 +800,7 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 ### P5　设备诊断 DeviceTool（SMART 与 SSD Flash ID）
 
-**状态**　P5.0 已完成独立构建与离线验证，产品尚未接入。P5.0～P5.4 用同一份 SMART 插件源码服务 Windows 和 Linux，P5.5～P5.7 增加独立的 SSD Flash ID 插件。P5 交付 Windows GUI 的设备诊断、可独立构建的 Linux 插件及验证程序。GTK 和 CLI 的产品入口留给 P6。迁移期间保留 [现有 Windows 对话框](FsRover/smartdlg.cpp) 和可选 libcdi 作对照，不为 libcdi 另写插件，不在新查询失败时自动调用旧实现。
+**状态**　P5.0 已完成独立构建与离线验证，P5.1 已接入 Windows 宿主和独立 Linux 验证程序。SMART 查询留给 P5.2。P5.0～P5.4 用同一份 SMART 插件源码服务 Windows 和 Linux，P5.5～P5.7 增加独立的 SSD Flash ID 插件。P5 交付 Windows GUI 的设备诊断、可独立构建的 Linux 插件及验证程序。GTK 和 CLI 的产品入口留给 P6。迁移期间保留 [现有 Windows 对话框](FsRover/smartdlg.cpp) 和可选 libcdi 作对照，不为 libcdi 另写插件，不在新查询失败时自动调用旧实现。
 
 #### SMART 构建与依赖
 
@@ -815,7 +822,7 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 | Windows | 仅接受宿主确认的整块 `windisk`。将 `physical_number = N` 映射到 libsmartmon 的 `/dev/pdN`，对应 `\\.\PhysicalDriveN`。结合系统设备实例、打开目标及宿主代次复核，不能只比较盘号、型号或容量。旧路径按 `CDI_INT_DISK_ID` 对照，不能拿扫描下标匹配 |
 | Linux | 由宿主从选中的整盘块设备确定主次设备号，结合 sysfs 设备关系和代次确认身份。插件解析对应设备节点并对已打开对象核对 `st_rdev`。NVMe 还要核对命名空间与控制器的归属，标明健康日志的实际作用域。节点复用或映射歧义时停止查询 |
 
-当前 SDK 没有 Linux 定位字段。P5.1 在独立宿主中验证按第 4.7 节为 `rp_device_info` 尾部追加可选的块设备主、次设备号和有效标志的方案。若采用，按新次版本协商，Linux 包声明相应最低版本。缺少定位能力时返回 `RP_E_UNSUPPORTED`，不得复用 `physical_number`、解析 `identity` 或接受用户任意路径。Windows 继续使用已有前缀。P6 沿用验证后的约定。
+Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`struct_size >= RP_END(rp_device_info, disk_sequence)`、`locator_flags & RP_LOC_BLOCK` 和非零 `disk_sequence`。主次设备号可复用，因此同时传递内核 `diskseq`，打开后用 `fstat` 和 `BLKGETDISKSEQ` 复核。缺少定位能力返回 `RP_E_UNSUPPORTED`，已选设备与映射不符返回 `RP_E_GONE`。不得复用 `physical_number`、解析 `identity` 或接受用户任意路径。Windows 继续使用已有前缀。P6 沿用验证后的约定。
 
 #### SMART 只读命令与报告
 
@@ -854,6 +861,14 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 - Windows 接入清单、授权、设备树菜单、模块队列、报告窗口和刷新。用测试处理器验证整盘筛选、借用期、重复刷新、取消、关闭、退出及过期通知。确认切换选择、设备移除、盘号复用后旧结果不能发布到新对象。
 - 用 Linux 独立宿主验证定位方案、同名节点替换、命名空间映射以及缺少定位能力时的返回值。若扩展 SDK，核对结构长度、字段偏移及新旧宿主与插件交叉加载。记录验证边界，不将独立程序计为 GTK 或 CLI 验收。
+
+**P5.1 实现与验证（2026-12-22）**　[复现步骤](tests/plugin/smart/README.md)及[设备服务](FsRover/plugindevice.cpp)。
+
+- Windows 默认构建仍可不初始化子模块。启用 `/p:FSROVER_BUNDLE_SMART=1` 后，管理功能开启的构建生成 SMART 包并将两个文件的 SHA-256 写入宿主。需管理员令牌、宿主盘模式、可信随包摘要、会话启用和单独直访批准。发现和菜单不打开设备，原有 libcdi 入口保留。管理功能关闭时不构建或注册该包。
+- 设备树只从整盘 `windisk hdN` 记录 DOS 对象映射和代次。用户发起查询后，模块线程打开指定目标核对盘号、GUID、对象映射、设备类型和总线。RAID、虚拟盘、存储空间和未知总线在加载模块前拒绝。每次调用独立借用 `device/job/report`，设备报告拒绝 `RP_RANGE`。刷新时保留上次成功报告的时间，身份失效则关闭窗口。宿主设备查询服务暂不提供协议命令。
+- Windows x64、x86、ARM64 默认 Release 和独立 SMART 工程均 0 警告、0 错误。x64 额外验证随包开关及管理功能关闭。x64 测试程序使用真实插件管理及报告对话框与[测试 DLL](tests/plugin/smart/device_fixture.cpp)，模拟令牌和存储元数据，验证两次授权、菜单派发、过期借用、刷新去重、失败保留、取消、关闭、切换、移除、同号替换及退出卸载。另通过 Inspector、随包信任和 Viewer 回归。x86 独立模块运行通过，ARM64 仅构建与静态检查。
+- [Linux x64 独立宿主](tests/plugin/smart/device_host.cpp) CTest 3/3。新宿主加载 P5.0 模块，旧版本宿主被新模块拒绝。模拟 sysfs 树覆盖缺少定位字段、同名和同号复用、分区、命名空间与控制器错配。WSL 虚拟盘另验证 sysfs 和 `O_PATH` 的 `st_rdev`，普通用户只读打开返回 `RP_E_DENIED`。未验证真实提权、物理拔插、实盘协议、真实提取并发、GTK、CLI 或远程 CI。
+- `rp_device_info` 的 `physical_number / locator_flags / block_major / block_minor / disk_sequence` 偏移在 Windows x64、ARM64 和 Linux x64 为 48/52/56/60/64，大小 72。Windows x86 为 40/44/48/52/56，大小 64。Windows 仅返回至 `physical_number` 的 1.0 前缀。不可将旧版结构尾部的对齐填充解释为有效定位标志。
 
 #### P5.2　协议查询与结构化报告
 

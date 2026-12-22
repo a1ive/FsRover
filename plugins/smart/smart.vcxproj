@@ -33,7 +33,7 @@
   </ItemGroup>
   <Target Name="WritePluginManifest" AfterTargets="Build">
     <PropertyGroup>
-      <PluginJson>$([System.IO.File]::ReadAllText('$(ProjectDir)plugin.json.in').Replace('@SMART_TARGET@', '$(SmartTarget)').Replace('@SMART_MODULE@', 'smart.dll'))</PluginJson>
+      <PluginJson>$([System.IO.File]::ReadAllText('$(ProjectDir)plugin.json.in').Replace('@SMART_TARGET@', '$(SmartTarget)').Replace('@SMART_MODULE@', 'smart.dll').Replace('@SMART_MINOR@', '0'))</PluginJson>
     </PropertyGroup>
     <WriteLinesToFile File="$(OutDir)plugin.json" Lines="$(PluginJson)" Encoding="ASCII" Overwrite="true" WriteOnlyWhenDifferent="true" />
     <ItemGroup>

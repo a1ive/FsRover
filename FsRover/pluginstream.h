@@ -27,9 +27,19 @@ struct rp_stream_impl
 
 namespace plugins
 {
-/* Viewer jobs are non-recycled odd tokens. Only the dispatching worker
+/* Viewer and DeviceTool jobs are non-recycled odd tokens. Only the dispatching worker
    can resolve one, and only for the duration of the current callback.
    Inspectors continue to borrow their aligned task pointer. */
+inline rp_job next_token ()
+{
+	static std::atomic<uintptr_t> next { 1 };
+	auto id = next.load ();
+	while (id != UINTPTR_MAX)
+		if (next.compare_exchange_weak (id, id + 2))
+			return reinterpret_cast<rp_job> (id);
+	return nullptr;
+}
+
 struct viewer_binding
 {
 	rp_stream stream;

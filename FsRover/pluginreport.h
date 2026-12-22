@@ -34,6 +34,7 @@ class report_view
 
 public:
 	void show (HWND dialog, rp_report_impl report, const std::string &file, uint64_t generation);
+	bool visible () const { return wnd != nullptr; }
 	bool notify (NMHDR *hdr);
 	bool command (UINT id);
 };

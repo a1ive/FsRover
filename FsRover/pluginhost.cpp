@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <windows.h>
 #include "pluginhost.h"
+#include "gui.h"
 #include "webview.h"
 #include "webprotocol.h"
 #include "cng_hash.h"
@@ -221,6 +222,21 @@ bool valid_handler (const rp_handler *h, uint32_t negotiated)
 
 const rp_job_api jobs = { sizeof (rp_job_api), RP_ABI_1_0, cancelled, progress, error };
 
+bool devices_allowed () noexcept
+{
+	try { return FSROVER_ENABLE_ADMIN_FEATURES && !g_cmdline.no_windisk && !g_cmdline.no_plugins && bundled_only (); }
+	catch (...) { return false; }
+}
+
+bool direct_package (const manifest &m)
+{
+	// The bundled digest pins the bytes. Allow direct I/O only for a
+	// separately reviewed, single-purpose package, never by capability alone.
+	return m.id == "org.fsrover.smart" && m.module == "smart.dll"
+		&& m.handlers.size () == 1 && m.handlers[0].kind == RP_DEVICE_TOOL
+		&& m.handlers[0].id == "health";
+}
+
 std::vector<package> discover (const std::wstring &root)
 {
 	std::vector<package> packages;
@@ -247,7 +263,9 @@ std::vector<package> discover (const std::wstring &root)
 				p.info = parse_manifest (p.json);
 				if (p.info.target != target)
 					p.problem = "Wrong target architecture";
-				else if (!(p.info.capabilities & (RP_CAP_INSPECTOR | RP_CAP_WEB_VIEWER)))
+				else if (direct_package (p.info) && (!restricted || !devices_allowed ()))
+					p.problem = "Device access unavailable";
+				else if (!direct_package (p.info) && !(p.info.capabilities & (RP_CAP_INSPECTOR | RP_CAP_WEB_VIEWER)))
 					p.problem = "No supported handler";
 				else
 				{
@@ -292,7 +310,8 @@ class module
 
 	void verify ()
 	{
-		if (restricted != bundled_only () || read_json (dir) != json
+		if ((direct_package (info) && (!restricted || !devices_allowed ()))
+			|| restricted != bundled_only () || read_json (dir) != json
 			|| (!restricted && libraries (dir) != dlls))
 			throw std::runtime_error ("Package changed or access denied");
 		if (restricted)
@@ -486,7 +505,57 @@ public:
 				pins.emplace_back (dir + L"\\" + name);
 		}
 		verify ();
-		host = { sizeof (host), RP_ABI_1_1, locale.c_str (), &jobs, &streams, &reports, nullptr };
+		bool direct = direct_package (info);
+		host = { sizeof (host), RP_ABI_1_1, locale.c_str (), &jobs, direct ? nullptr : &streams,
+			&reports, direct ? &devices : nullptr };
+	}
+
+	std::future<result> diagnose (handler entry, rp_job job, std::shared_ptr<disk_target> disk, uint32_t action)
+	{
+		return worker.submit ([this, entry, job, disk, action]
+		{
+			result r;
+			try
+			{
+				auto check = [&] () -> rp_status
+				{
+					if (!current (*disk))
+						return RP_E_GONE;
+					if (!host.devices || !devices_allowed ())
+						return RP_E_DENIED;
+					return job->cancelled ? RP_E_CANCELLED : RP_OK;
+				};
+				r.status = check ();
+				if (!r.status)
+					r.status = verify_disk (*disk);
+				const rp_handler *h = nullptr;
+				if (!r.status)
+					r.status = check ();
+				if (!r.status)
+					r.status = prepare (entry, h);
+				if (!r.status)
+					r.status = check ();
+				if (!r.status)
+				{
+					r.status = run_device (*h, api.module, job, *disk, action, &r.report);
+					if (auto status = verify_disk (*disk))
+						r.status = status;
+					else if (!r.status)
+						r.status = r.report.finish ();
+				}
+				if (auto status = check ())
+					r.status = status;
+			}
+			catch (...)
+			{
+				failure = "Exception during device diagnosis";
+				r.status = RP_E_INTERNAL;
+			}
+			if (r.status)
+				r.report = {};
+			r.diagnostic = failure;
+			return r;
+		});
 	}
 
 	std::future<result> submit (handler h, rp_job job, std::string file, uint64_t source)
@@ -614,9 +683,19 @@ std::future<rp_status> web_document::lookup (std::shared_ptr<web_info> out)
 	});
 }
 
-bool enable (package &item, const std::string &locale)
+std::future<result> diagnose (package &item, const handler &h, rp_job job,
+	std::shared_ptr<disk_target> disk, uint32_t action)
 {
-	if (!item.problem.empty ())
+	if (!item.enabled || !item.worker || !direct_package (item.info) || !devices_allowed ()
+		|| !disk || !current (*disk) || !job || h.kind != RP_DEVICE_TOOL
+		|| (action != RP_DIAG_OPEN && action != RP_DIAG_REFRESH))
+		throw std::invalid_argument ("DeviceTool unavailable");
+	return item.worker->diagnose (h, job, disk, action);
+}
+
+bool enable (package &item, const std::string &locale, bool approve_device)
+{
+	if (!item.problem.empty () || (direct_package (item.info) && (!approve_device || !devices_allowed ())))
 		return false;
 	try
 	{

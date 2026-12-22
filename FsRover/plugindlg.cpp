@@ -26,7 +26,8 @@ struct choice
 	const plugins::handler *entry;
 	bool match;
 };
-std::vector<choice> choices, viewers;
+std::vector<choice> choices, viewers, diagnostics;
+std::shared_ptr<plugins::disk_target> menu_disk;
 
 constexpr UINT WM_APP_PLUGIN_CHECK = WM_APP + 8;
 
@@ -192,7 +193,12 @@ INT_PTR CALLBACK manager_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 					p.enabled = false;
 				else if (msg_box (wnd, (res_str (IDS_PLUGIN_TRUST) + L"\n\n" + plugin_path (p)).c_str (),
 					res_str (IDS_PLUGINS).c_str (), MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) == IDYES)
-					plugins::enable (p, locale);
+				{
+					bool direct = plugins::direct_package (p.info);
+					if (!direct || msg_box (wnd, (res_str (IDS_DIAG_TRUST) + L"\n\n" + plugin_path (p)).c_str (),
+						res_str (IDS_DIAGNOSE).c_str (), MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) == IDYES)
+						plugins::enable (p, locale, direct);
+				}
 				show_check (list, i);
 			}
 			show_details (wnd, i);
@@ -223,6 +229,28 @@ struct session
 
 	plugins::report_view view;
 	std::string path, title;
+	std::shared_ptr<plugins::disk_target> disk;
+	const plugins::handler *tool = nullptr;
+
+	bool stale () const
+	{
+		return generation != plugins::generation () || (disk &&
+			(!plugins::current (*disk) || !item->enabled || !plugins::devices_allowed ()));
+	}
+
+	void refresh (HWND wnd)
+	{
+		if (pending.valid () || job.cancelled || stale ())
+			return;
+		job.done = 0;
+		job.total = RP_UNKNOWN;
+		job.error.clear ();
+		pending = plugins::diagnose (*item, *tool, &job, disk, RP_DIAG_REFRESH);
+		EnableWindow (GetDlgItem (wnd, IDC_REPORT_HEX), FALSE);
+		EnableWindow (GetDlgItem (wnd, IDC_REPORT_JSON), FALSE);
+		SetDlgItemTextW (wnd, IDCANCEL, res_str (IDS_BTN_CANCEL).c_str ());
+		SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, L"...");
+	}
 
 	void finish (HWND wnd)
 	{
@@ -232,11 +260,31 @@ struct session
 			item->enabled = false;
 			item->problem = r.diagnostic;
 		}
-		if (generation != plugins::generation ())
+		if (stale ())
 			r.status = RP_E_GONE;
+		if (disk)
+		{
+			if (r.status == RP_E_GONE || r.status == RP_E_DENIED || !item->enabled)
+			{
+				set_status (r.diagnostic.empty () ? IDS_DIAG_GONE : IDS_REPORT_ERROR);
+				EndDialog (wnd, 0);
+				return;
+			}
+			EnableWindow (GetDlgItem (wnd, IDC_REPORT_HEX), TRUE);
+			EnableWindow (GetDlgItem (wnd, IDC_REPORT_JSON), view.visible ());
+			if (!r.status)
+			{
+				SYSTEMTIME now;
+				GetLocalTime (&now);
+				wchar_t stamp[32];
+				swprintf_s (stamp, L"  [%04u-%02u-%02u %02u:%02u:%02u]", now.wYear, now.wMonth,
+					now.wDay, now.wHour, now.wMinute, now.wSecond);
+				SetWindowTextW (wnd, (widen (title) + stamp).c_str ());
+			}
+		}
 		if (r.status)
 		{
-			auto message = r.status == RP_E_UNSUPPORTED ? res_str (IDS_REPORT_UNSUPPORTED)
+			auto message = r.status == RP_E_UNSUPPORTED ? res_str (disk ? IDS_DIAG_UNSUPPORTED : IDS_REPORT_UNSUPPORTED)
 				: res_str (IDS_REPORT_ERROR) + L" " + std::to_wstring (r.status);
 			message += L"\r\n" + widen (r.diagnostic.empty () ? job.error : r.diagnostic);
 			SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, message.c_str ());
@@ -254,11 +302,11 @@ INT_PTR CALLBACK inspect_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		s = (session *) lp;
 		SetWindowLongPtrW (wnd, DWLP_USER, lp);
 		active = wnd;
-		SetWindowTextW (wnd, (res_str (IDS_INSPECT) + L" - " + widen (s->title)).c_str ());
+		SetWindowTextW (wnd, (res_str (s->disk ? IDS_DIAGNOSE : IDS_INSPECT) + L" - " + widen (s->title)).c_str ());
 		SetDlgItemTextW (wnd, IDCANCEL, res_str (IDS_BTN_CANCEL).c_str ());
 		SetDlgItemTextW (wnd, IDC_REPORT_COPY, res_str (IDS_MAP_COPY).c_str ());
 		SetDlgItemTextW (wnd, IDC_REPORT_JSON, res_str (IDS_REPORT_JSON).c_str ());
-		SetDlgItemTextW (wnd, IDC_REPORT_HEX, res_str (IDS_MENU_HEX).c_str ());
+		SetDlgItemTextW (wnd, IDC_REPORT_HEX, res_str (s->disk ? IDS_BTN_REFRESH : IDS_MENU_HEX).c_str ());
 		SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, L"...");
 		if (!SetTimer (wnd, 1, 75, nullptr))
 			EndDialog (wnd, 0);
@@ -270,7 +318,7 @@ INT_PTR CALLBACK inspect_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 	   to unwind before releasing this session or its owner. */
 	if ((msg == WM_CLOSE || msg == WM_TIMER || msg == WM_COMMAND) && !IsWindowEnabled (wnd))
 	{
-		if (msg != WM_COMMAND && (exit_requested || s->generation != plugins::generation ()))
+		if (msg != WM_COMMAND && (exit_requested || s->stale ()))
 		{
 			HWND popup = GetWindow (wnd, GW_ENABLEDPOPUP);
 			if (popup && popup != wnd)
@@ -278,7 +326,7 @@ INT_PTR CALLBACK inspect_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		}
 		return TRUE;
 	}
-	if (msg == WM_TIMER && !s->job.cancelled && (exit_requested || s->generation != plugins::generation ()))
+	if (msg == WM_TIMER && !s->job.cancelled && (exit_requested || s->stale ()))
 		msg = WM_CLOSE;
 	if (msg == WM_CLOSE || (msg == WM_COMMAND && LOWORD (wp) == IDCANCEL))
 	{
@@ -316,6 +364,13 @@ INT_PTR CALLBACK inspect_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 	}
 	try
 	{
+		if (s->disk && msg == WM_COMMAND && (s->pending.valid () || s->stale ()))
+			return TRUE;
+		if (s->disk && msg == WM_COMMAND && LOWORD (wp) == IDC_REPORT_HEX)
+		{
+			s->refresh (wnd);
+			return TRUE;
+		}
 		if (msg == WM_NOTIFY)
 			return s->view.notify ((NMHDR *) lp);
 		if (msg == WM_COMMAND && IsWindowEnabled (wnd))
@@ -370,6 +425,8 @@ void plugins_stop ()
 	loaded.clear ();
 	choices.clear ();
 	viewers.clear ();
+	diagnostics.clear ();
+	menu_disk.reset ();
 	packages.clear ();
 	shell_enabled = false;
 	plugins::finish_web_cleanup ();
@@ -441,6 +498,62 @@ void append_plugin_menus (HMENU menu, const std::string &name)
 		AppendMenuW (menu, MF_STRING | (enabled ? 0u : MF_GRAYED), IDM_SHELL_PREVIEW,
 			res_str (IDS_SHELL_PREVIEW).c_str ());
 	}
+}
+
+void append_device_menu (HMENU menu, const backend_diskent &disk)
+{
+	diagnostics.clear ();
+	menu_disk = plugins::select_disk (disk);
+	if (!menu_disk)
+		return;
+	for (auto &p : packages)
+		if (p.enabled && plugins::direct_package (p.info))
+			diagnostics.push_back ({ &p, &p.info.handlers.front (), true });
+	if (diagnostics.empty ())
+		return;
+	HMENU popup = CreatePopupMenu ();
+	UINT id = IDM_DEVICE_BASE;
+	for (auto &c : diagnostics)
+		AppendMenuW (popup, MF_STRING, id++, widen (c.entry->name).c_str ());
+	AppendMenuW (menu, MF_POPUP, (UINT_PTR) popup, res_str (IDS_DIAGNOSE).c_str ());
+}
+
+void open_diagnostic (int command)
+{
+	size_t i = command - IDM_DEVICE_BASE;
+	if (modal_open () || active || !menu_disk || i >= diagnostics.size ())
+		return;
+	auto c = diagnostics[i];
+	modal_scope hold;
+	session s {};
+	s.disk = std::move (menu_disk);
+	s.item = c.item;
+	s.tool = c.entry;
+	s.title = c.entry->name + " - hd" + std::to_string (s.disk->number);
+	s.generation = s.disk->generation;
+	if (s.stale ())
+		return;
+	try
+	{
+		if (std::find (loaded.begin (), loaded.end (), c.item) == loaded.end ())
+			loaded.push_back (c.item);
+		s.pending = plugins::diagnose (*c.item, *c.entry, &s.job, s.disk, RP_DIAG_OPEN);
+		dialog_box (IDD_INSPECT, g_main, inspect_proc, (LPARAM) &s);
+	}
+	catch (const std::exception &e)
+	{
+		msg_box (g_main, widen (e.what ()).c_str (), res_str (IDS_DIAGNOSE).c_str (), MB_ICONERROR);
+	}
+	active = nullptr;
+	if (s.pending.valid ())
+	{
+		s.job.cancelled = true;
+		s.pending.wait ();
+	}
+	if (std::exchange (exit_requested, false))
+		PostMessageW (g_main, WM_CLOSE, 0, 0);
+	else if (!plugins::current (*s.disk))
+		set_status (IDS_DIAG_GONE);
 }
 
 /* Return the exit request to the outermost modal owner. */

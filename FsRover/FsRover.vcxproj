@@ -192,6 +192,7 @@
     <ClCompile Include="..\common\plugin\report.cpp" />
     <ClCompile Include="plugindlg.cpp" />
     <ClCompile Include="pluginreport.cpp" />
+    <ClCompile Include="plugindevice.cpp" />
     <ClCompile Include="pluginhost.cpp">
       <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
@@ -252,6 +253,7 @@
     <ClInclude Include="..\common\plugin\manifest.h" />
     <ClInclude Include="..\common\plugin\report.h" />
     <ClInclude Include="cng_hash.h" />
+    <ClInclude Include="plugindevice.h" />
     <ClInclude Include="pluginhost.h" />
     <ClInclude Include="pluginreport.h" />
     <ClInclude Include="pluginworker.h" />
@@ -359,6 +361,20 @@
   </ImportGroup>
   <!-- Only explicitly referenced release packages can enter the compiled table.
        Never enumerate the (possibly shared) deployment directory. -->
+  <!-- Opt-in until protocol and distribution validation is complete. -->
+  <Target Name="BuildSmartPlugin" BeforeTargets="HashBundledPlugins"
+          Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'=='1' and '$(FSROVER_BUNDLE_SMART)'=='1'">
+    <MSBuild Projects="..\plugins\smart\smart.vcxproj" Targets="Build"
+             RemoveProperties="CurrentSolutionConfigurationContents;BuildingSolutionFile;SolutionDir;SolutionPath"
+             Properties="Configuration=Release;Platform=$(Platform);BuildProjectReferences=true" />
+    <ItemGroup>
+      <SmartFile Include="$(ProjectDir)..\build\$(Platform)\p50\plugins\smart\plugin.json;$(ProjectDir)..\build\$(Platform)\p50\plugins\smart\smart.dll" />
+      <BundledFile Include="@(SmartFile)"><Package>smart</Package></BundledFile>
+    </ItemGroup>
+    <Copy SourceFiles="@(SmartFile)" DestinationFolder="$(OutDir)plugins\smart\">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
   <Target Name="HashBundledPlugins" BeforeTargets="ClCompile" DependsOnTargets="ResolveProjectReferences">
     <ItemGroup>
       <BundledFile Include="$(OutDir)plugins\%(ProjectReference.BundledPlugin)\plugin.json;$(OutDir)plugins\%(ProjectReference.BundledPlugin)\%(ProjectReference.BundledPlugin).dll"

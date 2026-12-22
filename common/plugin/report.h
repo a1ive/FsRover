@@ -27,12 +27,15 @@ struct record
 
 std::string display (const cell &value);
 extern const rp_report_api reports;
+/* Odd tokens resolve only inside the issuing DeviceTool call. */
+inline thread_local rp_report report_token, report_target;
 }
 
 struct rp_report_impl
 {
 	std::vector<plugins::record> records;
 	uint64_t size = RP_UNKNOWN;
+	bool device = false;
 	rp_status error = RP_OK;
 	unsigned depth = 0, columns = 0;
 	size_t remaining = 16 * 1024 * 1024, count = 0;

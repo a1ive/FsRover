@@ -23,6 +23,7 @@
 
 #include "backend.h"
 #include "pluginstream.h"
+#include "plugindevice.h"
 #include "../common/filemap_format.h"
 
 #include "cng_hash.h"
@@ -238,6 +239,8 @@ enum_disk_hook (const struct rover_disk_info *info, void *data)
 	d.name = info->name;
 	d.is_partition = info->is_partition != 0;
 	d.dev_id = info->dev_id;
+	d.disk_generation = plugins::generation ();
+	d.disk_object = plugins::disk_object (d);
 	d.size = info->size;
 	d.fs = info->fs ? info->fs : "";
 	d.label = info->label ? info->label : "";

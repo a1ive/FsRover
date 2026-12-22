@@ -118,6 +118,7 @@ cell convert (rp_report r, const rp_value *v)
 		out.real = v->as.f64;
 		break;
 	case RP_RANGE:
+		check (!r->device);
 		out.number = v->as.range.offset;
 		out.length = v->as.range.length;
 		check (out.number <= r->size && out.length <= r->size - out.number);
@@ -130,8 +131,10 @@ cell convert (rp_report r, const rp_value *v)
 
 /* Latch the first failure even when a module ignores a failed write. */
 template<class Fn>
-rp_status emit (rp_report r, Fn fn) noexcept
+rp_status emit (rp_report &r, Fn fn) noexcept
 {
+	if (reinterpret_cast<uintptr_t> (r) & 1)
+		r = r == report_token ? report_target : nullptr;
 	if (!r)
 		return RP_E_INVALID;
 	if (!r->error)

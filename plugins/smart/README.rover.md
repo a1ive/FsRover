@@ -40,8 +40,9 @@ and patched headers before the upstream include directory.
 | [0003](patches/0003-drivedb-version.patch) | Apply the upstream generated VERSION entry to `drivedb/drivedb.h`. The table itself comes from the pinned checkout. |
 
 The archive still includes generic device factories and RAID transports.
-P5.0 only registers a descriptor. It opens no devices and approves no
-transport or command for later use.
+Through P5.1 the module only registers a descriptor. It opens no devices
+and approves no transport or command for later use. Windows keeps ABI 1.0.
+Linux requires the ABI 1.2 block device locator for future health queries.
 
 ## Refreshing the pin
 

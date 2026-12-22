@@ -29,6 +29,8 @@
 #include <commctrl.h>
 #include <shellapi.h>
 #include <dbt.h>
+#include <winioctl.h>
+#include "plugindevice.h"
 #include <shlobj.h>
 #include <uxtheme.h>
 #include <wchar.h>
@@ -442,6 +444,7 @@ layout (HWND wnd)
 LRESULT CALLBACK
 main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+	static HDEVNOTIFY disks;
 	if (g_tray.handle_message (msg, lp))
 		return 0;
 
@@ -459,6 +462,14 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 			return -1;
 		}
 		plugins_start ();
+		if (plugins::devices_allowed ())
+		{
+			DEV_BROADCAST_DEVICEINTERFACE_W filter {};
+			filter.dbcc_size = sizeof (filter);
+			filter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+			filter.dbcc_classguid = GUID_DEVINTERFACE_DISK;
+			disks = RegisterDeviceNotificationW (wnd, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
+		}
 		dokanfs_init (wnd);
 		g_tray.add (wnd, do_dokan_unmount);
 		enable_file_drop (wnd);
@@ -631,6 +642,8 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		return 0;
 	case WM_DESTROY:
 		g_tray.remove ();
+		if (disks)
+			UnregisterDeviceNotification (disks);
 		plugins_stop ();
 		dokanfs_shutdown ();
 #if FSROVER_ENABLE_ADMIN_FEATURES

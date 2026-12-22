@@ -1718,6 +1718,25 @@ the counters the drive keeps, and every S.M.A.R.T. attribute it exposes with the
 values behind it. **Refresh** re-reads the drive; **HEX** shows raw values in
 hexadecimal.
 
+### Experimental Diagnostics menu
+
+Developer builds with the SMART DeviceTool package have a separate
+**Diagnostics → SMART** command. In an elevated session, open **Settings →
+Plugins**, check SMART and confirm both the plugin and direct disk access.
+Both approvals expire when the program closes. The host checks the bundled
+package against this build. Image-only sessions and `--no-plugins` disable
+this command.
+
+Right-click a whole physical disk in the tree. The host checks its identity
+before and after each request. **Refresh** is unavailable while a request
+is running. A failed refresh can leave the last successful report and its
+timestamp visible. If the device changes, refresh the tree and select it
+again. Closing a pending report requests cancellation and waits for the
+current call to return.
+
+The current experimental SMART module reports **Device not supported**.
+It does not issue health commands or fall back to libcdi.
+
 ### Requirements
 
 - **libcdi**, a DLL build of

@@ -8,18 +8,6 @@ namespace plugins
 {
 namespace
 {
-/* Fail closed on exhaustion, including in 32-bit processes. Never reuse
-   the address of a stack task as the identity of a viewer callback. */
-rp_job next_token ()
-{
-	static std::atomic<uintptr_t> next { 1 };
-	auto id = next.load ();
-	while (id != UINTPTR_MAX)
-		if (next.compare_exchange_weak (id, id + 2))
-			return reinterpret_cast<rp_job> (id);
-	return nullptr;
-}
-
 std::mutex registry_lock;
 std::vector<std::weak_ptr<viewer_state>> sessions;
 

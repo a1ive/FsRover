@@ -101,6 +101,7 @@ constexpr int IDM_PLAINMOUNT = 16;
 constexpr int IDM_SMART = 17;
 #endif
 constexpr int IDM_LOST_SCAN = 18;
+constexpr int IDM_DEVICE_BASE = 100; // separate tree menu
 constexpr int IDM_INSPECT_BASE = 100;
 constexpr int IDM_WEB_BASE = IDM_INSPECT_BASE + 256 * 64;
 constexpr int IDM_SHELL_PREVIEW = IDM_WEB_BASE + 256 * 64;
@@ -124,6 +125,8 @@ void plugins_removed ();
 void plugins_request_exit ();
 void show_plugins ();
 void open_plugin (int command, const std::string &path);
+void append_device_menu (HMENU menu, const backend_diskent &disk);
+void open_diagnostic (int command);
 void append_plugin_menus (HMENU menu, const std::string &name);
 
 /* main.cpp */
