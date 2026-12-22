@@ -23,8 +23,8 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   Choose **Inspect** from a file’s context menu or properties to measure Shannon
   entropy, examine PE headers, sections and data directories, or read photo
   metadata in JPEG, TIFF, PNG and WebP. Copy rows, export JSON or follow a
-  file range to the hex viewer. When running as administrator, only the three
-  bundled Inspectors are eligible. Their manifests and DLLs must match the
+  file range to the hex viewer. When running as administrator, only bundled
+  Inspectors and Web Viewers are eligible. Their manifests and DLLs must match the
   SHA-256 hashes built into `FsRover.exe`. Start with `--no-plugins` to skip discovery.
   See [plugin setup](FsRover/help.md#inspector-plugins)
   and the [ABI design and roadmap](plugin.md).
@@ -32,14 +32,15 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   on Windows x64. Enable [PDF](plugins/pdf/pdf.c) in **Settings → Plugins**,
   then right-click a file and choose **Open with → PDF Viewer**.
   [Web Viewer plugins](FsRover/help.md#web-viewer-plugins) require a compatible
-  WebView2 Runtime and a non-elevated session.
+  WebView2 Runtime.
 - Read static EPUB books in images and archives on Windows. Enable
   [EPUB](plugins/epub/) in **Settings → Plugins** and choose **Open with →
   EPUB Viewer**. Use the contents list or follow chapter links. The plugin
-  requires WebView2 and ordinary permissions. Encrypted books are unsupported.
+  requires WebView2. Encrypted books are unsupported.
 - Use [System preview](FsRover/help.md#system-preview) on Windows to pass a
-  read-only stream to an installed preview handler. Enable it for the session
-  under **Settings → Plugins**. For RTF you can select **Windows RTF Previewer**
+  read-only stream to an installed preview handler. Run without elevation
+  and enable it for the session under **Settings → Plugins**. For RTF you
+  can select **Windows RTF Previewer**
   even when Word is the default. For path-only handlers, you can separately
   approve access through an existing read-only WinFsp or Dokan mount.
   The handler can then read other files on that drive.

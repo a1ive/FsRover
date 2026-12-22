@@ -1804,8 +1804,11 @@ limit. Reopen the book to start a new session.
 
 The host requires a compatible Microsoft Edge WebView2 Evergreen Runtime.
 FsRover does not install it. If the Runtime is missing, the preview menu
-is disabled. The feature is unavailable when running as administrator,
-with `--no-plugins`, or on physical and decrypted devices.
+is disabled. Web preview is unavailable with `--no-plugins` or on physical
+and decrypted devices. When running as administrator, only the bundled
+viewers verified against this build are eligible. Prefer an ordinary
+session for reading documents. System preview remains disabled when
+running as administrator.
 
 The host serves read-only resources from the image. It disables scripts,
 downloads, external navigation and permission requests. Each preview uses
@@ -1921,7 +1924,8 @@ crash the application. Start FsRover from a fixed local drive outside the
 temporary folder to use this feature.
 
 **Running as administrator** still requires you to enable each plugin for
-the session. Only the bundled Entropy, PE and EXIF packages are eligible.
+the session. Eligible packages are the bundled Entropy, PE and EXIF
+Inspectors, EPUB Viewer and, on x64, PDF Viewer.
 FsRover checks the SHA-256 hashes of `plugin.json` and the DLL against
 values built into this copy of `FsRover.exe`. Keep the original package
 directory names and do not add private DLLs. If verification fails, restore

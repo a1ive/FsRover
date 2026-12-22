@@ -142,7 +142,7 @@ std::set<std::wstring> libraries (const std::wstring &dir)
 	return names;
 }
 
-/* Shipped inspectors are self-contained. Never add their directory to
+/* Shipped plugins are self-contained. Never add their directory to
    the dependency search path, even after checking the current DLL set. */
 void verify_dll (const std::wstring &dir, const std::wstring &name, HANDLE file)
 {
@@ -247,8 +247,6 @@ std::vector<package> discover (const std::wstring &root)
 				p.info = parse_manifest (p.json);
 				if (p.info.target != target)
 					p.problem = "Wrong target architecture";
-				else if (restricted && (p.info.capabilities & RP_CAP_WEB_VIEWER))
-					p.problem = "Web preview unavailable when elevated";
 				else if (!(p.info.capabilities & (RP_CAP_INSPECTOR | RP_CAP_WEB_VIEWER)))
 					p.problem = "No supported handler";
 				else
@@ -538,7 +536,10 @@ bool preview_source (const std::string &path)
 
 plugin_worker &web_document::lane (const package &p, const handler &h, const std::string &path)
 {
-	if (!p.enabled || !p.worker || h.kind != RP_WEB_VIEWER || bundled_only () || !preview_source (path))
+	/* Only a module verified under the current token policy may supply
+	   resources. Recheck even if this session has loaded the DLL before. */
+	if (!p.enabled || !p.worker || h.kind != RP_WEB_VIEWER || !preview_source (path)
+		|| p.worker->restricted != bundled_only ())
 		throw std::invalid_argument ("Web preview disabled");
 	return p.worker->worker;
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "backend.h"
 #include "pluginhost.h"
+#include "webview.h"
 #include "strconv.h"
 #include <rover.h>
 #include <cstdio>
@@ -11,12 +12,12 @@
 #ifdef TEST_TOKEN
 /* Compile the loader unchanged except for its process token query. Neither
    the Release loader nor the real elevation probe has a policy override. */
-static bool token_error;
+static bool token_error, ordinary;
 static BOOL test_query (HANDLE, TOKEN_INFORMATION_CLASS kind, void *data, DWORD size, DWORD *length)
 {
 	CHECK (kind == TokenElevation && size == sizeof (TOKEN_ELEVATION));
 	*length = size;
-	static_cast<TOKEN_ELEVATION *> (data)->TokenIsElevated = 1;
+	static_cast<TOKEN_ELEVATION *> (data)->TokenIsElevated = !ordinary;
 	return !token_error;
 }
 #define GetTokenInformation test_query
@@ -53,6 +54,39 @@ static void check_changes (const std::wstring &root)
 }
 #endif
 
+static void check_viewer (package &p, const handler &h)
+{
+	const bool pdf = p.info.module == "pdf.dll";
+	CHECK (pdf || p.info.module == "epub.dll");
+	const char *path = pdf ? "(img0)/test.pdf" : "(img0)/test.epub";
+#ifdef TEST_TOKEN
+	/* A cached provider must not outlive the policy it was verified under. */
+	for (int i = 0; i < 2; ++i)
+	{
+		token_error = i == 0;
+		ordinary = i == 1;
+		try
+		{
+			web_document denied (p, h, path, generation ());
+			CHECK (false);
+		}
+		catch (const std::runtime_error &) { CHECK (token_error); }
+		catch (const std::invalid_argument &) { CHECK (ordinary); }
+	}
+	token_error = ordinary = false;
+#endif
+	web_document doc (p, h, path, generation ());
+	auto status = doc.session.open ().get ();
+	if (status)
+		fprintf (stderr, "%s open %d %s\n", path, status, doc.session.stats ().diagnostic.c_str ());
+	CHECK (status == RP_OK);
+	auto entry = std::make_shared<web_info> ();
+	CHECK (!doc.entry (entry).get () && !doc.lookup (entry).get ());
+	CHECK (entry->mime == (pdf ? "application/pdf" : "application/xhtml+xml"));
+	CHECK (entry->resource.size && !doc.session.close ().get ());
+	printf ("PASS verified %s entry %s\n", p.info.id.c_str (), entry->path.c_str ());
+}
+
 int wmain (int argc, wchar_t **argv)
 {
 	CHECK (argc == 2);
@@ -67,10 +101,11 @@ int wmain (int argc, wchar_t **argv)
 #endif
 	std::wstring base = std::wstring (argv[1]) + L"\\";
 	check_rejected (base + L"foreign", "bundled plugin");
-	check_rejected (base + L"web", "bundled plugin");
-	check_rejected (base + L"book", "bundled plugin");
+	CHECK (!preview_allowed ());
+	check_rejected (base + L"changed-pdf", "DLL SHA-256");
+	check_rejected (base + L"changed-epub", "manifest SHA-256");
 	CHECK (!GetModuleHandleW (L"pdf.dll") && !GetModuleHandleW (L"epub.dll"));
-	puts ("PASS elevated session rejects the bundled PDF and EPUB providers before loading");
+	puts ("PASS Shell disabled and modified PDF and EPUB packages rejected");
 	check_rejected (base + L"manifest", "manifest SHA-256");
 	check_rejected (base + L"image", "DLL SHA-256");
 	check_rejected (base + L"extra", "Unexpected");
@@ -100,13 +135,19 @@ int wmain (int argc, wchar_t **argv)
 	auto archive = narrow (base + L"sample.tar");
 	CHECK (backend_call ([&] { CHECK (!rover_winfile_add ("img0", archive.c_str (), 0)); }));
 	auto list = discover (base + L"plugins");
-	CHECK (list.size () == 3);
-	unsigned count = 0;
+	CHECK (list.size () == 5);
+	unsigned count = 0, viewers = 0;
 	for (auto &p : list)
 	{
 		CHECK (p.problem.empty () && !p.enabled && enable (p, "en-US"));
 		for (auto &h : p.info.handlers)
 		{
+			if (h.kind == RP_WEB_VIEWER)
+			{
+				check_viewer (p, h);
+				++viewers;
+				continue;
+			}
 			rp_job_impl job;
 			auto path = p.info.module == "exif.dll" ? "(img0)/test.tif" : "(img0)/test.exe";
 			auto r = inspect (p, h, &job, path, generation ()).get ();
@@ -117,7 +158,7 @@ int wmain (int argc, wchar_t **argv)
 			++count;
 		}
 	}
-	CHECK (count == 4);
+	CHECK (count == 4 && viewers == 2);
 	list.clear ();
 	CHECK (backend_call ([] { CHECK (!rover_winfile_del ("img0")); }));
 	CHECK (backend_stop ());

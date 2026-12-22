@@ -26,17 +26,22 @@ The test-only DLL reads `P1_CASE` for fault injection. Do not ship it.
 ## Bundled plugins and elevation
 
 Run `python tests/plugin/trust.py` from the same non-elevated developer
-prompt. It checks the six packaged digests in the Release executable, creates
+prompt. It checks the ten packaged digests in the Release executable, creates
 isolated fixtures under `build/plugin-trust/` and builds two probes. The
 simulation compiles the loader with a test token query. It exercises token
 failure, changed manifest and DLL bytes, a renamed package, changes between
 discovery and approval, directory and DLL pinning, and an extra DLL before
-discovery or first use. All four shipped handlers must produce reports.
+discovery or first use. All four Inspector handlers must produce reports.
+Both Web Viewers must reject a token query failure or changed token policy,
+then open their respective fixtures and resolve the entry resource. The PDF
+fixture contains only a version header. This tests plugin access without
+starting WebView2. Also check that Shell preview stays disabled.
 
 For the native check, run the printed command in an elevated PowerShell
 window. This probe links the unmodified Release objects, requires an elevated
 token and reads the test TAR with physical disk discovery disabled. It checks
-the four rejection fixtures and runs all four handlers.
+six rejection fixtures, including a modified PDF DLL and EPUB manifest,
+and runs the same Inspector and Viewer checks with the actual token.
 
 For an elevated GUI check, extract the release to a separate local directory
 outside the temporary folder. Start with `--file` and the generated
@@ -49,6 +54,13 @@ prompt and verify the box stays clear. Enable it with Space, reopen the dialog
 and verify the check persists. Clear it with the mouse and confirm the command
 disappears from the file menu.
 Repeat with `--no-plugins` and verify the settings entry is absent.
+
+With a compatible WebView2 Runtime, repeat with the P4.3 and P4.4 test
+archives containing complete documents. Check that the bundled EPUB and
+(x64 only) PDF rows have names, IDs, versions and unchecked boxes. Verify
+that the system preview checkbox is disabled. Enable each Viewer and use
+**Open with** to confirm and view a PDF page and an EPUB chapter. Restart
+and check that both packages return to their unchecked state.
 
 ## GUI smoke test
 
@@ -295,7 +307,7 @@ session, stream and backend. It verifies format rejection, a renamed PDF,
 the 16 MiB boundary, a single resource, random and full reads against the
 original bytes, revocation, repeated close and reusing the same image and
 member names with different contents. Run `trust.py` for the elevated token
-simulation, including rejection of this exact PDF package.
+simulation, including approval of the bundled PDF and rejection of a changed DLL.
 
 The second command requires an unobscured 860 × 900 desktop and an installed
 WebView2 Runtime. It runs the production STA code inside a test window,

@@ -7,6 +7,7 @@ import struct
 import subprocess
 import tarfile
 import tempfile
+import zipfile
 
 from run import BUILD, ROOT, compile_host
 
@@ -16,7 +17,7 @@ OUT.mkdir(exist_ok=True)
 
 def fixtures(base):
     exe = (BUILD / "FsRover.exe").read_bytes()
-    for name in ("entropy", "pe", "exif"):
+    for name in ("entropy", "pe", "exif", "pdf", "epub"):
         package = base / "plugins" / name
         package.mkdir(parents=True)
         for file in (name + ".dll", "plugin.json"):
@@ -30,14 +31,29 @@ def fixtures(base):
         with (base / file).open("ab") as out:
             out.write(b" ")
     shutil.copyfile(base / "plugins/entropy/entropy.dll", base / "extra/entropy/private.dll")
-    shutil.copytree(BUILD / "plugins/pdf", base / "web/pdf")
-    shutil.copytree(BUILD / "plugins/epub", base / "book/epub")
+    for name, file in (("pdf", "pdf.dll"), ("epub", "plugin.json")):
+        package = base / ("changed-" + name) / name
+        shutil.copytree(base / "plugins" / name, package)
+        with (package / file).open("ab") as out:
+            out.write(b" ")
+    book = io.BytesIO()
+    with zipfile.ZipFile(book, "w") as epub:
+        epub.writestr("mimetype", "application/epub+zip")
+        epub.writestr("META-INF/container.xml",
+                      '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                      '<rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/>'
+                      '</rootfiles></container>')
+        epub.writestr("book.opf", '<package xmlns="http://www.idpf.org/2007/opf"><manifest>'
+                      '<item id="p" href="page.xhtml" media-type="application/xhtml+xml"/>'
+                      '</manifest><spine><itemref idref="p"/></spine></package>')
+        epub.writestr("page.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body>Test</body></html>')
     with tarfile.open(base / "sample.tar", "w") as archive:
         archive.add(BUILD / "CliRover.exe", arcname="test.exe")
         data = struct.pack("<2sHIHHHIII", b"II", 42, 8, 1, 0x112, 3, 1, 6, 0)
-        entry = tarfile.TarInfo("test.tif")
-        entry.size = len(data)
-        archive.addfile(entry, io.BytesIO(data))
+        for name, content in (("test.tif", data), ("test.pdf", b"%PDF-1.7\n"), ("test.epub", book.getvalue())):
+            entry = tarfile.TarInfo(name)
+            entry.size = len(content)
+            archive.addfile(entry, io.BytesIO(content))
 
 
 if __name__ == "__main__":

@@ -314,16 +314,17 @@
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <BundledPlugin>exif</BundledPlugin>
     </ProjectReference>
-    <!-- Web providers are never in the elevated Inspector allowlist. -->
     <ProjectReference Include="..\plugins\epub\epub.vcxproj">
       <Project>{249F285B-F386-426A-883B-AB49CB7C9B48}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <BundledPlugin>epub</BundledPlugin>
     </ProjectReference>
     <ProjectReference Include="..\plugins\pdf\pdf.vcxproj" Condition="'$(Platform)'=='x64'">
       <Project>{BC5E0687-8C37-4725-8906-C83001C1A7AC}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <BundledPlugin>pdf</BundledPlugin>
     </ProjectReference>
     <ProjectReference Include="..\grub\grub.vcxproj">
       <Project>{430bee0d-4066-42b9-bbc8-5fff43a75ad3}</Project>

@@ -27,6 +27,7 @@ struct package
 
 /* The GUI owns the registry. Workers receive immutable descriptors. */
 std::vector<package> discover (const std::wstring &root);
+/* Shell handlers are external to the bundled plugin trust policy. */
 bool preview_allowed () noexcept;
 bool preview_source (const std::string &path);
 bool enable (package &item, const std::string &locale);
