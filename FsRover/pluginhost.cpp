@@ -232,9 +232,11 @@ bool direct_package (const manifest &m)
 {
 	// The bundled digest pins the bytes. Allow direct I/O only for a
 	// separately reviewed, single-purpose package, never by capability alone.
-	return m.id == "org.fsrover.smart" && m.module == "smart.dll"
-		&& m.handlers.size () == 1 && m.handlers[0].kind == RP_DEVICE_TOOL
-		&& m.handlers[0].id == "health";
+	if (m.handlers.size () != 1 || m.handlers[0].kind != RP_DEVICE_TOOL)
+		return false;
+	auto &id = m.handlers[0].id;
+	return (m.id == "org.fsrover.smart" && m.module == "smart.dll" && id == "health")
+		|| (m.id == "org.fsrover.flashid" && m.module == "flashid.dll" && id == "identify");
 }
 
 std::vector<package> discover (const std::wstring &root)
@@ -526,12 +528,8 @@ public:
 						return RP_E_DENIED;
 					return job->cancelled ? RP_E_CANCELLED : RP_OK;
 				};
-				r.status = check ();
-				if (!r.status)
-					r.status = verify_disk (*disk);
 				const rp_handler *h = nullptr;
-				if (!r.status)
-					r.status = check ();
+				r.status = check ();
 				if (!r.status)
 					r.status = prepare (entry, h);
 				if (!r.status)
@@ -691,7 +689,31 @@ std::future<result> diagnose (package &item, const handler &h, rp_job job,
 		|| !disk || !current (*disk) || !job || h.kind != RP_DEVICE_TOOL
 		|| (action != RP_DIAG_OPEN && action != RP_DIAG_REFRESH))
 		throw std::invalid_argument ("DeviceTool unavailable");
-	return item.worker->diagnose (h, job, disk, action);
+	// Do not queue a conflict behind a blocked call, even in the same
+	// module. Metadata I/O also stays off the GUI and GRUB threads.
+	auto access = std::make_unique<diagnostic> ();
+	if (!access->reserve (disk->number))
+	{
+		std::promise<result> busy;
+		busy.set_value ({ RP_E_BUSY, {}, {} });
+		return busy.get_future ();
+	}
+	return std::async (std::launch::async, [owner = item.worker, h, job, disk, action,
+		reservation = std::move (access)] () mutable -> result
+	{
+		// Destroy before making the future ready, even if the GUI has
+		// not yet collected the result.
+		auto lease = std::move (reservation);
+		try
+		{
+			if (job->cancelled)
+				return { RP_E_CANCELLED, {}, {} };
+			if (auto status = bind_disk (*lease, *disk))
+				return { status, {}, {} };
+			return owner->diagnose (h, job, disk, action).get ();
+		}
+		catch (...) { return { RP_E_INTERNAL, {}, {} }; }
+	});
 }
 
 bool enable (package &item, const std::string &locale, bool approve_device)

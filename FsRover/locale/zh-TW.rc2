@@ -154,6 +154,7 @@ BEGIN
 	IDS_SHELL_GONE	"來源已失效，已停止預覽。"
 	IDS_SHELL_TIMEOUT	"處理常式沒有回應，已停止預覽。"
 	IDS_SHELL_UNKNOWN	"未驗證發行者"
+	IDS_DIAG_BUSY	"裝置忙碌中，請稍後再試。"
 	IDS_DIAG_GONE	"裝置已變更或無法使用。請重新整理裝置樹並重新選取磁碟。"
 	IDS_DIAGNOSE	"診斷"
 	IDS_DIAG_TRUST	"允許此外掛程式在本次工作階段直接存取實體磁碟嗎？"

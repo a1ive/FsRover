@@ -3,6 +3,7 @@
 #include "pluginhost.h"
 #include "resource.h"
 #include <winioctl.h>
+#include <ntddscsi.h>
 #include <cstdio>
 #include <rover.h>
 
@@ -28,14 +29,16 @@ static BOOL token_query (HANDLE, TOKEN_INFORMATION_CLASS kind, void *p, DWORD n,
 
 static DWORD mapping (const wchar_t *name, wchar_t *out, DWORD n)
 {
-	CHECK (!wcscmp (name, L"PhysicalDrive7"));
-	wcscpy_s (out, n, L"disk7");
+	CHECK (!wcscmp (name, L"PhysicalDrive7") || !wcscmp (name, L"PhysicalDrive8"));
+	wcscpy_s (out, n, name[13] == L'7' ? L"disk7" : L"disk8");
 	return 6;
 }
 
+static thread_local DWORD physical_id;
 static HANDLE open_disk (const wchar_t *name, DWORD mask, DWORD, void *, DWORD, DWORD, void *)
 {
-	CHECK (!wcscmp (name, L"\\\\.\\PhysicalDrive7") && !mask);
+	CHECK ((!wcscmp (name, L"\\\\.\\PhysicalDrive7") || !wcscmp (name, L"\\\\.\\PhysicalDrive8")) && !mask);
+	physical_id = name[17] == L'7' ? 7 : 8;
 	++opens;
 	if (denied_open)
 	{
@@ -47,13 +50,19 @@ static HANDLE open_disk (const wchar_t *name, DWORD mask, DWORD, void *, DWORD, 
 
 static BOOL control (HANDLE, DWORD code, void *request, DWORD, void *data, DWORD n, DWORD *got, void *)
 {
-	if (code == IOCTL_STORAGE_GET_DEVICE_NUMBER_EX)
+	if (code == IOCTL_SCSI_GET_ADDRESS)
+	{
+		auto a = static_cast<SCSI_ADDRESS *> (data);
+		a->Length = *got = sizeof (*a);
+		a->PortNumber = 3;
+	}
+	else if (code == IOCTL_STORAGE_GET_DEVICE_NUMBER_EX)
 	{
 		auto p = static_cast<STORAGE_DEVICE_NUMBER_EX *> (data);
 		p->Size = *got = n;
 		p->DeviceType = FILE_DEVICE_DISK;
-		p->DeviceNumber = 7;
-		p->DeviceGuid.Data1 = instance;
+		p->DeviceNumber = physical_id;
+		p->DeviceGuid.Data1 = instance + (physical_id == 8 ? 100 : 0);
 	}
 	else
 	{
@@ -310,6 +319,10 @@ static void failures (const std::wstring &base, backend_diskent &d)
 	opens = 0;
 }
 
+#if defined(TEST_FLASHID) && FSROVER_ENABLE_ADMIN_FEATURES
+#include "../flashid/windows.h"
+#endif
+
 int wmain (int argc, wchar_t **)
 {
 	setvbuf (stdout, nullptr, _IONBF, 0);
@@ -358,6 +371,9 @@ int wmain (int argc, wchar_t **)
 		CHECK (!select_disk (d));
 	}
 	d.dev_id = BACKEND_DEV_WINDISK;
+#if defined(TEST_FLASHID) && FSROVER_ENABLE_ADMIN_FEATURES
+	flash_windows (path.substr (0, path.find_last_of (L'\\')), d);
+#endif
 	plugins_start ();
 	CHECK (packages.size () == 1 && packages[0].problem.empty ());
 	auto &p = packages[0];

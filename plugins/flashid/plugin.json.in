@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "org.fsrover.flashid",
+  "name": "SSD Flash ID",
+  "version": "0.1.0",
+  "target": "@FLASH_TARGET@",
+  "module": "@FLASH_MODULE@",
+  "abi": { "major": 1, "min_minor": @FLASH_MINOR@ },
+  "handlers": [
+    { "id": "identify", "name": "SSD Flash ID", "kind": "device_tool", "device_kinds": ["physical"] }
+  ]
+}

@@ -285,6 +285,7 @@ struct session
 		if (r.status)
 		{
 			auto message = r.status == RP_E_UNSUPPORTED ? res_str (disk ? IDS_DIAG_UNSUPPORTED : IDS_REPORT_UNSUPPORTED)
+				: r.status == RP_E_BUSY && disk ? res_str (IDS_DIAG_BUSY)
 				: res_str (IDS_REPORT_ERROR) + L" " + std::to_wstring (r.status);
 			message += L"\r\n" + widen (r.diagnostic.empty () ? job.error : r.diagnostic);
 			SetDlgItemTextW (wnd, IDC_PLUGIN_DETAIL, message.c_str ());

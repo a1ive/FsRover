@@ -154,6 +154,7 @@ BEGIN
 	IDS_SHELL_GONE	"来源已失效，预览已停止。"
 	IDS_SHELL_TIMEOUT	"处理器无响应，预览已停止。"
 	IDS_SHELL_UNKNOWN	"未验证发布者"
+	IDS_DIAG_BUSY	"设备忙，请稍后重试。"
 	IDS_DIAG_GONE	"设备已更改或不可用。请刷新设备树并重新选择磁盘。"
 	IDS_DIAGNOSE	"诊断"
 	IDS_DIAG_TRUST	"允许此插件在本次会话中直接访问物理磁盘吗？"

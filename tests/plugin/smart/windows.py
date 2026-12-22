@@ -12,7 +12,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 BUILD = ROOT / "build/x64"
 ADMIN = "--admin-off" not in sys.argv
-OUT = ROOT / "build/p53" / ("gui" if ADMIN else "admin-off")
+FLASH = "--flashid" in sys.argv
+OUT = ROOT / ("build/p56" if FLASH else "build/p53") / ("gui" if ADMIN else "admin-off")
 PACKAGE = OUT / "plugins/smart"
 PACKAGE.mkdir(exist_ok=True, parents=True)
 SDK = ROOT / "packages/Microsoft.Web.WebView2.1.0.3650.58/build/native"
@@ -52,15 +53,28 @@ with tarfile.open(matrix / "sample.tar", "w") as tar:
     entry = tarfile.TarInfo("sample.bin")
     entry.size = 4096
     tar.addfile(entry, io.BytesIO(bytes(range(256)) * 16))
+trusted = [(PACKAGE, "smart.dll"), (entropy, "entropy.dll"), (noentry, "smart.dll")]
+if FLASH:
+    flags.append("/DTEST_FLASHID")
+    flash = matrix / "both/flashid"
+    flash.mkdir(parents=True)
+    shutil.copyfile(ROOT / "build/p56/x64/Release/flash_sim.dll", flash / "flashid.dll")
+    shutil.copyfile(ROOT / "build/p56/x64/plugins/flashid/plugin.json", flash / "plugin.json")
+    shutil.copytree(PACKAGE, matrix / "both/smart")
+    shutil.copytree(flash, matrix / "alone/flashid")
+    shutil.copytree(flash, matrix / "tamper/flashid")
+    with (matrix / "tamper/flashid/flashid.dll").open("ab") as f:
+        f.write(b"x")
+    trusted.append((flash, "flashid.dll"))
 with (OUT / "bundled_plugins.inc").open("w") as f:
-    for directory, module in ((PACKAGE, "smart.dll"), (entropy, "entropy.dll"), (noentry, "smart.dll")):
+    for directory, module in trusted:
         for file in (module, "plugin.json"):
             digest = hashlib.sha256((directory / file).read_bytes()).hexdigest()
             f.write(f'{{ L"{directory.name}", L"{file}", "{digest}" }},\n')
 run(*flags, f"/I{OUT}", HERE / "windows.cpp", BUILD / "FsRover/FsRover.res",
     "/Fedevice_test.exe", "/link", "/ltcg", "/subsystem:console",
     *(p for p in sorted((BUILD / "FsRover").glob("*.obj"))
-      if p.stem not in ("pluginhost", "plugindevice", "plugindlg")),
+      if p.stem not in ("pluginhost", "plugindevice", "plugindlg") and not (FLASH and p.stem == "smartdlg")),
     BUILD / "grub.lib", BUILD / "filetype.lib", "shell32.lib", "user32.lib", "gdi32.lib",
     "advapi32.lib", "ole32.lib", "uuid.lib", SDK / "x64/WebView2LoaderStatic.lib",
     "version.lib", "shlwapi.lib")

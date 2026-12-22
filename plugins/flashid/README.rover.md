@@ -1,9 +1,43 @@
-# SSD Flash ID offline decoder
+# SSD Flash ID
 
-This C++20 static library reads saved Identify fields and explicitly labelled
-response bytes. It has no transport, device path, plugin registration or
-automatic hardware detection. It is outside Rover.slnx and the release ZIP.
-See the [build and replay instructions](../../tests/plugin/flashid/README.md).
+The static C++20 decoder reads saved pages. The separate experimental
+[DeviceTool](plugin.cpp) uses only standard Identify. See the
+[build and replay instructions](../../tests/plugin/flashid/README.md).
+The module does not link SMART or libsmartmon. It has no automatic probe,
+external command, arbitrary path, vendor command or bridge fallback.
+
+## Live device policy
+
+The [production list](profiles.cpp) of confirmed SATA model and firmware
+pairs is **empty**. The reference mentions Yeestor/SiliconGo but does not
+establish a model and firmware pair. Even a known manufacturer byte at
+0x127 is insufficient. The positive test profile exists only in
+[simulated.cpp](../../tests/plugin/flashid/simulated.cpp). A production
+query currently returns unsupported or a more specific error, with no
+NAND report. Do not ship the test module.
+
+Each explicit open or refresh takes a new handle, rechecks the host target
+and local mapping on both sides of Identify, and closes before returning.
+Only a confirmed ATA pair can reach the embedded decoder. Require printable
+model and firmware, word 217 equal to 1 and a valid checksum when present.
+Read bytes 295 through 302 in wire order with no inferred Bank number.
+NVMe controller metadata provides candidate evidence only. Its unsupported
+diagnostic can include the clues.
+
+| Platform | Eligibility and one permitted command |
+|---|---|
+| [Windows](transport/windows.cpp) SATA | PhysicalDrive number, whole disk GUID, fixed media, matching SATA device and adapter, storahci port, no seek penalty. Synchronous [ATA pass-through](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntddscsi/ni-ntddscsi-ioctl_ata_pass_through) with DATA_IN, 0xEC, one 512-byte sector, 10 s. The OS requires read and write handle rights for this IOCTL. |
+| Windows NVMe | Same identity and SSD checks with matching NVMe buses and stornvme port. [Adapter protocol query](https://learn.microsoft.com/en-us/windows/win32/fileio/working-with-nvme-devices) for Identify Controller, CNS 1, 4096 bytes. Cancel a pending request after 10 s, then drain completion. |
+| [Linux x64](transport/linux.cpp) SATA | ABI 1.2 whole block locator, sysfs ancestry, diskseq, read-only verified node, non-rotating, libata with ahci. SG_IO ATA PASS-THROUGH(16) PIO data-in, 0xEC, 512 bytes, zero residual, 10 s. |
+| Linux x64 NVMe | Same block checks, unique namespace and PCIe controller with nvme driver. NVME_IOCTL_ADMIN_CMD Identify 0x06, NSID 0, CNS 1, 4096 bytes, 10 s. This ioctl reports completion status without a separate residual count. |
+
+Unknown mappings, USB, RAID and VMD presentations are excluded. Windows
+checks the reported [adapter port](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntddscsi/ns-ntddscsi-_scsi_address)
+and its driver name in the system hardware map. Linux rejects vmd ancestry.
+These checks depend on the OS exposing the actual topology. Command timeouts
+do not bound a blocked driver, metadata lookup or cancellation drain.
+The package directory contains just the manifest and module. Keep the MIT
+notice alongside the distribution in licenses/flashid/LICENSE.
 
 ## Provenance
 

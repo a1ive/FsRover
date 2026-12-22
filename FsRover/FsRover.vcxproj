@@ -66,6 +66,7 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros">
+    <FSROVER_BUNDLE_FLASHID Condition="'$(FSROVER_BUNDLE_FLASHID)'==''">0</FSROVER_BUNDLE_FLASHID>
     <FSROVER_BUNDLE_SMART Condition="'$(FSROVER_BUNDLE_SMART)'==''">1</FSROVER_BUNDLE_SMART>
     <FSROVER_EMBED_DOKAN Condition="'$(FSROVER_EMBED_DOKAN)'==''">1</FSROVER_EMBED_DOKAN>
     <FSROVER_ENABLE_ADMIN_FEATURES Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'==''">1</FSROVER_ENABLE_ADMIN_FEATURES>
@@ -253,6 +254,7 @@
     <ClInclude Include="..\sdk\rover_plugin.h" />
     <ClInclude Include="..\common\plugin\manifest.h" />
     <ClInclude Include="..\common\plugin\report.h" />
+    <ClInclude Include="..\common\plugin\diagnostic.h" />
     <ClInclude Include="..\common\plugin\windows_disk.h" />
     <ClInclude Include="cng_hash.h" />
     <ClInclude Include="plugindevice.h" />
@@ -364,6 +366,22 @@
   <!-- Only explicitly referenced release packages can enter the compiled table.
        Never enumerate the (possibly shared) deployment directory. -->
   <!-- The two-file plugin stays separate from the redistribution notices. -->
+  <Target Name="BuildFlashIdPlugin" BeforeTargets="HashBundledPlugins"
+          Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'=='1' and '$(FSROVER_BUNDLE_FLASHID)'=='1'">
+    <MSBuild Projects="..\plugins\flashid\flashid.vcxproj" Targets="Build"
+             RemoveProperties="CurrentSolutionConfigurationContents;BuildingSolutionFile;SolutionDir;SolutionPath"
+             Properties="Configuration=Release;Platform=$(Platform)" />
+    <ItemGroup>
+      <FlashFile Include="$(ProjectDir)..\build\$(Platform)\p56\plugins\flashid\plugin.json;$(ProjectDir)..\build\$(Platform)\p56\plugins\flashid\flashid.dll" />
+      <BundledFile Include="@(FlashFile)"><Package>flashid</Package></BundledFile>
+    </ItemGroup>
+    <Copy SourceFiles="@(FlashFile)" DestinationFolder="$(OutDir)plugins\flashid\">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+    <Copy SourceFiles="$(ProjectDir)..\plugins\flashid\LICENSE" DestinationFolder="$(OutDir)licenses\flashid\">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
   <Target Name="BuildSmartPlugin" BeforeTargets="HashBundledPlugins"
           Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'=='1' and '$(FSROVER_BUNDLE_SMART)'=='1'">
     <MSBuild Projects="..\plugins\smart\smart.vcxproj" Targets="Build"
@@ -410,6 +428,7 @@
     <Delete Files="$(OutDir)$([System.IO.Path]::GetFileName('$(LibcdiRuntimeSource)'))" />
   </Target>
   <Target Name="ValidateFeatureOptions" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(FSROVER_BUNDLE_FLASHID)'!='0' and '$(FSROVER_BUNDLE_FLASHID)'!='1'" Text="FSROVER_BUNDLE_FLASHID must be 0 or 1." />
     <Error Condition="'$(FSROVER_BUNDLE_SMART)'!='0' and '$(FSROVER_BUNDLE_SMART)'!='1'" Text="FSROVER_BUNDLE_SMART must be 0 or 1." />
     <Error Condition="'$(FSROVER_EMBED_DOKAN)'!='0' and '$(FSROVER_EMBED_DOKAN)'!='1'" Text="FSROVER_EMBED_DOKAN must be 0 or 1." />
     <Error Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'!='0' and '$(FSROVER_ENABLE_ADMIN_FEATURES)'!='1'" Text="FSROVER_ENABLE_ADMIN_FEATURES must be 0 or 1." />

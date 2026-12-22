@@ -154,6 +154,7 @@ BEGIN
 	IDS_SHELL_GONE	"Source indisponible. Aperçu arrêté."
 	IDS_SHELL_TIMEOUT	"Le gestionnaire ne répond pas. Aperçu arrêté."
 	IDS_SHELL_UNKNOWN	"Éditeur non vérifié"
+	IDS_DIAG_BUSY	"Périphérique occupé. Réessayez plus tard."
 	IDS_DIAG_GONE	"Périphérique modifié ou indisponible. Actualisez l’arborescence et sélectionnez à nouveau le disque."
 	IDS_DIAGNOSE	"Diagnostic"
 	IDS_DIAG_TRUST	"Autoriser ce module à accéder directement aux disques physiques pour cette session ?"

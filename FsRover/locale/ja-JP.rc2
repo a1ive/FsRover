@@ -154,6 +154,7 @@ BEGIN
 	IDS_SHELL_GONE	"ソースが無効なためプレビューを停止しました。"
 	IDS_SHELL_TIMEOUT	"応答がないためプレビューを停止しました。"
 	IDS_SHELL_UNKNOWN	"発行元未確認"
+	IDS_DIAG_BUSY	"デバイスは使用中です。後でもう一度お試しください。"
 	IDS_DIAG_GONE	"デバイスが変更されたか、利用できません。ツリーを更新してディスクを選び直してください。"
 	IDS_DIAGNOSE	"診断"
 	IDS_DIAG_TRUST	"このセッションでプラグインによる物理ディスクへの直接アクセスを許可しますか？"

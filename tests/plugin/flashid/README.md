@@ -1,9 +1,74 @@
-# P5.5 SSD Flash ID offline checks
+# SSD Flash ID checks
+
+## P5.6 standalone module and host
+
+Run the CMake builds below with a fresh build/p56 directory in place of
+build/p55. Each supported target produces plugins/flashid with exactly a
+manifest and a module. In a VS x64 developer prompt run the following
+commands after building the solution with the optional package.
+
+~~~powershell
+foreach ($arch in 'x64','x86','ARM64') {
+    msbuild Rover.slnx /m /nr:false /p:Configuration=Release /p:Platform=$arch /p:FSROVER_BUNDLE_FLASHID=1
+    if ($LASTEXITCODE) { throw "Build failed for $arch" }
+    $platform = if ($arch -eq 'x86') { 'Win32' } else { $arch }
+    python tests/plugin/flashid/audit.py "build/$platform/p56" "windows-$($arch.ToLower())"
+    if ($LASTEXITCODE) { throw "Audit failed for $arch" }
+}
+python tests/plugin/smart/windows.py --flashid
+~~~
+
+The independent Windows project is plugins/flashid/flashid.vcxproj.
+The solution option defaults to 0, requires admin features and is
+independent of FSROVER_BUNDLE_SMART. Check both SHA-256 entries in
+build/<platform>/FsRover/bundled_plugins.inc against the deployed files.
+Check licenses/flashid/LICENSE separately. Rebuild with SMART disabled,
+then admin features disabled, then default options. Disabled packages
+must disappear from the deployment and trust table. P5.6 does not
+change the release ZIP workflow.
+
+For Linux x64 use the separate host, outside the product CLI and GTK.
+
+~~~sh
+python3 tests/plugin/flashid/audit.py build/p56/linux linux-x64
+ctest --test-dir build/p56/linux -V -R flash_host
+~~~
+
+[device.cpp](device.cpp) loads the actual production module for ABI and
+rejected-bus checks. Then it loads a separate test module built from the
+same entry point and platform transport with the OS calls intercepted
+by [simulated.cpp](simulated.cpp). The test checks each command, prints
+the request sequence and verifies closure and request counts. Linux
+uses temporary sysfs trees and substitutes the final device open.
+Windows checks synchronous ATA and deferred NVMe timeout cancellation.
+Cases include wrong disk, reused identity, denied access, VMD, bridge,
+rotating media, cancellation, transport exceptions, short or failed transfers,
+invalid checksum,
+near-match model and firmware, empty ID, and unsupported NVMe. The only
+positive pair is Synthetic SATA / TEST0001 with 2C68044AA9010203 at 295.
+Optional local replay reads a sanitized 512-byte ata.id in the host's
+working directory, expected to be unsupported. Never commit raw captures.
+
+[Windows integration](windows.h) extends the SMART dialog test. It pins
+test DLLs only in an isolated x64 executable. The normal UI is modal.
+The harness nests two real report windows to force contention, blocks a
+SMART call, checks a second namespace and both directions of legacy
+exclusion, closes during the call and checks busy until release. The
+legacy callbacks are inert. It reads the Flash ID and offset from the
+list control on open and refresh, then changes the instance GUID.
+It also tests missing, disabled and tampered packages. The token, storage
+responses and removal are simulated. These checks perform no live drive
+commands. On confirmed hardware compare the same eight raw Identify bytes
+and displayed ID on open and refresh, recording model, firmware and
+topology without serial numbers. No matching production hardware has
+been confirmed.
+
+## P5.5 offline checks
 
 Run from the repository root. [Decoder inputs and provenance](../../../plugins/flashid/README.rover.md)
 describe the fixed layouts. No hardware, elevated privileges, Rust or
 reference checkout are needed for the C++ build. Set `-DBUILD_TESTING=OFF`
-for the library alone. The C++ test uses the real Rover report builder.
+to omit test programs and the simulated module. The C++ test uses the real Rover report builder.
 If Python 3.8+ is available at configure time, CTest also runs the annotated
 samples. No additional Python packages are required.
 

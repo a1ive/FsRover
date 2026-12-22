@@ -154,6 +154,7 @@ BEGIN
 	IDS_SHELL_GONE	"Origem indisponível. Prévia interrompida."
 	IDS_SHELL_TIMEOUT	"O manipulador não responde. Prévia interrompida."
 	IDS_SHELL_UNKNOWN	"Editor não verificado"
+	IDS_DIAG_BUSY	"Dispositivo ocupado. Tente novamente mais tarde."
 	IDS_DIAG_GONE	"O dispositivo mudou ou está indisponível. Atualize a árvore e selecione o disco novamente."
 	IDS_DIAGNOSE	"Diagnóstico"
 	IDS_DIAG_TRUST	"Permitir que este plugin acesse diretamente os discos físicos durante esta sessão?"

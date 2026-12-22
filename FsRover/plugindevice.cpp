@@ -2,6 +2,7 @@
 #include "plugindevice.h"
 #include "../common/plugin/windows_disk.h"
 #include <winioctl.h>
+#include <ntddscsi.h>
 #include <charconv>
 #include <cstring>
 
@@ -162,18 +163,40 @@ rp_status verify_disk (disk_target &d)
 		return d.bus.empty () ? RP_E_UNSUPPORTED : RP_E_GONE;
 	if (!d.bus.empty () && d.bus != bus)
 		return RP_E_GONE;
+	std::string controller;
+	if (!strcmp (bus, "nvme"))
+	{
+		SCSI_ADDRESS address {};
+		controller = DeviceIoControl (drive.file, IOCTL_SCSI_GET_ADDRESS, nullptr, 0,
+			&address, sizeof (address), &bytes, nullptr) && bytes == sizeof (address)
+			&& address.Length == sizeof (address) ? std::to_string (address.PortNumber) : "*";
+	}
+	if (!d.bus.empty () && controller != d.controller)
+		return RP_E_GONE;
+	d.controller = std::move (controller);
 	d.instance = id.DeviceGuid;
 	d.bus = bus;
 	auto offset = desc->ProductIdOffset;
-	d.model.clear ();
+	std::string model;
 	if (offset && offset < desc->Size)
 	{
 		auto product = reinterpret_cast<const char *> (data + offset);
 		auto len = strnlen (product, desc->Size - offset);
 		if (len < desc->Size - offset && MultiByteToWideChar (CP_UTF8, MB_ERR_INVALID_CHARS, product, (int) len, nullptr, 0))
-			d.model.assign (product, len);
+			model.assign (product, len);
 	}
+	if (!d.model.empty () && model != d.model)
+		return RP_E_GONE;
+	d.model = std::move (model);
 	return RP_OK;
+}
+
+rp_status bind_disk (diagnostic &access, disk_target &disk)
+{
+	if (auto status = verify_disk (disk))
+		return status;
+	std::string id (reinterpret_cast<const char *> (&disk.instance), sizeof (disk.instance));
+	return access.bind (std::move (id), disk.controller) ? RP_OK : RP_E_BUSY;
 }
 
 rp_status run_device (const rp_handler &handler, rp_module module, rp_job job,

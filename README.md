@@ -96,9 +96,12 @@ starts smartctl. [USB bridges and RAID](plugins/smart/bridges.md) remain
 excluded. The separate legacy viewer uses the optional libcdi DLL and scans
 drives on first use. The plugin never falls back to that viewer.
 
-The separate [SSD Flash ID decoder](plugins/flashid/README.rover.md) is
-available for [offline testing](tests/plugin/flashid/README.md) with saved
-metadata and response bytes. It has no device access or GUI entry.
+The experimental [SSD Flash ID plugin](plugins/flashid/README.rover.md)
+requires a separate build with `/p:FSROVER_BUNDLE_FLASHID=1` and its own
+direct access approval. It issues only standard Identify on eligible
+direct SATA or NVMe SSDs. No production model and firmware pair is yet
+confirmed to store a NAND ID in Identify. Expect “Device not supported”.
+See the [offline decoder and simulated device tests](tests/plugin/flashid/README.md).
 
 ## Linux build
 

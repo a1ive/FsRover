@@ -29,7 +29,7 @@ file (libmagic)          BSD-2-Clause             filetype/file/
 Dokany                   LGPL-3.0-or-later        FsRover/dokan/
 WinFsp-FUSE ABI          GPL-3.0 + FLOSS exc.     FsRover/winfsp_fuse.h
 libcdi                   MIT                      FsRover/libcdi/
-ssd-flash-id (offline)   MIT                      plugins/flashid/
+ssd-flash-id             MIT                      plugins/flashid/
 libsmartmon              GPL-2.0-or-later, BSD    plugins/smart/third_party/smartmontools/
 MD4C                     MIT                      FsRover/md4c/
 NanoSVG                  zlib                     FsRover/nanosvg/
@@ -75,7 +75,7 @@ sources where the upstream project provides one.
 Applies to:
 * libcdi
     Copyright (c) 2008-2023 hiyohiyo
-* ssd-flash-id 0.2.2 (offline decoder)
+* ssd-flash-id 0.2.2 (decoder and optional SSD Flash ID plugin)
     Copyright (c) 2026
     Original by pseudolabel and Windows fork by DeSitterUniverse.
     See plugins/flashid/LICENSE and plugins/flashid/README.rover.md.

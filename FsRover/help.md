@@ -1753,6 +1753,24 @@ revoked or the selected disk changes, the report closes. A blocked
 driver call must return before the plugin can finish closing. FsRover
 does not request elevation or launch the legacy viewer on failure.
 
+### Optional SSD Flash ID
+
+Experimental builds can include **SSD Flash ID**. Enable it separately
+in **Settings → Plugins** and approve direct access for this session.
+Choose **Diagnostics → SSD Flash ID** on a whole physical disk. Only that
+command and its own **Refresh** request standard Identify. SMART does
+not start it. No vendor commands or fallback scans are used.
+
+Only direct SATA and NVMe SSDs with a verified native driver qualify.
+NVMe Identify provides controller clues only. No SATA model and firmware
+pair has a confirmed embedded ID layout yet. An unsupported result
+means the plugin could not establish a NAND ID.
+
+Diagnostics on the same disk or NVMe controller can return **Device busy**.
+The legacy viewer’s first scan conflicts with all direct diagnostics.
+After cancelling, wait for the active call to return before retrying.
+This coordination applies only within this instance of FsRover.
+
 ### Legacy SMART viewer requirements
 
 - **libcdi**, a DLL build of
