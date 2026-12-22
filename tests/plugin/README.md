@@ -1,6 +1,6 @@
 # Windows plugin tests
 
-The [P5.0 and P5.1 checks](smart/README.md) cover standalone SMART packages,
+The [P5.0–P5.2 checks](smart/README.md) cover standalone SMART packages,
 the Windows DeviceTool host and Linux block device identity.
 
 The [P4.0 preview experiment](p4/README.md) runs independently of the

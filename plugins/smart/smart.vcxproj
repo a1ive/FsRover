@@ -26,6 +26,12 @@
   </PropertyGroup>
   <ItemGroup>
     <ClCompile Include="plugin.cpp" />
+    <ClCompile Include="device.cpp" />
+    <ClCompile Include="report.cpp" />
+    <ClCompile Include="ata.cpp" />
+    <ClCompile Include="nvme.cpp" />
+    <ClCompile Include="scsi.cpp" />
+    <ClInclude Include="health.h" />
     <None Include="plugin.json.in" />
     <ProjectReference Include="libsmartmon.vcxproj">
       <Project>{A2443437-8BD2-4399-B100-58DF293AC880}</Project>

@@ -39,10 +39,34 @@ and patched headers before the upstream include directory.
 | [0002](patches/0002-windows-plugin-adaptation.patch) | Keep the host DLL search policy intact. Omit CSMI and the tw_cli pseudo-device from `lib/os_win32.cpp`, including its external program, clipboard and stdin paths. The CSMI reference header has no separate license notice. Neither it nor the popen implementation is compiled. |
 | [0003](patches/0003-drivedb-version.patch) | Apply the upstream generated VERSION entry to `drivedb/drivedb.h`. The table itself comes from the pinned checkout. |
 
-The archive still includes generic device factories and RAID transports.
-Through P5.1 the module only registers a descriptor. It opens no devices
-and approves no transport or command for later use. Windows keeps ABI 1.0.
-Linux requires the ABI 1.2 block device locator for future health queries.
+## Read-only device access
+
+The archive includes generic device factories and RAID transports. The plugin
+never enters those factories, scans or automatic detection paths.
+[device.cpp](device.cpp) accepts only the private command enum in
+[health.h](health.h). The platform adapters have one handle per request
+and no general command or data-out entry. The shared decoders use upstream
+protocol layouts, ATA checksum, identification, drive presets, formatting
+and threshold rules. The commands are deliberately narrower than smartctl.
+
+| Protocol | Command sequence |
+|---|---|
+| ATA | IDENTIFY DEVICE (EC), SMART RETURN STATUS (B0/DA), READ DATA (B0/D0), READ THRESHOLDS (B0/D1) when data is usable. No enable, autosave, test or log changes. |
+| NVMe | Identify Controller, SMART / Health Information log 02. The counters refer to the controller, not a per-namespace wear estimate. |
+| SCSI | Standard INQUIRY, READ CAPACITY(10) and (16) on overflow, LOG SENSE supported pages then advertised 2F, 0D, 03, 02 and 05 only. |
+
+Windows keeps ABI 1.0. The handle targets the supplied PhysicalDrive number.
+The host revalidates the original instance with that handle open. Windows
+ATA and SCSI pass-through IOCTLs require a read/write access mask. The
+requests are data-in or non-data status only. NVMe uses storage property
+queries. The plugin cannot request arbitrary IOCTLs through host services.
+
+Linux uses the ABI 1.2 locator and [block validation](../../common/plugin/linux_block.cpp).
+The namespace must resolve to a unique controller. Recheck the opened
+block device and disk sequence, then issue NVMe admin reads, libata
+ATA PASS-THROUGH(16) via SG_IO, or SCSI SG_IO data-in commands.
+Unsupported mappings fail without probing alternative transports.
+No protocol query is made at registration. USB and RAID are outside P5.2.
 
 ## Refreshing the pin
 

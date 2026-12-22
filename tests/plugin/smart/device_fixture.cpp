@@ -61,7 +61,14 @@ static rp_status RP_CALL run (rp_module, const char *, rp_job job, rp_device dev
 	value.as.u64 = action;
 	if (!strcmp (mode, "range"))
 		value.type = RP_RANGE;
-	return host->reports->field (report, "action", &value);
+	auto rc = host->reports->field (report, "action", &value);
+	if (rc)
+		return rc;
+	const char *columns[] = { "Decimal", "Hex" };
+	const rp_value *cells[] = { &value, &value };
+	CHECK (!host->reports->begin_table (report, "Values", 2, columns));
+	CHECK (!host->reports->row (report, 2, cells));
+	return host->reports->end_table (report);
 }
 
 static const rp_device_tool_api tool { sizeof (tool), RP_ABI_1_0, run };

@@ -1,9 +1,9 @@
-# P5.0 and P5.1 SMART and DeviceTool checks
+# P5.0–P5.2 SMART and DeviceTool checks
 
 Run from the repository root. The output is deliberately outside the GUI's
-plugin directory. The module registers `org.fsrover.smart/health` and returns
-`RP_E_UNSUPPORTED` for every diagnostic request. No elevation or disk access
-is required. The product still uses libcdi.
+plugin directory. The module registers `org.fsrover.smart/health`. The default
+tests need neither elevation nor physical disk access. Only the explicit
+live test below issues disk queries. The existing libcdi viewer is separate.
 
 ## Initialize the dependency
 
@@ -58,7 +58,7 @@ failed refresh, cancellation, close, selection changes, removal, disk number
 reuse, exit and unloading. It sets the extraction flag without running an
 extraction. The test needs a desktop session.
 
-For the real registration-only package, add `/p:FSROVER_BUNDLE_SMART=1`
+For the real read-only package, add `/p:FSROVER_BUNDLE_SMART=1`
 to the Release solution build. Check the two SMART entries in
 `build/x64/FsRover/bundled_plugins.inc`. Repeat with
 `/p:FSROVER_ENABLE_ADMIN_FEATURES=0` and check both entries and the
@@ -87,12 +87,51 @@ mapping using temporary sysfs fixtures. To load an original P5.0 Linux
 module as well, run `./device_host /absolute/path/to/old/smart.so` from the
 build directory with the trusted old build. No GTK or CLI host is involved.
 
+## P5.2 protocol and live checks
+
+[protocols.cpp](protocols.cpp) runs inside smartdb on all runnable targets.
+It links the same decoders as the module and uses the host report builder.
+The replay checks the command order, vendor presets and unknown attributes,
+missing thresholds, warnings, full 128-bit values, short and corrupt responses,
+access denial, report budget, unsupported buses and cancellation.
+The Windows dialog fixture also checks that changing the displayed base
+leaves both the task and the simulated device-open count unchanged.
+
+For the **optional live test**, build Release x64 with
+`/p:FSROVER_BUNDLE_SMART=1`, then run `python tests/plugin/smart/live.py`
+from the developer prompt. This prepares `build/p52/live` with a TAR fixture,
+the verified product DLL and a test executable linked to the Release GUI
+objects and resources. The executable compiles the dialog source into the
+test so it can drive the controls. It does not patch OS calls. Use a fresh
+output directory for each run. With no arguments it only tests extraction.
+
+1. Identify one direct SATA and one direct NVMe disk and verify their numbers
+   and byte capacities. Use trusted, local build outputs. Using an elevated
+   prompt, run the same pinned upstream smartctl with `-q noserial -j -i -H -A`
+   on each explicit target. Use `-d ata` and the matching Windows
+   `/dev/sdX:a` for ATA pass-through only, and `-d nvme /dev/pdN` for NVMe.
+   Save UTF-8 JSON as `build/p52/hdN-before.json` for each number N.
+2. In `build/p52/live`, run `live.exe SATA_NUMBER SATA_BYTES NVME_NUMBER NVME_BYTES`
+   with the four decimal values. This harness supplies the selected whole
+   disk entries and explicit session approval. GRUB sees just the TAR.
+   The real diagnostics submenu and report dialog open, switch columns,
+   refresh, then cancel the next refresh while the backend extracts 2,048 files.
+   The two snapshots per disk are saved as TSV without serial numbers.
+   Check the output for the extraction state on each action.
+3. Repeat the same smartctl reads into `hdN-after.json`. From the repository
+   root run `python tests/plugin/smart/compare.py build/p52 SATA_NUMBER NVME_NUMBER`
+   and `python tests/plugin/smart/live.py build/p52/live/extracted`. The comparison
+   expects the P5.2 reference layout, full six-byte ATA raw values, stable
+   counters and a temperature within the two samples. Inspect differences
+   for composite formats, different sampling times or busy drives. The file
+   check compares every extracted byte and prints a combined SHA-256.
+
 ## Evidence
 
 - `smartcheck` includes only the public SDK and platform headers. It loads the
   actual module dynamically, rejects incompatible ABI and short structures,
   checks ABI 1.0, 1.1 and 1.2 hosts without optional services, checks the
-  descriptor and unsupported action, and repeats shutdown and unload.
+  descriptor and rejection without device services, and repeats shutdown and unload.
 - `smartdb` links the same private static archive separately. It checks
   normalized, synthetic ATA identities for a Samsung 870 EVO preset and
   an unmatched model with DEFAULT attributes. It also runs the upstream

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #define RP_BUILD_PLUGIN
-#include <rover_plugin.h>
+#include "health.h"
 #include <new>
 
 #ifdef _MSC_VER
@@ -27,11 +27,24 @@ struct quiet_hook final : smartmon::lib_global_hook
 	void lib_vprintf (const char *, va_list) override {}
 };
 
+const rp_host_api *services;
+
 rp_status RP_CALL
-run (rp_module, const char *, rp_job, rp_device, uint32_t, rp_report)
+run (rp_module, const char *id, rp_job job, rp_device device, uint32_t action, rp_report report)
 {
-	// P5.0 registers the descriptor only. Never open or probe a device.
-	return RP_E_UNSUPPORTED;
+	if (!services)
+		return RP_E_UNSUPPORTED;
+	if (!id || std::string_view (id) != "health" || !job || !device || !report
+		|| (action != RP_DIAG_OPEN && action != RP_DIAG_REFRESH))
+		return RP_E_INVALID;
+	try
+	{
+		health::diagnose (*services, job, device, report);
+		return RP_OK;
+	}
+	catch (rp_status status) { return status; }
+	catch (const std::bad_alloc &) { return RP_E_NOMEM; }
+	catch (...) { return RP_E_INTERNAL; }
 }
 
 const rp_device_tool_api tool = { sizeof (tool), required, run };
@@ -52,6 +65,7 @@ get_handler (rp_module, uint32_t index, const rp_handler **out)
 void RP_CALL
 shutdown_plugin (rp_module)
 {
+	services = nullptr;
 	smartmon::lib_global_hook::reset ();
 }
 
@@ -83,9 +97,15 @@ rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 		static const bool ready = smartmon::init_drive_database (true);
 		if (ready)
 		{
+			auto d = host->devices;
+			auto r = host->reports;
+			services = COMPATIBLE (d, rp_device_api, query) && d->abi_version >= required
+				&& d->get_info && COMPATIBLE (r, rp_report_api, end_table)
+				&& r->begin_group && r->field && r->end_group && r->begin_table && r->row && r->end_table
+				? host : nullptr;
 			*out = { RP_END (rp_plugin_api, shutdown), required,
 				"org.fsrover.smart", "SMART", "0.1.0", "FsRover",
-				"SMART DeviceTool (registration only)", RP_CAP_DEVICE_TOOL,
+				"Read-only SMART health report", RP_CAP_DEVICE_TOOL,
 				nullptr, 1, get_handler, shutdown_plugin };
 			return RP_OK;
 		}

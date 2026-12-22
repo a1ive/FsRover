@@ -26,6 +26,7 @@ class report_view
 
 	void select (size_t index);
 	void update ();
+	void base_columns ();
 	void jump (int subitem);
 	void save ();
 	const record *selected () const;

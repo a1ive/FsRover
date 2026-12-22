@@ -87,9 +87,10 @@ before building it. The normal product builds still work without this step.
 
 Add `/p:FSROVER_BUNDLE_SMART=1` to a Windows Release solution build with
 admin features enabled to include the experimental DeviceTool package and
-pin its hashes. The [diagnostics host](FsRover/help.md#7-smart) supports
-opening and refreshing reports. The SMART module currently returns
-unsupported. Use the existing libcdi viewer for health readings.
+pin its hashes. The [Diagnostics → SMART](FsRover/help.md#7-smart) command
+reads direct ATA/SATA, NVMe and SCSI/SAS devices. The module never starts
+smartctl or scans for other disks. USB bridges and RAID are excluded.
+The existing libcdi viewer remains available separately.
 
 ## Linux build
 

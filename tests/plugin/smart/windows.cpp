@@ -141,6 +141,19 @@ static void CALLBACK drive (HWND, UINT, UINT_PTR, DWORD)
 	CHECK (!wcscmp (data, step == 0 ? L"1" : L"2"));
 	CHECK (GetWindowTextW (active, data, 256) && wcsstr (data, L"hd7  ["));
 	CHECK (s->job.done == (unsigned) step + 1);
+	auto groups = GetDlgItem (active, IDC_REPORT_GROUPS);
+	auto toggle = GetDlgItem (active, IDC_REPORT_BASE);
+	auto reads = opens.load ();
+	ListView_SetItemState (groups, 1, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+	CHECK (IsWindowVisible (toggle));
+	for (int i = 0; i < 4; ++i)
+	{
+		SendMessageW (toggle, BM_CLICK, 0, 0);
+		CHECK (ListView_GetColumnWidth (rows, i % 2) == 0 && ListView_GetColumnWidth (rows, 1 - i % 2) > 0);
+		CHECK (!s->pending.valid () && reads == opens);
+	}
+	ListView_SetItemState (groups, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+	CHECK (!IsWindowVisible (toggle));
 	if (++step == 4)
 	{
 		PostMessageW (active, WM_CLOSE, 0, 0);

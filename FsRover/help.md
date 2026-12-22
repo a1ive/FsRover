@@ -1734,8 +1734,22 @@ timestamp visible. If the device changes, refresh the tree and select it
 again. Closing a pending report requests cancellation and waits for the
 current call to return.
 
-The current experimental SMART module reports **Device not supported**.
-It does not issue health commands or fall back to libcdi.
+- **ATA/SATA** shows the drive's SMART return status separately from
+  individual attribute thresholds. Blank thresholds are unavailable. The
+  **Decoded** column uses the built-in drive database. Some attributes have
+  vendor-specific units. Disabled SMART stays disabled.
+- **NVMe** shows the controller health log, including critical warnings,
+  temperature, available spare, percentage used and full-width counters.
+  Capacity refers to the selected disk. A data unit represents 512,000
+  bytes, rounded up. Percentage used is a wear estimate, not health remaining.
+- **SCSI/SAS** shows the supported exception, temperature and error pages.
+  Hardware coverage for this path is still pending.
+
+In counter tables, **HEX** switches the displayed numeric column without
+querying the disk. The bytes column retains protocol order. Exported JSON
+includes both numeric columns and may include the drive serial number.
+Check it before sharing. USB bridges, RAID and virtual disks are excluded.
+An unsupported request never launches the legacy viewer.
 
 ### Requirements
 

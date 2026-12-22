@@ -74,6 +74,7 @@ void report_view::show (HWND dialog, rp_report_impl report, const std::string &f
 	wnd = dialog;
 	path = file;
 	source = generation;
+	size_t previous = current;
 	if (!pages.empty ())
 	{
 		ListView_SetItemCount (list, 0);
@@ -112,7 +113,7 @@ void report_view::show (HWND dialog, rp_report_impl report, const std::string &f
 	GetClientRect (groups, &rc);
 	column (groups, 0, L"", rc.right - 4);
 	ListView_SetItemCount (groups, (int) pages.size ());
-	size_t index = 0;
+	size_t index = previous < pages.size () ? previous : 0;
 	while (index + 1 < pages.size () && pages[index].rows.empty ())
 		++index;
 	ListView_SetItemState (groups, (int) index, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
@@ -142,10 +143,34 @@ void report_view::select (size_t index)
 		column (list, 0, res_str (IDS_COL_NAME), width * 2 / 5);
 		column (list, 1, res_str (IDS_REPORT_VALUE), width * 3 / 5);
 	}
+	base_columns ();
 	ListView_SetItemCount (list, (int) p.rows.size ());
 	if (!p.rows.empty ())
 		first (list);
 	update ();
+}
+
+void report_view::base_columns ()
+{
+	if (!snapshot.device)
+		return;
+	auto control = GetDlgItem (wnd, IDC_REPORT_BASE);
+	auto heading = pages[current].heading;
+	if (heading && heading->type == kind::table)
+	{
+		auto &names = heading->values;
+		for (int i = 0; i + 1 < (int) names.size (); ++i)
+			if (names[i].data == "Decimal" && names[i + 1].data == "Hex")
+			{
+				bool hex = IsDlgButtonChecked (wnd, IDC_REPORT_BASE) == BST_CHECKED;
+				int width = dpi_scale (dpi_for_window (wnd), names.size () > 5 ? 138 : 320);
+				ListView_SetColumnWidth (list, i, hex ? 0 : width);
+				ListView_SetColumnWidth (list, i + 1, hex ? width : 0);
+				ShowWindow (control, SW_SHOW);
+				return;
+			}
+	}
+	ShowWindow (control, SW_HIDE);
 }
 
 const record *report_view::selected () const
@@ -237,6 +262,9 @@ bool report_view::command (UINT id)
 		return false;
 	switch (id)
 	{
+	case IDC_REPORT_BASE:
+		base_columns ();
+		return true;
 	case IDC_REPORT_COPY:
 		if (auto row = selected ())
 			clipboard_set_text (wnd, line (*row));

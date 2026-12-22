@@ -20,6 +20,12 @@
   <Import Project="$(SmartDir)smart.props" />
   <ItemGroup>
     <ClCompile Include="database.cpp" />
+    <ClCompile Include="protocols.cpp" />
+    <ClCompile Include="$(SmartDir)ata.cpp" />
+    <ClCompile Include="$(SmartDir)nvme.cpp" />
+    <ClCompile Include="$(SmartDir)scsi.cpp" />
+    <ClCompile Include="$(SmartDir)report.cpp"><ObjectFileName>$(IntDir)smart_report.obj</ObjectFileName></ClCompile>
+    <ClCompile Include="$(SmartDir)..\..\common\plugin\report.cpp"><ObjectFileName>$(IntDir)host_report.obj</ObjectFileName></ClCompile>
     <ProjectReference Include="$(SmartDir)libsmartmon.vcxproj">
       <Project>{A2443437-8BD2-4399-B100-58DF293AC880}</Project>
     </ProjectReference>

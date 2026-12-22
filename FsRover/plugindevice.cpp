@@ -10,6 +10,7 @@ namespace
 {
 std::atomic<uint64_t> selection { 1 };
 thread_local const disk_target *borrowed;
+thread_local bool described;
 
 uint32_t number (const backend_diskent &d)
 {
@@ -60,6 +61,19 @@ rp_status RP_CALL info (rp_device token, rp_device_info *out)
 		return RP_E_GONE;
 	if (binding.task->cancelled)
 		return RP_E_CANCELLED;
+	// The plugin calls again with its own target handle open. Verify the
+	// original instance without mutating any strings borrowed on first use.
+	if (described)
+	{
+		try
+		{
+			auto copy = d;
+			if (auto status = verify_disk (copy))
+				return status;
+		}
+		catch (...) { return RP_E_NOMEM; }
+	}
+	described = true;
 	rp_device_info v { RP_END (rp_device_info, physical_number), RP_ABI_1_0,
 		RP_DEVICE_PHYSICAL, 0, d.bus.c_str (), d.model.c_str (), d.identity.c_str (), d.size, d.number };
 	memcpy (out, &v, v.struct_size);
@@ -176,6 +190,7 @@ rp_status run_device (const rp_handler &handler, rp_module module, rp_job job,
 	} scope;
 	binding = { nullptr, token, job };
 	borrowed = &disk;
+	described = false;
 	report->device = true;
 	report_target = report;
 	report_token = reinterpret_cast<rp_report> (token);
