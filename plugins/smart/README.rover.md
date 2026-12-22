@@ -1,0 +1,96 @@
+# libsmartmon for the standalone SMART DeviceTool
+
+[smartmontools](https://github.com/smartmontools/smartmontools/tree/2c2bd31b83800e2a1f654c0d0c6324bf4ef4910c)
+is an unmodified Git submodule at `third_party/smartmontools`. The gitlink
+pins `2c2bd31b83800e2a1f654c0d0c6324bf4ef4910c` (pre-8.0-667,
+drivedb 8.0/6381). Its C++ v0 interface stays private to the plugin.
+
+From the Rover root, use Git to obtain the recorded revision before the
+first SMART build and after a gitlink update.
+
+```sh
+git submodule update --init -- plugins/smart/third_party/smartmontools
+```
+
+The [standalone build and tests](../../tests/plugin/smart/README.md) need
+Git and Python 3.8 or later on PATH. Once initialized, builds work offline.
+They never fetch, update or edit the submodule. There is no dependency on
+`ref/`, a system smartmontools package or Autotools.
+
+## Build inputs
+
+[libsmartmon.vcxproj](libsmartmon.vcxproj) and [CMakeLists.txt](CMakeLists.txt)
+select the common files from upstream `lib/Makefile.am` plus `dev_areca.cpp`.
+Windows also compiles `os_win32.cpp` and `os_win32/wmiquery.cpp`. Linux
+x86-64 uses `os_linux.cpp` with CCISS disabled. Other platforms, the CLI,
+daemon, examples and updater are outside the build.
+
+Both build systems run [prepare.py](prepare.py) before compiling the archive.
+It checks HEAD against the audited revision, copies four inputs into a
+temporary directory, normalizes line endings to LF and runs
+`git apply --no-index` there. Failed patches stop the build. Only changed results
+replace files under `build/<Platform>/p50/patched` or the CMake build
+directory's `patched/`. The compiler searches the independent configuration
+and patched headers before the upstream include directory.
+
+| Local patch | Purpose |
+|---|---|
+| [0001](patches/0001-builtin-drivedb-only.patch) | Remove the external reader, path APIs and override search from `lib/knowndrives.cpp` and `include/smartmon/knowndrives.h`. `init_drive_database(true)` installs only the compiled presets. Upstream `false` would initialize DEFAULT but leave model lookup empty. |
+| [0002](patches/0002-windows-plugin-adaptation.patch) | Keep the host DLL search policy intact. Omit CSMI and the tw_cli pseudo-device from `lib/os_win32.cpp`, including its external program, clipboard and stdin paths. The CSMI reference header has no separate license notice. Neither it nor the popen implementation is compiled. |
+| [0003](patches/0003-drivedb-version.patch) | Apply the upstream generated VERSION entry to `drivedb/drivedb.h`. The table itself comes from the pinned checkout. |
+
+The archive still includes generic device factories and RAID transports.
+P5.0 only registers a descriptor. It opens no devices and approves no
+transport or command for later use.
+
+## Refreshing the pin
+
+1. Evaluate the new upstream revision in a **separate** full Git clone named
+   `smartmontools` with LF checkouts. Keep the build submodule clean.
+   Compare `lib/Makefile.am`, `configure.ac` and
+   `src/os_win32/vc17/libsmartmon.vcxproj` against both local source lists.
+2. In that clone, use Autotools, libtool, GCC and x86_64-w64-mingw32 on
+   x86-64 Linux to regenerate the upstream configuration.
+
+```sh
+./autogen.sh
+mkdir ../smart-win ../smart-linux
+(cd ../smart-win && ../smartmontools/configure \
+    --build=$(../smartmontools/config.guess) --host=x86_64-w64-mingw32 \
+    --with-cxx11-regex && make config-vc)
+(cd ../smart-linux && ../smartmontools/configure && \
+    make -C include smartmon/version.h smartmon/smartmon_config.h && \
+    make -C lib drivedb.h)
+cmp src/os_win32/vc17/drivedb.h ../smart-linux/lib/drivedb.h
+```
+
+3. Refresh `config/msvc/{config.h,smartmon/smartmon_config.h}` from
+   `src/os_win32/vc17/` and `config/linux/` from the Linux build's
+   `config.h` and `include/smartmon/smartmon_config.h`. Clear local configure
+   arguments and disable the Linux probes for close_range, CCISS and systemd.
+   Retain the config-vc exclusions for packed attributes, 128-bit integers,
+   wider long double and POSIX headers. MSVC uses std::regex with extended
+   syntax, Linux uses POSIX regex. Copy the generated `smartmon/version.h`
+   into `config/smartmon/`. Verify Git ID, UTC timestamp and emulated SVN
+   revision against the generated database entry in patch 0003.
+4. Refresh the LF patches against pristine upstream sources. Update the
+   gitlink, `REVISION` in prepare.py, the test expectations and notices
+   together. Review database initialization and process-wide side effects.
+   Rerun the three Windows builds and Linux tests, including all preset and
+   regex checks, override rejection, reloads, exports, imports and module sizes.
+   v145 uses /MT and /W3 /WX. Vendor exceptions cover integer narrowing
+   (4244, 4267), virtual-base dominance (4250) and deprecated GetVersionEx
+   in two Windows units (4996). Header exceptions are scoped around includes.
+
+## Redistribution
+
+Keep the submodule's COPYING, doc/AUTHORS and individual file notices
+with the upstream sources, local patches and build configuration. Core
+library files and drivedb carry GPL-2.0-or-later. The Linux NVMe UAPI
+header carries GPL-2.0 WITH [Linux-syscall-note](third_party/Linux-syscall-note)
+([exception source](https://github.com/torvalds/linux/blob/v6.12/LICENSES/exceptions/Linux-syscall-note)).
+The Douglas Gilbert header `include/smartmon/sg_unaligned.h` references
+[BSD_LICENSE](third_party/BSD_LICENSE) from
+[sg3_utils](https://github.com/doug-gilbert/sg3_utils/blob/master/BSD_LICENSE).
+Include its copyright, conditions and disclaimer with binaries. A source
+archive of the parent repository alone omits the submodule contents.

@@ -1,5 +1,8 @@
 # Windows plugin tests
 
+The [P5.0 SMART checks](smart/README.md) build a separate Windows or Linux
+test package with no physical disk access.
+
 The [P4.0 preview experiment](p4/README.md) runs independently of the
 solution. It has separate prerequisites and produces its own GUI and
 resource measurements. For the shared stream tests, see [P4.1](#p41-viewer-sessions-and-streams).

@@ -79,6 +79,12 @@ See [FsRover/help.md](FsRover/help.md) for per-format details and limitations.
 - **Partition tables:** MBR, GPT, Apple, BSD, DragonFly BSD, Acorn, Amiga, DVH, Plan 9, Sun, UnixWare, SCO Xenix 2.2+ divvy
 - **Backups:** Acronis True Image TIB/TIBX, TeraByte Image TBI, DiskGenius PMF/PMFX, Drive Snapshot SNA, Norton Ghost GHO/GHS, Lenovo OKR, ntfsclone, Partclone
 
+## Standalone SMART plugin
+
+The [experimental SMART build](tests/plugin/smart/README.md) uses a pinned
+smartmontools submodule. Run `git submodule update --init -- plugins/smart/third_party/smartmontools`
+before building it. The normal product builds still work without this step.
+
 ## Linux build
 
 ```sh

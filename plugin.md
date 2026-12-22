@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。分页位图 Viewer、DeviceTool、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，目标 ABI 1.1 尚未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。分页位图 Viewer、DeviceTool 产品宿主、Linux 插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -793,12 +793,12 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 ### P5　设备诊断 DeviceTool（SMART 与 SSD Flash ID）
 
-**状态**　设计阶段，尚未接入。P5.0～P5.4 用同一份 SMART 插件源码服务 Windows 和 Linux，P5.5～P5.7 增加独立的 SSD Flash ID 插件。P5 交付 Windows GUI 的设备诊断、可独立构建的 Linux 插件及验证程序。GTK 和 CLI 的产品入口留给 P6。迁移期间保留 [现有 Windows 对话框](FsRover/smartdlg.cpp) 和可选 libcdi 作对照，不为 libcdi 另写插件，不在新查询失败时自动调用旧实现。
+**状态**　P5.0 已完成独立构建与离线验证，产品尚未接入。P5.0～P5.4 用同一份 SMART 插件源码服务 Windows 和 Linux，P5.5～P5.7 增加独立的 SSD Flash ID 插件。P5 交付 Windows GUI 的设备诊断、可独立构建的 Linux 插件及验证程序。GTK 和 CLI 的产品入口留给 P6。迁移期间保留 [现有 Windows 对话框](FsRover/smartdlg.cpp) 和可选 libcdi 作对照，不为 libcdi 另写插件，不在新查询失败时自动调用旧实现。
 
 #### SMART 构建与依赖
 
-- 在 `plugins/smart/` 下， `plugin.cpp` 负责 ABI、库初始化与清理，`device.cpp` 负责平台定位与只读访问，`ata.cpp`、`nvme.cpp`、`scsi.cpp` 负责协议查询，`report.cpp` 将结果转换为第 4.3 节的报告。MSBuild 与 CMake 共用查询和报告源码。
-- 在 `plugins/smart/third_party/smartmontools/` 保存固定版本的必要源码、头文件、`drivedb`、许可证和 `README.rover.md`。以只读的 `ref/smartmontools` 为移植参考，记录上游仓库、精确提交或归档校验值、文件清单、配置生成步骤、局部补丁和升级复核项。正常构建不依赖 `ref/`、联网下载或系统安装的 smartmontools。
+- 在 `plugins/smart/` 下，`plugin.cpp` 负责 ABI、库初始化与清理，`device.cpp` 负责平台定位与只读访问，`ata.cpp`、`nvme.cpp`、`scsi.cpp` 负责协议查询，`report.cpp` 将结果转换为第 4.3 节的报告。MSBuild 与 CMake 共用查询和报告源码。
+- 在 `plugins/smart/third_party/smartmontools/` 用 Git 子模块固定原版上游提交。首次构建独立插件或更新依赖后，在仓库根目录执行 `git submodule update --init -- plugins/smart/third_party/smartmontools`。主仓库维护 [平台配置](plugins/smart/config/)、[补丁](plugins/smart/patches/)和[升级说明](plugins/smart/README.rover.md)。MSBuild 与 CMake 共用 [prepare.py](plugins/smart/prepare.py)，检查提交后只在构建目录的副本上应用补丁。子模块初始化后可离线构建，无需 `ref/` 或系统安装的 smartmontools。
 - 参考树为 [8.0 开发版](https://github.com/smartmontools/smartmontools/blob/main/doc/CHANGELOG.md)，`libsmartmon` 的 C++ 接口仍在演进。按 `lib/Makefile.am`、`src/os_win32/vc17/libsmartmon.vcxproj` 和 `src/examples/lsdisk.cpp` 核对各平台依赖。将库静态链接入 `smart.dll` 或 `smart.so`，Linux 使用位置无关代码。只导出 `rover_plugin_init`，异常在插件内转换为 `rp_status`，不跨模块传递 C++ 对象或释放对方分配的内存。宿主不链接该库，运行时不启动 `smartctl` 或 `smartd`。
 - 首版仅用随插件编译的硬盘数据库。核对 `lib/knowndrives.cpp` 的初始化路径，确保内置条目实际生效，且不会从程序目录、系统目录或用户配置加载外部覆盖项。数据库更新随源码版本一起审核、构建和发布。
 - 包目录为 `plugins/smart/`，包含 `plugin.json` 与当前架构的模块。拟用 `org.fsrover.smart/health`，清单声明 `kind = device_tool`、`device_kinds = ["physical"]`，模块声明 `RP_CAP_DEVICE_TOOL`，处理器的 `probe = NULL`。总线提示只用于筛选。Windows 将清单与 DLL 纳入第 3.3 节的随包摘要及加载检查，管理功能关闭时不注册、不打包。
@@ -835,6 +835,20 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 - 按上述布局裁剪源码，复核各文件许可和再分发材料。核对上游 `make config-vc` 生成的配置头与平台差异，适配 v145、静态 CRT 和 Linux CMake。先以最小插件和独立调用程序验证初始化、注册及退出。
 - Windows x64、x86、ARM64 的 Release 构建须零警告、零错误。连同 Linux x64 Release 分别检查构建产物、导出、动态依赖和模块大小。确认符合第 3.3 节的包限制，宿主没有新增必需依赖。在可运行架构验证内置数据库的已知型号匹配、未知型号回退和外部覆盖项不生效。区分仅编译与实际加载结果。
+
+**P5.0 验证记录（2026-12-22）**　[构建和复现步骤](tests/plugin/smart/README.md)及[源码清单、配置与许可](plugins/smart/README.rover.md)。固定 smartmontools `2c2bd31b8380`，内置数据库 `8.0/6381`。独立输出到 Windows `build/<平台>/p50/plugins/smart/` 和 Linux `build/p50/linux-build/plugins/smart/`。尚未加入产品加载和发布流程，`run` 返回 `RP_E_UNSUPPORTED`，不枚举或打开设备。
+
+| Release 目标 | 模块字节数 | 实际验证范围 |
+|---|---:|---|
+| Windows x64 | 678,912 | DLL 加载、注册、退出、卸载及离线数据库 |
+| Windows x86 | 576,512 | 在 x64 Windows 上运行 x86 检查程序和 DLL，同上 |
+| Windows ARM64 | 681,472 | 交叉编译与静态包检查，未运行 |
+| Linux x64 | 713,496 | WSL Ubuntu 加载 SO，CTest 2/2、离线数据库与系统调用跟踪 |
+
+- Windows 独立工程和产品解决方案三架构各 0 警告、0 错误。四个包均只有清单与当前架构模块，模块仅导出 `rover_plugin_init`，均低于 16 MiB。Windows 模块直接依赖系统 DLL，Linux 模块直接依赖 libstdc++、libgcc_s、libc。产品宿主均未新增 SMART 必需依赖。
+- 可运行目标用独立 SDK 调用程序验证 1.0/1.1 协商、短结构拒绝及重复加载和卸载。另用相同静态库验证合成 Samsung SSD 870 EVO 1TB、未知型号、全表正则与预设。无覆盖、有效覆盖、损坏覆盖三组均通过。Linux 跟踪未观察到外部数据库访问或设备查询。未验证实盘、设备授权、GUI、发布 ZIP 或远程 CI。
+
+**子模块迁移复验**　改用原版子模块与三份本地补丁后，上表四个模块大小不变。Windows 三架构独立工程重新构建通过，x64、x86 与 Linux x64 重跑注册、数据库和覆盖检查。独立目录通过 GitHub 初始化固定提交后，Windows x64 和 Linux x64 也可构建和运行。缺子模块、版本不符或补丁冲突时停止构建。两套 CI 构建任务已配置子模块检出与独立检查，未改发布包清单，未运行远程 CI。
 
 #### P5.1　DeviceTool 宿主与设备身份
 

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "org.fsrover.smart",
+  "name": "SMART",
+  "version": "0.1.0",
+  "target": "@SMART_TARGET@",
+  "module": "@SMART_MODULE@",
+  "abi": { "major": 1, "min_minor": 0 },
+  "handlers": [
+    { "id": "health", "name": "SMART", "kind": "device_tool", "device_kinds": ["physical"] }
+  ]
+}

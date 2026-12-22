@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64"><Configuration>Release</Configuration><Platform>ARM64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{AB023C66-1F9B-4F11-9705-7EBA82462F43}</ProjectGuid>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <SmartDir>$(ProjectDir)</SmartDir>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="$(SmartDir)smart.props" />
+  <PropertyGroup>
+    <OutDir>$(SmartBuild)plugins\smart\</OutDir>
+    <SmartTarget Condition="'$(Platform)'=='Win32'">windows-x86</SmartTarget>
+    <SmartTarget Condition="'$(Platform)'=='x64'">windows-x64</SmartTarget>
+    <SmartTarget Condition="'$(Platform)'=='ARM64'">windows-arm64</SmartTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="plugin.cpp" />
+    <None Include="plugin.json.in" />
+    <ProjectReference Include="libsmartmon.vcxproj">
+      <Project>{A2443437-8BD2-4399-B100-58DF293AC880}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Target Name="WritePluginManifest" AfterTargets="Build">
+    <PropertyGroup>
+      <PluginJson>$([System.IO.File]::ReadAllText('$(ProjectDir)plugin.json.in').Replace('@SMART_TARGET@', '$(SmartTarget)').Replace('@SMART_MODULE@', 'smart.dll'))</PluginJson>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(OutDir)plugin.json" Lines="$(PluginJson)" Encoding="ASCII" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <FileWrites Include="$(OutDir)plugin.json" />
+    </ItemGroup>
+  </Target>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

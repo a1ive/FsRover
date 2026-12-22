@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <rover_plugin.h>
+#include <cstdio>
+#include <cstring>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+
+#define CHECK(expr) do { if (!(expr)) { \
+	std::fprintf (stderr, "FAIL line %d: %s\n", __LINE__, #expr); return false; \
+} } while (0)
+
+static uint32_t RP_CALL cancelled (rp_job) { return 0; }
+static void RP_CALL progress (rp_job, uint64_t, uint64_t) {}
+static void RP_CALL error (rp_job, const char *) {}
+
+static bool
+exercise (rp_init_fn init, uint32_t abi)
+{
+	const rp_job_api jobs = { sizeof (jobs), abi, cancelled, progress, error };
+	rp_host_api host = { sizeof (host), abi, "en", &jobs, nullptr, nullptr, nullptr };
+	rp_plugin_api api = {};
+	api.struct_size = RP_END (rp_plugin_api, shutdown);
+	api.abi_version = abi;
+	CHECK (init (RP_ABI (2, 0), &host, &api) == RP_E_ABI);
+	host.struct_size = RP_END (rp_host_api, devices) - 1;
+	CHECK (init (abi, &host, &api) == RP_E_ABI);
+	host.struct_size = sizeof (host);
+	api.struct_size--;
+	CHECK (init (abi, &host, &api) == RP_E_ABI);
+	api.struct_size++;
+	CHECK (init (abi, &host, &api) == RP_OK);
+	CHECK (api.abi_version == RP_ABI_1_0 && api.struct_size == RP_END (rp_plugin_api, shutdown));
+	CHECK (api.id && !std::strcmp (api.id, "org.fsrover.smart"));
+	CHECK (api.version && !std::strcmp (api.version, "0.1.0"));
+	CHECK (api.capabilities == RP_CAP_DEVICE_TOOL && api.handler_count == 1);
+	CHECK (api.get_handler && api.shutdown);
+	const rp_handler *h = nullptr;
+	CHECK (api.get_handler (api.module, 1, &h) == RP_E_INVALID);
+	CHECK (api.get_handler (api.module, 0, &h) == RP_OK);
+	CHECK (h && h->struct_size >= RP_END (rp_handler, device_tool) && h->abi_version == api.abi_version);
+	CHECK (h->id && !std::strcmp (h->id, "health") && h->kind == RP_DEVICE_TOOL);
+	CHECK (!h->probe && !h->inspector && !h->viewer && h->device_tool);
+	CHECK (h->device_tool->struct_size >= RP_END (rp_device_tool_api, run));
+	CHECK (h->device_tool->abi_version == api.abi_version && h->device_tool->run);
+	CHECK (h->device_tool->run (api.module, h->id, nullptr, nullptr, RP_DIAG_OPEN, nullptr)
+		== RP_E_UNSUPPORTED);
+	api.shutdown (api.module);
+	return true;
+}
+
+static bool
+load_once ()
+{
+#ifdef _WIN32
+	wchar_t path[32768];
+	const DWORD length = GetFullPathNameW (L"plugins\\smart\\smart.dll", _countof (path), path, nullptr);
+	CHECK (length && length < _countof (path));
+	const auto handle = LoadLibraryExW (path, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	CHECK (handle);
+	const auto init = reinterpret_cast<rp_init_fn> (GetProcAddress (handle, "rover_plugin_init"));
+#else
+	void *handle = dlopen ("./plugins/smart/smart.so", RTLD_NOW | RTLD_LOCAL);
+	if (!handle)
+		std::fprintf (stderr, "%s\n", dlerror ());
+	CHECK (handle);
+	const auto init = reinterpret_cast<rp_init_fn> (dlsym (handle, "rover_plugin_init"));
+#endif
+	CHECK (init);
+	const bool ok = exercise (init, RP_ABI_1_0) && exercise (init, RP_ABI_1_1);
+#ifdef _WIN32
+	CHECK (FreeLibrary (handle));
+	CHECK (!GetModuleHandleW (L"smart.dll"));
+#else
+	CHECK (dlclose (handle) == 0);
+	CHECK (!dlopen ("./plugins/smart/smart.so", RTLD_NOW | RTLD_NOLOAD));
+#endif
+	return ok;
+}
+
+int
+main ()
+{
+	if (!load_once () || !load_once ())
+		return 1;
+	std::puts ("PASS dynamic load, ABI 1.0/1.1, descriptor, unsupported run, shutdown and unload x2");
+	return 0;
+}

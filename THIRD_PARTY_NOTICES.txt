@@ -29,6 +29,7 @@ file (libmagic)          BSD-2-Clause             filetype/file/
 Dokany                   LGPL-3.0-or-later        FsRover/dokan/
 WinFsp-FUSE ABI          GPL-3.0 + FLOSS exc.     FsRover/winfsp_fuse.h
 libcdi                   MIT                      FsRover/libcdi/
+libsmartmon (P5.0)       GPL-2.0-or-later, BSD    plugins/smart/third_party/smartmontools/
 MD4C                     MIT                      FsRover/md4c/
 NanoSVG                  zlib                     FsRover/nanosvg/
 tiny-webp                BSD-3-Clause             FsRover/tiny-webp/
@@ -420,6 +421,21 @@ under the GNU General Public License, version 2 or (at your option) any
 later version; Rover uses it under GPL-3.0-or-later.  See
 <https://www.gnu.org/licenses/old-licenses/gpl-2.0.html> and
 <https://www.cgsecurity.org/wiki/TestDisk>.
+
+
+3.8 libsmartmon - standalone SMART plugin
+----------------------------------------
+
+The standalone build uses a subset of the upstream smartmontools
+submodule at commit 2c2bd31b8380. Core sources are GPL-2.0-or-later.
+See COPYING, doc/AUTHORS and individual notices in the submodule.
+plugins/smart/README.rover.md describes the separate configuration
+and patches. The Linux NVMe UAPI header carries GPL-2.0 WITH
+Linux-syscall-note, reproduced in plugins/smart/third_party/.
+
+sg_unaligned.h, Copyright (c) 2014-2018 Douglas Gilbert, uses the BSD
+terms in plugins/smart/third_party/BSD_LICENSE. Include that notice, its conditions
+and disclaimer in binary distributions of the plugin.
 
 
 4. COMPONENTS WITH SPECIAL LICENSES

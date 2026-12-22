@@ -1,0 +1,399 @@
+diff --git a/include/smartmon/knowndrives.h b/include/smartmon/knowndrives.h
+--- a/include/smartmon/knowndrives.h
++++ b/include/smartmon/knowndrives.h
+@@ -59,18 +59,7 @@
+   const ata_identify_device * drive, ata_vendor_attr_defs & defs,
+   firmwarebug_defs & firmwarebugs, std::string & dbversion);
+
+-// Get path for additional database file
+-const char * get_drivedb_path_add();
+-
+-#ifdef SMARTMONTOOLS_DRIVEDBDIR
+-// Get path for default database file
+-const char * get_drivedb_path_default();
+-#endif
+-
+-// Read drive database from file.
+-bool read_drive_database(const char * path);
+-
+-// Init default db entry and optionally read drive databases from standard places.
++// FsRover (2026-12-22): only the compiled database is available.
+ bool init_drive_database(bool use_default_db);
+
+ // Get vendor attribute options from default db entry.
+diff --git a/lib/knowndrives.cpp b/lib/knowndrives.cpp
+--- a/lib/knowndrives.cpp
++++ b/lib/knowndrives.cpp
+@@ -34,10 +34,7 @@
+
+
+ // Builtin table of known drives.
+-// Used as a default if not read from
+-// "/usr/{,/local}share/smartmontools/drivedb.h"
+-// or any other file specified by '-B' option,
+-// see read_default_drive_databases() below.
++// FsRover (2026-12-22): this is the only permitted table.
+ // The drive_settings structure is described in drivedb.h.
+ const drive_settings builtin_knowndrives[] = {
+ #include "drivedb.h"
+@@ -605,343 +602,7 @@
+
+
+ /////////////////////////////////////////////////////////////////////////////
+-// Parser for drive database files
+-
+-// Abstract pointer to read file input.
+-// Operations supported: c = *p; c = p[1]; ++p;
+-class stdin_iterator
+-{
+-public:
+-  explicit stdin_iterator(FILE * f)
+-    : m_f(f), m_next(0) { get(); get(); }
+-
+-  stdin_iterator & operator++()
+-    { get(); return *this; }
+-
+-  char operator*() const
+-    { return m_c; }
+-
+-  char operator[](int i) const
+-    {
+-      if (i != 1)
+-        fail();
+-      return m_next;
+-    }
+-
+-private:
+-  FILE * m_f;
+-  char m_c, m_next;
+-  void get();
+-  void fail() const;
+-};
+-
+-void stdin_iterator::get()
+-{
+-  m_c = m_next;
+-  int ch = getc(m_f);
+-  m_next = (ch != EOF ? ch : 0);
+-}
+-
+-void stdin_iterator::fail() const
+-{
+-  throw std::runtime_error("stdin_iterator: wrong usage");
+-}
+-
+-
+-// Use above as parser input 'pointer'. Can easily be changed later
+-// to e.g. 'const char *' if above is too slow.
+-typedef stdin_iterator parse_ptr;
+-
+-// Skip whitespace and comments.
+-static parse_ptr skip_white(parse_ptr src, const char * path, int & line)
+-{
+-  for ( ; ; ++src) switch (*src) {
+-    case ' ': case '\t':
+-      continue;
+-
+-    case '\n':
+-      ++line;
+-      continue;
+-
+-    case '/':
+-      switch (src[1]) {
+-        case '/':
+-          // skip '// comment'
+-          ++src; ++src;
+-          while (*src && *src != '\n')
+-            ++src;
+-          if (*src)
+-            ++line;
+-          break;
+-        case '*':
+-          // skip '/* comment */'
+-          ++src; ++src;
+-          for (;;) {
+-            if (!*src) {
+-              lib_printf("%s(%d): Missing '*/'\n", path, line);
+-              return src;
+-            }
+-            char c = *src; ++src;
+-            if (c == '\n')
+-              ++line;
+-            else if (c == '*' && *src == '/')
+-              break;
+-          }
+-          break;
+-        default:
+-          return src;
+-      }
+-      continue;
+-
+-    default:
+-      return src;
+-  }
+-}
+-
+-// Info about a token.
+-struct token_info
+-{
+-  char type;
+-  int line;
+-  std::string value;
+-
+-  token_info() : type(0), line(0) { }
+-};
+-
+-// Get next token.
+-static parse_ptr get_token(parse_ptr src, token_info & token, const char * path, int & line)
+-{
+-  src = skip_white(src, path, line);
+-  switch (*src) {
+-    case '{': case '}': case ',':
+-      // Simple token
+-      token.type = *src; token.line = line;
+-      ++src;
+-      break;
+-
+-    case '"':
+-      // String constant
+-      token.type = '"'; token.line = line;
+-      token.value = "";
+-      do {
+-        for (++src; *src != '"'; ++src) {
+-          char c = *src;
+-          if (!c || c == '\n' || (c == '\\' && !src[1])) {
+-            lib_printf("%s(%d): Missing terminating '\"'\n", path, line);
+-            token.type = '?'; token.line = line;
+-            return src;
+-          }
+-          if (c == '\\') {
+-            c = *++src;
+-            switch (c) {
+-              case 'n' : c = '\n'; break;
+-              case '\n': ++line; break;
+-              case '\\': case '"': break;
+-              default:
+-                lib_printf("%s(%d): Unknown escape sequence '\\%c'\n", path, line, c);
+-                token.type = '?'; token.line = line;
+-                continue;
+-            }
+-          }
+-          token.value += c;
+-        }
+-        // Lookahead to detect string constant concatenation
+-        src = skip_white(++src, path, line);
+-      } while (*src == '"');
+-      break;
+-
+-    case 0:
+-      // EOF
+-      token.type = 0; token.line = line;
+-      break;
+-
+-    default:
+-      lib_printf("%s(%d): Syntax error, invalid char '%c'\n", path, line, *src);
+-      token.type = '?'; token.line = line;
+-      while (*src && *src != '\n')
+-        ++src;
+-      break;
+-  }
+-
+-  return src;
+-}
+-
+-// Parse drive database from abstract input pointer.
+-static bool parse_drive_database(parse_ptr src, drive_database & db, const char * path)
+-{
+-  int state = 0, field = 0;
+-  std::string values[5];
+-  bool ok = true;
+-
+-  token_info token; int line = 1;
+-  src = get_token(src, token, path, line);
+-  for (;;) {
+-    // EOF is ok after '}', trailing ',' is also allowed.
+-    if (!token.type && (state == 0 || state == 4))
+-      break;
+-
+-    // Check expected token
+-    const char expect[] = "{\",},";
+-    if (token.type != expect[state]) {
+-      if (token.type != '?')
+-        lib_printf("%s(%d): Syntax error, '%c' expected\n", path, token.line, expect[state]);
+-      ok = false;
+-      // Skip to next entry
+-      while (token.type && token.type != '{')
+-        src = get_token(src, token, path, line);
+-      state = 0;
+-      if (token.type)
+-        continue;
+-      break;
+-    }
+-
+-    // Interpret parser state
+-    switch (state) {
+-      case 0: // ... ^{...}
+-        state = 1; field = 0;
+-        break;
+-      case 1: // {... ^"..." ...}
+-        switch (field) {
+-          case 1: case 2:
+-            if (!token.value.empty()) {
+-              regular_expression regex;
+-              if (!regex.compile(token.value.c_str())) {
+-                lib_printf("%s(%d): Error in regular expression: %s\n", path, token.line, regex.get_errmsg());
+-                ok = false;
+-              }
+-            }
+-            else if (field == 1) {
+-              lib_printf("%s(%d): Missing regular expression for drive model\n", path, token.line);
+-              ok = false;
+-            }
+-            break;
+-          case 4:
+-            if (!token.value.empty()) {
+-              // Syntax check
+-              switch (get_modelfamily_type(values[0].c_str())) {
+-                case DBENTRY_ATA_DEFAULT: {
+-                  ata_vendor_attr_defs defs;
+-                  if (!parse_default_presets(token.value.c_str(), defs)) {
+-                    lib_printf("%s(%d): Syntax error in DEFAULT option string\n", path, token.line);
+-                    ok = false;
+-                  }
+-                } break;
+-                default: { // DBENTRY_ATA
+-                  ata_vendor_attr_defs defs; firmwarebug_defs fix;
+-                  if (!parse_presets(token.value.c_str(), defs, fix)) {
+-                    lib_printf("%s(%d): Syntax error in preset option string\n", path, token.line);
+-                    ok = false;
+-                  }
+-                } break;
+-                case DBENTRY_USB: {
+-                  std::string type;
+-                  if (!parse_usb_type(token.value.c_str(), type)) {
+-                    lib_printf("%s(%d): Syntax error in USB type string\n", path, token.line);
+-                    ok = false;
+-                  }
+-                } break;
+-              }
+-            }
+-            break;
+-        }
+-        values[field] = token.value;
+-        state = (++field < 5 ? 2 : 3);
+-        break;
+-      case 2: // {... "..."^, ...}
+-        state = 1;
+-        break;
+-      case 3: // {...^}, ...
+-        {
+-          drive_settings entry;
+-          entry.modelfamily    = values[0].c_str();
+-          entry.modelregexp    = values[1].c_str();
+-          entry.firmwareregexp = values[2].c_str();
+-          entry.warningmsg     = values[3].c_str();
+-          entry.presets        = values[4].c_str();
+-          db.push_back(entry);
+-        }
+-        state = 4;
+-        break;
+-      case 4: // {...}^, ...
+-        state = 0;
+-        break;
+-      default:
+-        lib_printf("Bad state %d\n", state);
+-        return false;
+-    }
+-    src = get_token(src, token, path, line);
+-  }
+-  return ok;
+-}
+-
+-// Read drive database from file.
+-bool read_drive_database(const char * path)
+-{
+-  stdio_file f(path, "r"
+-#ifdef __CYGWIN__ // Allow files with '\r\n'.
+-                      "t"
+-#endif
+-                         );
+-  if (!f) {
+-    lib_printf("%s: cannot open drive database file\n", path);
+-    return false;
+-  }
+-
+-  return parse_drive_database(parse_ptr(f), knowndrives, path);
+-}
+-
+-// Get path for additional database file
+-const char * get_drivedb_path_add()
+-{
+-#ifndef _WIN32
+-  return SMARTMONTOOLS_SYSCONFDIR"/smart_drivedb.h";
+-#else
+-  static std::string path = get_exe_dir() + "/drivedb-add.h";
+-  return path.c_str();
+-#endif
+-}
+-
+-#ifdef SMARTMONTOOLS_DRIVEDBDIR
+-
+-// Get path for default database file
+-const char * get_drivedb_path_default()
+-{
+-#ifndef _WIN32
+-  return SMARTMONTOOLS_DRIVEDBDIR"/drivedb.h";
+-#else
+-  static std::string path = get_exe_dir() + "/drivedb.h";
+-  return path.c_str();
+-#endif
+-}
+-
+-#endif
+-
+-// Read drive databases from standard places.
+-static bool read_default_drive_databases()
+-{
+-  // Read file for local additions: /{,usr/local/}etc/smart_drivedb.h
+-  const char * db1 = get_drivedb_path_add();
+-  if (!access(db1, 0)) {
+-    if (!read_drive_database(db1))
+-      return false;
+-  }
+-
+-#ifdef SMARTMONTOOLS_DRIVEDBDIR
+-  // Read file from package: /usr/{,local/}share/smartmontools/drivedb.h
+-  const char * db2 = get_drivedb_path_default();
+-  if (!access(db2, 0)) {
+-    if (!read_drive_database(db2))
+-      return false;
+-  }
+-  else
+-#endif
+-  {
+-    // Append builtin table.
+-    knowndrives.append(builtin_knowndrives, builtin_knowndrives_size);
+-  }
+-
+-  return true;
+-}
++// FsRover: external drive database parser and search paths omitted.
+
+ static ata_vendor_attr_defs default_attr_defs;
+
+@@ -980,11 +641,12 @@
+   return true;
+ }
+
+-// Init default db entry and optionally read drive databases from standard places.
++// Initialize the default attributes and optionally enable the compiled table.
+ bool init_drive_database(bool use_default_db)
+ {
+-  if (use_default_db && !read_default_drive_databases())
+-    return false;
++  // FsRover: append the compiled table without probing external files.
++  if (use_default_db)
++    knowndrives.append(builtin_knowndrives, builtin_knowndrives_size);
+
+   return init_default_attr_defs();
+ }
