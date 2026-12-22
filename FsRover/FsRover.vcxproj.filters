@@ -198,6 +198,9 @@
     <ClInclude Include="..\common\plugin\manifest.h">
       <Filter>common</Filter>
     </ClInclude>
+    <ClInclude Include="..\common\plugin\windows_disk.h">
+      <Filter>common</Filter>
+    </ClInclude>
     <ClInclude Include="..\common\plugin\report.h">
       <Filter>common</Filter>
     </ClInclude>

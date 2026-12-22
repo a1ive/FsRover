@@ -66,7 +66,10 @@ The namespace must resolve to a unique controller. Recheck the opened
 block device and disk sequence, then issue NVMe admin reads, libata
 ATA PASS-THROUGH(16) via SG_IO, or SCSI SG_IO data-in commands.
 Unsupported mappings fail without probing alternative transports.
-No protocol query is made at registration. USB and RAID are outside P5.2.
+No protocol query is made at registration. The [P5.3 USB review](bridges.md)
+lists the firmware and protocol evidence, offline command traces and
+rejections. No USB bridge or RAID tunnel is enabled. Access denial stops
+the query even when it occurs while reading optional fields.
 
 ## Refreshing the pin
 

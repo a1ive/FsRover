@@ -1749,7 +1749,10 @@ In counter tables, **HEX** switches the displayed numeric column without
 querying the disk. The bytes column retains protocol order. Exported JSON
 includes both numeric columns and may include the drive serial number.
 Check it before sharing. USB bridges, RAID and virtual disks are excluded.
-An unsupported request never launches the legacy viewer.
+SCSI/SAS requires matching device and adapter bus types. If access is
+revoked or the selected disk changes, the report closes. A blocked
+driver call must return before the plugin can finish closing. FsRover
+does not request elevation or launch the legacy viewer on failure.
 
 ### Requirements
 

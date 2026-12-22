@@ -73,7 +73,7 @@ if(BUILD_TESTING)
 	add_test(NAME smartcheck COMMAND smartcheck)
 
 	add_executable(smartdb ../../tests/plugin/smart/database.cpp ../../tests/plugin/smart/protocols.cpp
-		${protocols} ../../common/plugin/report.cpp)
+		../../tests/plugin/smart/bridges.cpp ${protocols} ../../common/plugin/report.cpp)
 	target_include_directories(smartdb PRIVATE ../../sdk)
 	target_link_libraries(smartdb PRIVATE smartmon)
 	target_compile_options(smartdb PRIVATE -Wall -Wextra -Werror)

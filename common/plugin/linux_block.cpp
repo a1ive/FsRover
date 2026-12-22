@@ -82,6 +82,31 @@ rp_status verify_block (const linux_block &d, const struct stat &opened, uint64_
 		? RP_OK : RP_E_GONE;
 }
 
+bool direct_bus (const linux_block &target, std::string_view bus)
+{
+	// A USB/UAS disk also has a SCSI host and target. Check all ancestors
+	// before accepting any transport inferred from the disk or host hint.
+	bool ata = false, sas = false, host = false, scsi = false;
+	for (auto &part : target.sysfs)
+	{
+		auto &name = part.native ();
+		if (name.starts_with ("usb") || name.starts_with ("virtio")
+			|| name.starts_with ("session") || name == "virtual")
+			return false;
+		ata |= name.starts_with ("ata");
+		sas |= name.starts_with ("end_device-");
+		host |= name.starts_with ("host");
+		scsi |= name.starts_with ("target");
+	}
+	if (target.nsid)
+		return !ata && !sas && !scsi && bus == "nvme";
+	if (!host || !scsi || (ata && sas))
+		return false;
+	if (ata)
+		return bus == "ata" || bus == "sata";
+	return bus == "scsi" || (sas && bus == "sas");
+}
+
 rp_status open_block (const linux_block &target, int &fd)
 {
 	fd = -1;

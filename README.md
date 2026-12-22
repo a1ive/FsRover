@@ -89,7 +89,8 @@ Add `/p:FSROVER_BUNDLE_SMART=1` to a Windows Release solution build with
 admin features enabled to include the experimental DeviceTool package and
 pin its hashes. The [Diagnostics → SMART](FsRover/help.md#7-smart) command
 reads direct ATA/SATA, NVMe and SCSI/SAS devices. The module never starts
-smartctl or scans for other disks. USB bridges and RAID are excluded.
+smartctl or scans for other disks. [USB bridges and RAID](plugins/smart/bridges.md)
+remain excluded.
 The existing libcdi viewer remains available separately.
 
 ## Linux build

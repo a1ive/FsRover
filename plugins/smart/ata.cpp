@@ -29,7 +29,7 @@ rp_status sector (query &q, command op, T &out)
 	}
 	catch (rp_status status)
 	{
-		reason (status); // Propagate cancellation and lost identity.
+		reason (status); // Propagate cancellation, permission loss and lost identity.
 		return status;
 	}
 }

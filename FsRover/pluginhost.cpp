@@ -96,7 +96,7 @@ bool bundled_only ()
 		throw std::runtime_error ("Cannot query process token");
 	BOOL ok = GetTokenInformation (token, TokenElevation, &elevation, sizeof (elevation), &length);
 	CloseHandle (token);
-	if (!ok)
+	if (!ok || length != sizeof (elevation))
 		throw std::runtime_error ("Cannot query token elevation");
 	return elevation.TokenIsElevated != 0;
 }
@@ -506,7 +506,8 @@ public:
 		}
 		verify ();
 		bool direct = direct_package (info);
-		host = { sizeof (host), RP_ABI_1_1, locale.c_str (), &jobs, direct ? nullptr : &streams,
+		static const rp_job_api device_jobs { sizeof (rp_job_api), RP_ABI_1_0, device_cancelled, progress, error };
+		host = { sizeof (host), RP_ABI_1_1, locale.c_str (), direct ? &device_jobs : &jobs, direct ? nullptr : &streams,
 			&reports, direct ? &devices : nullptr };
 	}
 

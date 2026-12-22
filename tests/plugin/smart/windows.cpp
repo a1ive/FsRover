@@ -4,19 +4,23 @@
 #include "resource.h"
 #include <winioctl.h>
 #include <cstdio>
+#include <rover.h>
 
 #define CHECK(x) do { if (!(x)) { std::fprintf (stderr, "FAIL %d: %s\n", __LINE__, #x); ExitProcess (1); } } while (0)
 
 // Intercept OS boundaries in this executable only. No elevated token or disk I/O.
-static bool admin, deny_token;
+static std::atomic<bool> admin, deny_token;
+static bool denied_open, short_token;
+static std::atomic<bool> fail_once;
+static STORAGE_BUS_TYPE adapter_bus = BusTypeUsb;
 static std::atomic<unsigned> opens, instance { 1 };
 static STORAGE_BUS_TYPE fake_bus = BusTypeNvme;
 static BOOL token_query (HANDLE, TOKEN_INFORMATION_CLASS kind, void *p, DWORD n, DWORD *size)
 {
 	CHECK (kind == TokenElevation && n == sizeof (TOKEN_ELEVATION));
 	static_cast<TOKEN_ELEVATION *> (p)->TokenIsElevated = admin;
-	*size = n;
-	return !deny_token;
+	*size = short_token ? n - 1 : n;
+	return !deny_token && !fail_once.exchange (false);
 }
 #define GetTokenInformation token_query
 #include "../../../FsRover/pluginhost.cpp"
@@ -33,10 +37,15 @@ static HANDLE open_disk (const wchar_t *name, DWORD mask, DWORD, void *, DWORD, 
 {
 	CHECK (!wcscmp (name, L"\\\\.\\PhysicalDrive7") && !mask);
 	++opens;
+	if (denied_open)
+	{
+		SetLastError (ERROR_ACCESS_DENIED);
+		return INVALID_HANDLE_VALUE;
+	}
 	return CreateEventW (nullptr, TRUE, FALSE, nullptr);
 }
 
-static BOOL control (HANDLE, DWORD code, void *, DWORD, void *data, DWORD n, DWORD *got, void *)
+static BOOL control (HANDLE, DWORD code, void *request, DWORD, void *data, DWORD n, DWORD *got, void *)
 {
 	if (code == IOCTL_STORAGE_GET_DEVICE_NUMBER_EX)
 	{
@@ -49,6 +58,16 @@ static BOOL control (HANDLE, DWORD code, void *, DWORD, void *data, DWORD n, DWO
 	else
 	{
 		CHECK (code == IOCTL_STORAGE_QUERY_PROPERTY);
+		auto id = static_cast<STORAGE_PROPERTY_QUERY *> (request)->PropertyId;
+		if (id == StorageAdapterProperty)
+		{
+			auto a = static_cast<STORAGE_ADAPTER_DESCRIPTOR *> (data);
+			CHECK (n == sizeof (*a));
+			a->Size = *got = n;
+			a->BusType = (BYTE) adapter_bus;
+			return TRUE;
+		}
+		CHECK (id == StorageDeviceProperty);
 		auto p = static_cast<STORAGE_DEVICE_DESCRIPTOR *> (data);
 		p->Size = *got = sizeof (*p);
 		p->BusType = fake_bus;
@@ -69,6 +88,7 @@ using namespace mainwnd;
 using namespace plugins;
 
 enum scenario { normal, cancel_button, close_window, changed, removed, reused, exiting };
+static HANDLE gate;
 static scenario test;
 static int step;
 
@@ -108,6 +128,17 @@ static void CALLBACK drive (HWND, UINT, UINT_PTR, DWORD)
 		return;
 	auto s = reinterpret_cast<session *> (GetWindowLongPtrW (active, DWLP_USER));
 	auto refresh_button = GetDlgItem (active, IDC_REPORT_HEX);
+	if (test == exiting && step == 3)
+	{
+		if (!s->job.cancelled)
+			return;
+		CHECK (s->pending.valid () && GetModuleHandleW (L"smart.dll") && !IsWindowEnabled (GetDlgItem (active, IDCANCEL)));
+		MSG msg;
+		CHECK (!PeekMessageW (&msg, g_main, WM_CLOSE, WM_CLOSE, PM_NOREMOVE));
+		step = 4;
+		CHECK (SetEvent (gate));
+		return;
+	}
 	if (test != normal)
 	{
 		if (!s->job.done)
@@ -127,7 +158,7 @@ static void CALLBACK drive (HWND, UINT, UINT_PTR, DWORD)
 		}
 		case removed: plugins_removed (); break;
 		case reused: ++instance; break;
-		case exiting: plugins_request_exit (); break;
+		case exiting: step = 3; plugins_request_exit (); break;
 		default: CHECK (false);
 		}
 		return;
@@ -140,7 +171,7 @@ static void CALLBACK drive (HWND, UINT, UINT_PTR, DWORD)
 	ListView_GetItemText (rows, 0, 1, data, 256);
 	CHECK (!wcscmp (data, step == 0 ? L"1" : L"2"));
 	CHECK (GetWindowTextW (active, data, 256) && wcsstr (data, L"hd7  ["));
-	CHECK (s->job.done == (unsigned) step + 1);
+	CHECK (s->job.done == (unsigned) step + 4);
 	auto groups = GetDlgItem (active, IDC_REPORT_GROUPS);
 	auto toggle = GetDlgItem (active, IDC_REPORT_BASE);
 	auto reads = opens.load ();
@@ -165,7 +196,121 @@ static void CALLBACK drive (HWND, UINT, UINT_PTR, DWORD)
 	SendMessageW (active, WM_COMMAND, IDC_REPORT_HEX, 0);
 }
 
-int main ()
+static void failures (const std::wstring &base, backend_diskent &d)
+{
+	CHECK (backend_start (g_main, true));
+	MSG msg;
+	CHECK (GetMessageW (&msg, g_main, WM_APP_BACKEND_READY, WM_APP_BACKEND_READY) > 0);
+	auto archive = narrow (base + L"\\sample.tar");
+	CHECK (backend_call ([&] { CHECK (!rover_winfile_add ("img0", archive.c_str (), 0)); }));
+	const char *path = "(img0)/sample.bin";
+	auto browse = [&] {
+		CHECK (backend_call ([&] {
+			bool found = false;
+			CHECK (!rover_dir_list ("(img0)/", [] (const rover_dirent *ent, void *data) {
+				if (!strcmp (ent->name, "sample.bin"))
+					*static_cast<bool *> (data) = true;
+				return 0;
+			}, &found) && found);
+			auto f = rover_file_open (path);
+			uint8_t data[4096];
+			CHECK (f && rover_file_read (f, data, sizeof (data)) == sizeof (data));
+			rover_file_close (f);
+			for (size_t i = 0; i < sizeof (data); ++i)
+				CHECK (data[i] == (uint8_t) i);
+		}));
+	};
+	auto inspect_file = [&] (package &p) {
+		rp_job_impl job;
+		CHECK (p.info.module == "entropy.dll" && enable (p, "en-US"));
+		auto r = inspect (p, p.info.handlers.front (), &job, path, generation ()).get ();
+		CHECK (r.status == RP_OK && !r.report.records.empty ());
+	};
+	CHECK (g_cmdline.no_plugins && g_cmdline.no_windisk);
+	plugins_start ();
+	CHECK (packages.empty () && !devices_allowed ());
+	browse ();
+	g_cmdline.no_plugins = false;
+	deny_token = true;
+	auto denied = discover (base + L"\\valid");
+	CHECK (denied.size () == 1 && denied[0].problem.find ("token") != std::string::npos);
+	CHECK (!devices_allowed () && !enable (denied[0], "en-US", true));
+	browse ();
+	deny_token = false;
+	admin = true;
+	short_token = true;
+	g_cmdline.no_windisk = false;
+	CHECK (!devices_allowed ());
+	short_token = false;
+	for (int i = 0; i < 3; ++i)
+	{
+		admin = i != 0;
+		g_cmdline.no_windisk = i == 1;
+		auto list = discover (base + L"\\valid");
+		CHECK (list.size () == 2);
+		for (auto &p : list)
+		{
+			if (!direct_package (p.info))
+				inspect_file (p);
+			else if (i != 2 || !FSROVER_ENABLE_ADMIN_FEATURES)
+				CHECK (!enable (p, "en-US", true) && !p.worker && !devices_allowed ());
+			else
+				CHECK (p.problem.empty () && !p.enabled && !enable (p, "en-US") && !p.worker);
+		}
+		browse ();
+	}
+	CHECK (!opens && !GetModuleHandleW (L"smart.dll"));
+	printf ("PASS admin features=%d, ordinary, token failure, no host disks, disabled, --no-plugins, browse/Entropy\n",
+		FSROVER_ENABLE_ADMIN_FEATURES);
+#if FSROVER_ENABLE_ADMIN_FEATURES
+	auto valid = discover (base + L"\\valid");
+	auto entropy = std::find_if (valid.begin (), valid.end (), [] (auto &p) { return p.info.module == "entropy.dll"; });
+	CHECK (entropy != valid.end ());
+	d.disk_object = disk_object (d);
+	d.disk_generation = generation ();
+	for (auto name : { L"manifest", L"image", L"missing", L"late", L"export" })
+	{
+		auto list = discover (base + L"\\" + name);
+		CHECK (list.size () == 1);
+		auto &p = list.front ();
+		auto before = opens.load ();
+		if (!wcscmp (name, L"export"))
+		{
+			CHECK (enable (p, "en-US", true));
+			rp_job_impl job;
+			auto r = diagnose (p, p.info.handlers.front (), &job, select_disk (d), RP_DIAG_OPEN).get ();
+			CHECK (r.status == RP_E_ABI && r.diagnostic == "Missing rover_plugin_init"
+				&& r.report.records.empty () && opens == before + 1);
+		}
+		else
+		{
+			if (!wcscmp (name, L"late"))
+			{
+				CHECK (p.problem.empty ());
+				auto file = CreateFileW ((p.directory + L"\\smart.dll").c_str (), GENERIC_WRITE,
+					0, nullptr, OPEN_EXISTING, 0, nullptr);
+				DWORD n;
+				CHECK (file != INVALID_HANDLE_VALUE && WriteFile (file, "X", 1, &n, nullptr) && n == 1);
+				CloseHandle (file);
+			}
+			CHECK (!enable (p, "en-US", true) && !p.worker && opens == before);
+			CHECK (!wcscmp (name, L"missing") ? !p.problem.empty () : p.problem.find ("SHA-256") != std::string::npos);
+		}
+		CHECK (!GetModuleHandleW (L"smart.dll"));
+		browse ();
+		inspect_file (*entropy);
+		printf ("PASS SMART %ls, no fallback, TAR listing/read and Entropy\n", name);
+	}
+	valid.clear ();
+#else
+	(void) d;
+#endif
+	CHECK (backend_call ([] { CHECK (!rover_winfile_del ("img0")); }));
+	CHECK (backend_stop ());
+	opens = 0;
+}
+
+int wmain (int argc, wchar_t **)
 {
 	setvbuf (stdout, nullptr, _IONBF, 0);
 	InitCommonControls ();
@@ -175,6 +320,15 @@ int main ()
 	d.dev_id = BACKEND_DEV_WINDISK;
 	d.size = 8192;
 	d.name = "hd7";
+	CHECK (argc == 4 && cmdline_parse () && g_cmdline.mounts.size () == 1);
+	auto &path = g_cmdline.mounts.front ().file;
+	failures (path.substr (0, path.find_last_of (L'\\')), d);
+	if (!FSROVER_ENABLE_ADMIN_FEATURES)
+	{
+		DestroyWindow (g_main);
+		return 0;
+	}
+	admin = false;
 	CHECK (!devices_allowed () && disk_object (d).empty ());
 	admin = true;
 	deny_token = true;
@@ -219,19 +373,53 @@ int main ()
 		return diagnose (p, p.info.handlers.front (), &job, select_disk (d), RP_DIAG_OPEN).get ();
 	};
 	CHECK (!opens && !GetModuleHandleW (L"smart.dll"));
-	for (auto kind : { BusTypeRAID, BusTypeVirtual, BusTypeSpaces, BusTypeUnknown })
+	for (auto kind : { BusTypeUsb, BusTypeScsi, BusTypeSas, BusTypeRAID, BusTypeVirtual, BusTypeSpaces, BusTypeUnknown })
 	{
 		fake_bus = kind;
 		CHECK (dispatch ().status == RP_E_UNSUPPORTED && !GetModuleHandleW (L"smart.dll"));
 	}
+	for (auto bus : { BusTypeScsi, BusTypeSas })
+	{
+		fake_bus = adapter_bus = bus;
+		auto selected = select_disk (d);
+		CHECK (!verify_disk (*selected));
+		adapter_bus = BusTypeUsb;
+		CHECK (verify_disk (*selected) == RP_E_GONE);
+	}
 	fake_bus = BusTypeNvme;
+	denied_open = true;
+	CHECK (dispatch ().status == RP_E_DENIED && !GetModuleHandleW (L"smart.dll"));
+	denied_open = false;
+	puts ("PASS USB, mismatched SCSI/SAS adapters, access denied before DLL load");
 	puts ("PASS permission, opt-in, whole disk filtering, rejected logical devices before DLL load");
+	gate = CreateEventW (nullptr, TRUE, FALSE, nullptr);
+	CHECK (gate && SetEnvironmentVariableA ("ROVER_TEST_GATE",
+		std::to_string (reinterpret_cast<uintptr_t> (gate)).c_str ()));
+	SetEnvironmentVariableA ("ROVER_TEST_DEVICE", "blocked");
+	for (int i = 0; i < 3; ++i)
+	{
+		rp_job_impl job;
+		auto pending = diagnose (p, p.info.handlers.front (), &job, select_disk (d), RP_DIAG_OPEN);
+		while (!job.done)
+			CHECK (pending.wait_for (std::chrono::milliseconds (2)) == std::future_status::timeout);
+		admin = i != 0;
+		fail_once = i == 1;
+		if (i == 2)
+			plugins_removed ();
+		CHECK (SetEvent (gate));
+		auto r = pending.get ();
+		CHECK (r.status == (i == 2 ? RP_E_GONE : RP_E_DENIED) && r.report.records.empty ());
+		CHECK (!fail_once && ResetEvent (gate));
+		admin = true;
+		d.disk_generation = generation ();
+	}
+	puts ("PASS blocked read, permission revoked, transient token failure and removal discard late success");
 	g_extracting = true;
 	for (auto which : { normal, cancel_button, close_window, changed, removed, reused, exiting })
 	{
 		test = which;
 		step = 0;
-		SetEnvironmentVariableA ("ROVER_TEST_DEVICE", test == normal || test == reused ? "" : "wait");
+		SetEnvironmentVariableA ("ROVER_TEST_DEVICE", test == normal || test == reused ? "" : test == exiting ? "blocked" : "wait");
 		auto count = opens.load ();
 		auto menu = CreatePopupMenu ();
 		append_device_menu (menu, d);
@@ -251,6 +439,8 @@ int main ()
 	}
 	MSG msg;
 	CHECK (PeekMessageW (&msg, g_main, WM_CLOSE, WM_CLOSE, PM_REMOVE));
+	CHECK (CloseHandle (gate));
+	puts ("PASS exit waited for blocked read and forwarded WM_CLOSE");
 	SetEnvironmentVariableA ("ROVER_TEST_DEVICE", "range");
 	auto bad = dispatch ();
 	CHECK (bad.status == RP_E_INVALID && bad.report.records.empty ());

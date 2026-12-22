@@ -129,6 +129,22 @@ int main (int argc, char **argv)
 				CHECK (reinterpret_cast<unsigned char *> (&info)[i] == 0xa5);
 		}
 	CHECK (actual == device.snapshot);
+	CHECK (direct_bus (actual, "nvme") && !direct_bus (actual, "scsi"));
+	linux_block disk;
+	auto test = [&] (const char *path, const char *bus)
+	{
+		disk.sysfs = sys / "devices/pci" / path / "host1/target1:0:0/1:0:0:0/block/sda";
+		return direct_bus (disk, bus);
+	};
+	CHECK (test ("ata1", "sata") && !test ("ata1", "scsi"));
+	CHECK (test ("port-1/end_device-1", "sas") && test ("", "scsi"));
+	CHECK (!test ("ata1/end_device-1", "sata") && !test ("", "sas"));
+	for (auto bus : { "sata", "ata", "scsi", "sas", "nvme", "usb" })
+		CHECK (!test ("usb1/1-2/1-2:1.0", bus) && !test ("usb1/ata1", bus)
+			&& !test ("virtio2", bus) && !test ("session2", bus));
+	disk.sysfs = sys / "devices/pci/block/sda";
+	CHECK (!direct_bus (disk, "scsi"));
+	puts ("PASS Linux USB/UAS ancestry, conflicting and missing transport mappings");
 	info.locator_flags = 0;
 	CHECK (locate_block (info, actual, sys) == RP_E_UNSUPPORTED);
 	info.locator_flags = RP_LOC_BLOCK;

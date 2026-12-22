@@ -111,6 +111,10 @@ void test_ata ()
 	CHECK (row.size () == 10 && row[1].data == "Unused_Rsvd_Blk_Ct_Chip");
 	CHECK (row[4].data.empty () && row[5].data == "Unknown" && row[6].data == "4660"
 		&& row[7].data == "000000001234" && row[8].data.size () == 6);
+	r.denied = op::status;
+	CHECK (r.run ("ata") == RP_E_DENIED);
+	r.sequence ({ op::identify, op::status });
+	r.denied = op::verify_errors;
 	auto &thr = r.replies[op::thresholds] = bytes (512);
 	thr[0] = 1;
 	thr[14] = 170;
@@ -132,7 +136,9 @@ void test_ata ()
 	id[170] = 0;
 	CHECK (r.run ("ata") == RP_E_UNSUPPORTED);
 	r.sequence ({ op::identify });
-	CHECK (r.run ("usb") == RP_E_UNSUPPORTED && r.trace.empty ());
+	for (auto bus : { "usb", "uas", "sat", "sntasmedia", "sntrealtek", "sntjmicron", "jmb39x,0", "raid" })
+		CHECK (r.run (bus) == RP_E_UNSUPPORTED && r.trace.empty ());
+	puts ("PASS no commands for USB or RAID transports, ATA permission loss stops before READ DATA");
 	puts ("PASS ATA identify/status/data/thresholds, disabled, presets, unknown, checksum and short data");
 }
 
@@ -188,6 +194,10 @@ void test_scsi ()
 	CHECK (row.size () == 4 && row[0].data == "Read uncorrected errors" && row[0].severity == RP_WARN
 		&& row[1].number == 258 && row[2].data == "0102");
 	CHECK (r.field ("Informational exceptions").severity == RP_ERROR && r.field ("Temperature (°C)").number == 39);
+	r.denied = op::exceptions;
+	CHECK (r.run ("scsi") == RP_E_DENIED);
+	r.sequence ({ op::inquiry, op::capacity, op::pages, op::exceptions });
+	r.denied = op::verify_errors;
 	r.replies[op::pages] = { 0, 0, 0, 1, 3 };
 	r.replies[op::read_errors][7] = 255;
 	CHECK (r.run ("scsi") == RP_E_CORRUPT);

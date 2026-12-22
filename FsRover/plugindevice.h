@@ -26,6 +26,7 @@ bool current (const disk_target &disk);
 std::shared_ptr<disk_target> select_disk (const backend_diskent &disk);
 rp_status verify_disk (disk_target &disk);
 extern const rp_device_api devices;
+uint32_t RP_CALL device_cancelled (rp_job token);
 rp_status run_device (const rp_handler &handler, rp_module module, rp_job job,
 	const disk_target &disk, uint32_t action, rp_report report);
 }

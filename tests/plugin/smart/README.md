@@ -1,4 +1,4 @@
-# P5.0–P5.2 SMART and DeviceTool checks
+# P5.0–P5.3 SMART and DeviceTool checks
 
 Run from the repository root. The output is deliberately outside the GUI's
 plugin directory. The module registers `org.fsrover.smart/health`. The default
@@ -50,7 +50,7 @@ python tests/plugin/smart/windows.py
 The harness uses the Release resources and objects, recompiling the loader,
 device checks and dialogs into a test executable. Only its token query, DOS
 mapping, drive open and storage metadata calls use synthetic replies. It
-compiles a fixture DLL with its own digest list under `build/p51/gui`.
+compiles a fixture DLL with its own digest list under `build/p53/gui`.
 Keep this package out of the product directory. The test drives the plugin
 manager, both trust prompts, diagnostics submenu dispatch and report dialog.
 It checks serial calls, expired and cross-thread handles, duplicate refresh,
@@ -125,6 +125,49 @@ output directory for each run. With no arguments it only tests extraction.
    counters and a temperature within the two samples. Inspect differences
    for composite formats, different sampling times or busy drives. The file
    check compares every extracted byte and prints a combined SHA-256.
+
+## P5.3 bridge review and failure tests
+
+No USB hardware or administrator token is needed. See the
+[bridge decisions and CDBs](../../../plugins/smart/bridges.md) for the
+pinned upstream references. The existing smartdb checks include the
+[offline translators](bridges.cpp) on every runnable platform. The trace
+prints VID/PID and bcdDevice in hex (ffffffff means absent), followed by
+the eight expected requests. The test SCSI target has no operating system
+backend. smartcheck also calls the real module with unsupported bus names.
+The independent Linux device_host test covers USB/UAS ancestry and
+conflicting transport hints before any block device is opened.
+
+The Windows test above also exercises failure handling. To test the
+admin feature switch, build and run the matching probe for each setting
+from an x64 VS developer PowerShell. The last build restores the opt-in
+SMART package.
+
+```powershell
+MSBuild.exe /m /nr:false /p:Configuration=Release /p:Platform=x64 /p:FSROVER_BUNDLE_SMART=1 /p:FSROVER_ENABLE_ADMIN_FEATURES=0 Rover.slnx
+python tests/plugin/smart/windows.py --admin-off
+MSBuild.exe /m /nr:false /p:Configuration=Release /p:Platform=x64 /p:FSROVER_BUNDLE_SMART=1 Rover.slnx
+python tests/plugin/smart/windows.py
+```
+
+- The test parses `--file` and `--no-plugins`, starts the real backend
+  without physical disks and verifies a TAR listing and all 4,096 bytes
+  of a test file. A failed token query blocks package approval. The plugin opt-out skips
+  discovery. Where inspectors are allowed it runs the actual
+  Entropy DLL. Ordinary privileges, no host disks, disabled admin features
+  and missing device approval all keep SMART inactive.
+- Isolated packages cover modified JSON, a modified or missing DLL, a
+  change between discovery and approval, and a separately hash-pinned
+  DLL missing `rover_plugin_init`. The last case checks the loader's
+  export failure after the digest check. Each case repeats browsing and
+  inspection. Only metadata calls on the simulated selected disk are
+  allowed. USB, adapter mismatch and access denial stop before DLL load.
+- A test DLL waits on an event to model an uninterruptible read. Changing
+  permission, failing a single token query or simulating removal invalidates
+  late results. The dialog also tests same-number replacement and exit.
+  Exit must keep the DLL mapped and delay the owner's close message until
+  the event is released. The test does not reproduce physical hot-unplug
+  or kernel driver timing.
 
 ## Evidence
 

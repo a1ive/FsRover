@@ -21,6 +21,7 @@
   <ItemGroup>
     <ClCompile Include="database.cpp" />
     <ClCompile Include="protocols.cpp" />
+    <ClCompile Include="bridges.cpp" />
     <ClCompile Include="$(SmartDir)ata.cpp" />
     <ClCompile Include="$(SmartDir)nvme.cpp" />
     <ClCompile Include="$(SmartDir)scsi.cpp" />

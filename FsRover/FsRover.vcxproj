@@ -252,6 +252,7 @@
     <ClInclude Include="..\sdk\rover_plugin.h" />
     <ClInclude Include="..\common\plugin\manifest.h" />
     <ClInclude Include="..\common\plugin\report.h" />
+    <ClInclude Include="..\common\plugin\windows_disk.h" />
     <ClInclude Include="cng_hash.h" />
     <ClInclude Include="plugindevice.h" />
     <ClInclude Include="pluginhost.h" />

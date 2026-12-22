@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <thread>
 
 #define CHECK(x) do { if (!(x)) { std::fprintf (stderr, "DLL failed %d: %s\n", __LINE__, #x); ExitProcess (2); } } while (0)
@@ -47,7 +48,16 @@ static rp_status RP_CALL run (rp_module, const char *, rp_job job, rp_device dev
 	host->jobs->progress (job, ++calls, 100);
 	char mode[16] {};
 	GetEnvironmentVariableA ("ROVER_TEST_DEVICE", mode, sizeof (mode));
-	if (!strcmp (mode, "wait"))
+	if (!strcmp (mode, "blocked"))
+	{
+		// Deliberately ignore cancellation until the host releases this "read".
+		char value[32] {};
+		CHECK (GetEnvironmentVariableA ("ROVER_TEST_GATE", value, sizeof (value)));
+		auto gate = reinterpret_cast<HANDLE> (std::strtoull (value, nullptr, 10));
+		CHECK (WaitForSingleObject (gate, 10000) == WAIT_OBJECT_0);
+		CHECK (host->jobs->cancelled (job));
+	}
+	else if (!strcmp (mode, "wait"))
 	{
 		while (!host->jobs->cancelled (job))
 			Sleep (2);

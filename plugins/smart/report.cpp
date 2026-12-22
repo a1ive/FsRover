@@ -85,7 +85,6 @@ const char *reason (rp_status status)
 	switch (status)
 	{
 	case RP_E_UNSUPPORTED: return "Unsupported";
-	case RP_E_DENIED: return "Access denied";
 	case RP_E_CORRUPT: return "Invalid response";
 	case RP_E_IO: return "Incomplete or failed read";
 	default: throw status;

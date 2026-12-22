@@ -2,6 +2,7 @@
 #include <rover_plugin.h>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -22,6 +23,53 @@ static_assert (sizeof (rp_device_info) == RP_END (rp_device_info, disk_sequence)
 static uint32_t RP_CALL cancelled (rp_job) { return 0; }
 static void RP_CALL progress (rp_job, uint64_t, uint64_t) {}
 static void RP_CALL error (rp_job, const char *) {}
+
+// Real module with a deliberately unusable locator. Unsupported buses must
+// fail before opening a path, asking for a second snapshot or emitting output.
+static const char *bus;
+static unsigned snapshots;
+static rp_status RP_CALL info (rp_device, rp_device_info *d)
+{
+	++snapshots;
+	d->kind = RP_DEVICE_PHYSICAL;
+	d->physical_number = UINT32_MAX;
+	d->bus = bus;
+	d->identity = "offline";
+	return RP_OK;
+}
+
+static bool
+rejected (rp_init_fn init, rp_host_api host, uint32_t abi)
+{
+	rp_device_api devices { sizeof (devices), abi, info, nullptr };
+	rp_report_api reports { sizeof (reports), abi,
+		[] (rp_report, const char *) -> rp_status { std::abort (); },
+		[] (rp_report, const char *, const rp_value *) -> rp_status { std::abort (); },
+		[] (rp_report) -> rp_status { std::abort (); },
+		[] (rp_report, const char *, uint32_t, const char *const *) -> rp_status { std::abort (); },
+		[] (rp_report, uint32_t, const rp_value *const *) -> rp_status { std::abort (); },
+		[] (rp_report) -> rp_status { std::abort (); } };
+	host.devices = &devices;
+	host.reports = &reports;
+	rp_plugin_api api {};
+	api.struct_size = sizeof (api);
+	api.abi_version = abi;
+	CHECK (!init (abi, &host, &api));
+	const rp_handler *h;
+	CHECK (!api.get_handler (api.module, 0, &h));
+	const char *names[] = { "usb", "uas", "sat", "sat,16", "sntasmedia", "sntrealtek",
+		"sntjmicron", "jmb39x,0", "raid", "unknown", "" };
+	for (auto name : names)
+	{
+		bus = name;
+		snapshots = 0;
+		CHECK (h->device_tool->run (api.module, h->id, reinterpret_cast<rp_job> (&host),
+			reinterpret_cast<rp_device> (&devices), RP_DIAG_OPEN, reinterpret_cast<rp_report> (&reports))
+			== RP_E_UNSUPPORTED && snapshots == 1);
+	}
+	api.shutdown (api.module);
+	return true;
+}
 
 static bool
 exercise (rp_init_fn init, uint32_t abi)
@@ -65,7 +113,7 @@ exercise (rp_init_fn init, uint32_t abi)
 	CHECK (h->device_tool->run (api.module, h->id, nullptr, nullptr, RP_DIAG_OPEN, nullptr)
 		== RP_E_UNSUPPORTED);
 	api.shutdown (api.module);
-	return true;
+	return rejected (init, host, abi);
 }
 
 static bool
@@ -102,6 +150,6 @@ main ()
 {
 	if (!load_once () || !load_once ())
 		return 1;
-	std::puts ("PASS dynamic load, ABI 1.0/1.1/1.2, descriptor, unsupported run, shutdown and unload x2");
+	std::puts ("PASS dynamic load, ABI 1.0/1.1/1.2, descriptor, USB/RAID rejection, shutdown and unload x2");
 	return 0;
 }

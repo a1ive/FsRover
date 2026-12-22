@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux 独立设备宿主验证 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。分页位图 Viewer、Linux 产品插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux 独立设备宿主验证 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。分页位图 Viewer、Linux 产品插件宿主和进程隔离仍在计划中。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -800,7 +800,7 @@ MZ 前缀，插件自行验证签名、可选头、计数与原始节范围。�
 
 ### P5　设备诊断 DeviceTool（SMART 与 SSD Flash ID）
 
-**状态**　P5.0 已完成独立构建与离线验证，P5.1 已接入 Windows 宿主和独立 Linux 验证程序。P5.2 已接入直连协议，Windows 随包构建仍需显式指定 `/p:FSROVER_BUNDLE_SMART=1`。P5.0～P5.4 用同一份 SMART 插件源码服务 Windows 和 Linux，P5.5～P5.7 增加独立的 SSD Flash ID 插件。P5 交付 Windows GUI 的设备诊断、可独立构建的 Linux 插件及验证程序。GTK 和 CLI 的产品入口留给 P6。迁移期间保留 [现有 Windows 对话框](FsRover/smartdlg.cpp) 和可选 libcdi 作对照，不为 libcdi 另写插件，不在新查询失败时自动调用旧实现。
+**状态**　P5.0 已完成独立构建与离线验证，P5.1 已接入 Windows 宿主和独立 Linux 验证程序。P5.2 已接入直连协议，P5.3 已完成桥接离线审核与异常处理。Windows 随包构建仍需显式指定 `/p:FSROVER_BUNDLE_SMART=1`。P5.0～P5.4 用同一份 SMART 插件源码服务 Windows 和 Linux，P5.5～P5.7 增加独立的 SSD Flash ID 插件。P5 交付 Windows GUI 的设备诊断、可独立构建的 Linux 插件及验证程序。GTK 和 CLI 的产品入口留给 P6。迁移期间保留 [现有 Windows 对话框](FsRover/smartdlg.cpp) 和可选 libcdi 作对照，不为 libcdi 另写插件，不在新查询失败时自动调用旧实现。
 
 #### SMART 构建与依赖
 
@@ -887,6 +887,14 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 
 - 按桥接芯片、固件、下游协议逐项审核 USB SAT 和 USB NVMe，保留准入依据及命令记录。验证未批准的桥接、写扇区型协议和不明确的映射在发出相关命令前被拒绝。分别记录实盘拔出、模拟拔出、盘号复用、权限变化、阻塞读取后退出的结果。
 - 覆盖普通权限、权限查询失败、无宿主盘、管理功能关闭、`--no-plugins`、包未启用、清单或 DLL 被替换、模块缺失和导出残缺。验证不自动提权、不回退扫描，文件浏览及其他允许的插件仍可用。
+
+**P5.3 实现与验证（2026-12-22）**　[桥接型号、修订与命令记录](plugins/smart/bridges.md)及[复现步骤](tests/plugin/smart/README.md)。本次按用户确认的范围进行源码审核、离线回放和模拟拔出。没有可用的 USB 硬盘盒，实盘准入清单为空。
+
+- 固定上游 `2c2bd31b8380`。核对 JMS539、RTL9201、ASM1352R 的 SATA 路径及 ASM2362、RTL9210、JMS581/583 的 NVMe 或双协议路径。USB 的 bcdDevice 不能单独证明固件和下游协议。`04e8:61fd` 和 `152d:0583` 在缺少修订信息时各有两种匹配。错误路由可能导致设备断开或 ATA 硬复位。JMB39x 打开时写四个唤醒扇区，排除整个路径。
+- [离线回放](tests/plugin/smart/bridges.cpp)让上游转换器向内存 SCSI 目标发送 SAT-16 四条、ASMedia E6 和 Realtek E4 各两条命令，逐字节核对 CDB、方向、长度及无额外命令。生产模块不使用这些 USB 转换器。Windows 宿主在加载 DLL 前拒绝 USB、RAID 和总线冲突，SCSI/SAS 在宿主和插件打开的句柄上分别复核适配器。Linux 校验 sysfs 上级路径，拒绝 USB/UAS 和不明确的映射。仅凭系统描述符不能排除隐藏实际传输层的控制器。
+- Windows x64 用真实管理器、菜单和报告窗口配合测试 DLL 与模拟系统响应。模拟移除使旧代次失效，同号换盘因实例 GUID 改变而丢弃结果。访问被拒绝、权限撤销或一次令牌查询失败都会停止查询。退出时等待模拟阻塞读取返回，再转发关闭消息并卸载。未执行物理拔插或验证内核驱动的阻塞时长。
+- 普通权限、无宿主盘、未启用及关闭管理功能分别验证了 SMART 不可用和 Entropy 可用。令牌查询失败、`--no-plugins` 下插件不可用，仍能浏览文件。清单和 DLL 篡改、批准前替换、缺 DLL 及已固定摘要但缺 `rover_plugin_init` 的模块均被拒绝，逐项复验 TAR 列表、内容和 Entropy。测试没有触发提权或扫描其他盘。
+- Windows x64、x86、ARM64 的显式随包 Release 解决方案、独立检查工程及 x64 关闭管理功能的解决方案均 0 警告、0 错误。Windows x64/x86、WSL Linux x64 实际加载并回放，ARM64 仅编译与静态包检查。Linux CTest 3/3，三个离线程序的系统调用跟踪中均无设备节点打开或 ioctl。未修改默认发布配置或 libcdi。
 
 #### P5.4　同盘对照、发布与移除 libcdi
 

@@ -3,6 +3,7 @@
 
 #include "../../sdk/rover_plugin.h"
 #include <filesystem>
+#include <string_view>
 #include <sys/stat.h>
 
 namespace plugins
@@ -24,5 +25,6 @@ rp_status resolve_block (dev_t number, linux_block &out,
 rp_status locate_block (const rp_device_info &info, linux_block &out,
 	const std::filesystem::path &sys = "/sys");
 rp_status verify_block (const linux_block &target, const struct stat &opened, uint64_t sequence);
+bool direct_bus (const linux_block &target, std::string_view bus);
 rp_status open_block (const linux_block &target, int &fd);
 }

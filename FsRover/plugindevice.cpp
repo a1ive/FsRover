@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "plugindevice.h"
+#include "../common/plugin/windows_disk.h"
 #include <winioctl.h>
 #include <charconv>
 #include <cstring>
@@ -11,6 +12,7 @@ namespace
 std::atomic<uint64_t> selection { 1 };
 thread_local const disk_target *borrowed;
 thread_local bool described;
+thread_local rp_status revoked;
 
 uint32_t number (const backend_diskent &d)
 {
@@ -36,20 +38,6 @@ std::wstring object_name (uint32_t n)
 	return {};
 }
 
-const char *bus_name (STORAGE_BUS_TYPE bus)
-{
-	switch (bus)
-	{
-	case BusTypeAta: return "ata";
-	case BusTypeSata: return "sata";
-	case BusTypeNvme: return "nvme";
-	case BusTypeScsi: return "scsi";
-	case BusTypeSas: return "sas";
-	case BusTypeUsb: return "usb";
-	default: return nullptr; // Includes RAID, virtual, spaces and unknown.
-	}
-}
-
 rp_status RP_CALL info (rp_device token, rp_device_info *out)
 {
 	if (!borrowed || token != reinterpret_cast<rp_device> (binding.token) || !out)
@@ -57,10 +45,8 @@ rp_status RP_CALL info (rp_device token, rp_device_info *out)
 	if (out->struct_size < RP_END (rp_device_info, physical_number) || (out->abi_version >> 16) != 1)
 		return RP_E_ABI;
 	auto &d = *borrowed;
-	if (!current (d))
-		return RP_E_GONE;
-	if (binding.task->cancelled)
-		return RP_E_CANCELLED;
+	if (device_cancelled (binding.token))
+		return revoked ? revoked : RP_E_CANCELLED;
 	// The plugin calls again with its own target handle open. Verify the
 	// original instance without mutating any strings borrowed on first use.
 	if (described)
@@ -89,6 +75,22 @@ rp_status RP_CALL query (rp_device token, rp_job job, uint32_t, void *, uint32_t
 		return RP_E_INVALID;
 	return RP_E_UNSUPPORTED;
 }
+}
+
+// Called at protocol checkpoints, including immediately after blocked I/O.
+// A transient failure revokes this borrow even if the next token query succeeds.
+uint32_t RP_CALL device_cancelled (rp_job token)
+{
+	if (!borrowed || token != binding.token)
+		return 1;
+	if (!revoked)
+	{
+		if (!current (*borrowed))
+			revoked = RP_E_GONE;
+		else if (!devices_allowed ())
+			revoked = RP_E_DENIED;
+	}
+	return revoked || binding.task->cancelled;
 }
 
 const rp_device_api devices { sizeof (devices), RP_ABI_1_0, info, query };
@@ -138,8 +140,9 @@ rp_status verify_disk (disk_target &d)
 		FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr) };
 	STORAGE_DEVICE_NUMBER_EX id {};
 	DWORD bytes;
-	if (drive.file == INVALID_HANDLE_VALUE
-		|| !DeviceIoControl (drive.file, IOCTL_STORAGE_GET_DEVICE_NUMBER_EX, nullptr, 0,
+	if (drive.file == INVALID_HANDLE_VALUE)
+		return GetLastError () == ERROR_ACCESS_DENIED ? RP_E_DENIED : RP_E_GONE;
+	if (!DeviceIoControl (drive.file, IOCTL_STORAGE_GET_DEVICE_NUMBER_EX, nullptr, 0,
 			&id, sizeof (id), &bytes, nullptr) || bytes < sizeof (id) || id.Size < sizeof (id)
 		|| id.DeviceType != FILE_DEVICE_DISK || id.DeviceNumber != d.number
 		|| id.PartitionNumber != 0 || IsEqualGUID (id.DeviceGuid, GUID_NULL)
@@ -154,7 +157,7 @@ rp_status verify_disk (disk_target &d)
 		|| desc->Size < sizeof (*desc) || desc->Size > bytes
 		|| object_name (d.number) != d.object || !current (d))
 		return RP_E_GONE;
-	auto bus = bus_name (desc->BusType);
+	auto bus = direct_bus (drive.file, desc->BusType);
 	if (!bus || desc->DeviceType != 0)
 		return d.bus.empty () ? RP_E_UNSUPPORTED : RP_E_GONE;
 	if (!d.bus.empty () && d.bus != bus)
@@ -191,10 +194,12 @@ rp_status run_device (const rp_handler &handler, rp_module module, rp_job job,
 	binding = { nullptr, token, job };
 	borrowed = &disk;
 	described = false;
+	revoked = RP_OK;
 	report->device = true;
 	report_target = report;
 	report_token = reinterpret_cast<rp_report> (token);
-	return handler.device_tool->run (module, handler.id, token, reinterpret_cast<rp_device> (token),
+	auto status = handler.device_tool->run (module, handler.id, token, reinterpret_cast<rp_device> (token),
 		action, report_token);
+	return revoked ? revoked : status;
 }
 }

@@ -57,6 +57,7 @@ lookup (const char *model, bool known)
 } // namespace
 
 void test_protocols ();
+void test_bridges ();
 
 int
 main ()
@@ -68,7 +69,10 @@ main ()
 		&& lookup ("FsRover unknown P5.0", false)
 		&& smartmon::showallpresets () == 0;
 	if (ok)
+	{
 		test_protocols ();
+		test_bridges ();
+	}
 	smartmon::lib_global_hook::reset ();
 	std::puts (ok ? "PASS built-in presets" : "FAIL built-in presets");
 	return ok ? 0 : 1;

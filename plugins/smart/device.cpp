@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <winioctl.h>
 #include <ntddscsi.h>
+#include "../../common/plugin/windows_disk.h"
 #else
 #include "../../common/plugin/linux_block.h"
 #include <linux/nvme_ioctl.h>
@@ -112,10 +113,8 @@ struct direct final : transport
 		require (DeviceIoControl (handle, IOCTL_STORAGE_QUERY_PROPERTY, &request, sizeof (request),
 			data, sizeof (data), &got, nullptr) && got >= sizeof (*desc) && desc->Size >= sizeof (*desc)
 			&& desc->Size <= got && !desc->DeviceType, RP_E_GONE);
-		auto type = desc->BusType;
-		require ((bus == "sata" && type == BusTypeSata) || (bus == "ata" && type == BusTypeAta)
-			|| (bus == "nvme" && type == BusTypeNvme) || (bus == "scsi" && type == BusTypeScsi)
-			|| (bus == "sas" && type == BusTypeSas), RP_E_GONE);
+		auto actual = plugins::direct_bus (handle, desc->BusType);
+		require (actual && bus == actual, RP_E_GONE);
 	}
 
 	bytes read (command op) override
@@ -203,18 +202,7 @@ struct direct final : transport
 	void open (const rp_device_info &disk)
 	{
 		check (plugins::locate_block (disk, target));
-		std::string_view bus = disk.bus;
-		bool sata = false, sas = false;
-		for (auto &part : target.sysfs)
-		{
-			auto &name = part.native ();
-			require (!name.starts_with ("usb") && !name.starts_with ("virtio")
-				&& !name.starts_with ("session"), RP_E_UNSUPPORTED);
-			sata |= name.starts_with ("ata");
-			sas |= name.starts_with ("port-") || name.starts_with ("end_device-");
-		}
-		require (target.nsid ? bus == "nvme" : sata ? bus == "ata" || bus == "sata"
-			: bus == "scsi" || (bus == "sas" && sas), RP_E_UNSUPPORTED);
+		require (plugins::direct_bus (target, disk.bus), RP_E_UNSUPPORTED);
 		check (plugins::open_block (target, fd));
 	}
 
