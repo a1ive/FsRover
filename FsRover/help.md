@@ -1909,6 +1909,27 @@ a filename encoding change, remount the volume before using path preview.
 
 ### Inspector plugins
 
+In GtkRover, right-click one file, choose **Inspect…**, then select a bundled
+handler. The window shows groups, fields and tables. File ranges are byte
+offsets and lengths in the selected logical file. Cancel the scan in the
+status bar. Changing the selection discards pending results. Start with
+`--no-plugins` to disable inspection and diagnostics.
+
+CliRover and LinuxRover accept `--inspect org.fsrover.entropy/file '(img0)/file'`
+after the image options. Other file handlers are `org.fsrover.pe/image`,
+`org.fsrover.pe/directories` and `org.fsrover.exif/metadata`. Add `--json` for
+typed records. Failures return a nonzero exit code and diagnostics on stderr.
+Use a shell that passes the path as one argument.
+
+These three frontends load only the requested build-matched package. A device
+query also needs an eligible whole disk, administrator or root privileges
+and separate approval for the selected package. In GtkRover, choose a plugin
+under **Diagnostics…** on that disk to approve one query. Access granted for
+browsing does not grant plugin access. Web and Shell previews remain Windows
+GUI features.
+
+#### Windows GUI
+
 The Windows GUI can run a native Inspector against one file, including a file
 inside a virtual disk or archive. This experimental release includes no
 pre-enabled plugins. For ABI 1.1 previews, see Web Viewer plugins above.

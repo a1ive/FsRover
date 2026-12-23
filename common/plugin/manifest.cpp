@@ -234,16 +234,23 @@ manifest parse_manifest (const std::string &utf8)
 	root.get ("schema").number (1, 1);
 	root.get ("abi").get ("major").number (1, 1);
 	manifest m;
-	m.minimum = RP_ABI (1, root.get ("abi").get ("min_minor").number (0, 1));
+#ifdef _WIN32
+	constexpr int max_minor = 1;
+	constexpr auto suffix = ".dll";
+#else
+	constexpr int max_minor = 2;
+	constexpr auto suffix = ".so";
+#endif
+	m.minimum = RP_ABI (1, root.get ("abi").get ("min_minor").number (0, max_minor));
 	m.id = id (root);
 	m.name = root.get ("name").str ();
 	m.version = root.get ("version").str ();
 	m.target = root.get ("target").str ();
 	m.module = root.get ("module").str ();
 	require (m.module.size () <= 255 && m.module.front () != '.'
-		&& lower (m.module).ends_with (".dll")
+		&& lower (m.module).ends_with (suffix)
 		&& m.module.find_first_not_of ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
-			== std::string::npos, "Unsafe DLL name");
+			== std::string::npos, "Unsafe module name");
 	const auto &entries = root.get ("handlers").array ();
 	require (!entries.empty () && entries.size () <= 64, "Invalid handler count");
 	for (const auto &v : entries)

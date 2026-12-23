@@ -433,6 +433,9 @@ update_actions ()
 	enable_action ("view-image", one_file);
 	enable_action ("view-markdown", one_file);
 	enable_action ("file-map", one_file);
+	enable_action ("inspect", one_file && !S.busy && !S.no_plugins);
+	enable_action ("diagnose", !S.no_plugins && !S.busy && have_disk && disk.dev_id == ROVER_DEV_WINDISK
+		&& !disk.is_partition && disk.name.starts_with ("hd") && disk.disk_sequence && geteuid () == 0);
 	enable_action ("file-props", rows.size () == 1);
 	enable_action ("copy-name", !rows.empty ());
 	enable_action ("copy-path", !rows.empty ());
@@ -447,7 +450,7 @@ update_actions ()
 	enable_action ("disk-hex", have_disk);
 	enable_action ("export-image", have_disk && !S.busy);
 	enable_action ("lost-scan", have_disk && disk.dev_id != ROVER_DEV_LOST);
-	enable_action ("detach", have_disk && is_detachable (disk));
+	enable_action ("detach", have_disk && !S.busy && is_detachable (disk));
 	enable_action ("disk-props", have_disk);
 	enable_action ("host-access", hostdisk_needed ());
 	if (S.access_button)
@@ -558,6 +561,8 @@ collect_disk (const rover_disk_info *info, void *data)
 	d.name = info->name;
 	d.is_partition = info->is_partition != 0;
 	d.dev_id = info->dev_id;
+	d.block_number = info->block.number;
+	d.disk_sequence = info->block.sequence;
 	d.size = info->size;
 	d.fs = info->fs ? info->fs : "";
 	d.label = info->label ? info->label : "";
@@ -997,6 +1002,7 @@ navigate (const std::string &path, bool push, bool open_fallback)
 		show_home (push);
 		return;
 	}
+	cancel_inspection ();
 	unsigned gen = ++S.list_gen;
 	set_status (fmt (_("Loading %s…"), path.c_str ()));
 	run_job ([path]
@@ -1639,6 +1645,22 @@ act_lost_scan (GSimpleAction *, GVariant *, gpointer)
 }
 
 void
+act_inspect (GSimpleAction *, GVariant *, gpointer)
+{
+	std::string path;
+	if (selected_file (&path))
+		inspect_file (path);
+}
+
+void
+act_diagnose (GSimpleAction *, GVariant *, gpointer)
+{
+	row_data disk;
+	if (selected_disk (&disk) && !disk.is_partition && disk.dev_id == ROVER_DEV_WINDISK && disk.disk_sequence)
+		diagnose_disk (disk);
+}
+
+void
 act_disk_props (GSimpleAction *, GVariant *, gpointer)
 {
 	row_data d;
@@ -1835,6 +1857,8 @@ const GActionEntry window_actions[] =
 	{ "view-hex", act_view_hex, nullptr, nullptr, nullptr, { 0 } },
 	{ "view-image", act_view_image, nullptr, nullptr, nullptr, { 0 } },
 	{ "view-markdown", act_view_markdown, nullptr, nullptr, nullptr, { 0 } },
+	{ "inspect", act_inspect, nullptr, nullptr, nullptr, { 0 } },
+	{ "diagnose", act_diagnose, nullptr, nullptr, nullptr, { 0 } },
 	{ "file-map", act_file_map, nullptr, nullptr, nullptr, { 0 } },
 	{ "file-props", act_file_props, nullptr, nullptr, nullptr, { 0 } },
 	{ "copy-name", act_copy_name, nullptr, nullptr, nullptr, { 0 } },
@@ -2099,6 +2123,7 @@ enter_selected_disk (gpointer force)
 void
 on_disk_selected (GtkSelectionModel *, guint, guint, gpointer)
 {
+	cancel_inspection ();
 	update_actions ();
 	if (!S.syncing_disks)
 		g_idle_add (enter_selected_disk, GINT_TO_POINTER (FALSE));
@@ -2113,6 +2138,7 @@ on_disk_activate (GtkListView *, guint, gpointer)
 void
 on_entry_selection (GtkSelectionModel *, guint, guint, gpointer)
 {
+	cancel_inspection ();
 	update_actions ();
 }
 
@@ -2191,6 +2217,7 @@ on_filter_key (GtkEventControllerKey *, guint keyval, guint, GdkModifierType sta
 void
 on_cancel (GtkButton *, gpointer)
 {
+	cancel_inspection ();
 	S.cancel = true;
 	set_status (_("Cancelling…"));
 }
@@ -2282,7 +2309,8 @@ build_entry_menu ()
 		  { N_("View as Markdown"), "win.view-markdown" } },
 		{ { N_("Open as Disk Image"), "win.open-as-image" },
 		  { N_("Open as Compressed Disk Image"), "win.open-as-image-dec" } },
-		{ { N_("File Map"), "win.file-map" },
+		{ { N_("Inspect…"), "win.inspect" },
+		  { N_("File Map"), "win.file-map" },
 		  { N_("Properties"), "win.file-props" } },
 		{ { N_("Copy Name"), "win.copy-name" },
 		  { N_("Copy Path"), "win.copy-path" } },
@@ -2302,7 +2330,8 @@ build_disk_menu ()
 		{ { N_("View as Hex"), "win.disk-hex" },
 		  { N_("Export Raw Image…"), "win.export-image" },
 		  { N_("Search for Lost Partitions…"), "win.lost-scan" } },
-		{ { N_("Detach"), "win.detach" },
+		{ { N_("Diagnostics…"), "win.diagnose" },
+		  { N_("Detach"), "win.detach" },
 		  { N_("Properties"), "win.disk-props" } },
 	}));
 }
@@ -2487,6 +2516,7 @@ build_status_bar ()
 gboolean
 on_close_request (GtkWindow *, gpointer)
 {
+	cancel_inspection ();
 	S.closing = true;
 	S.cancel = true;
 	return FALSE;
@@ -2594,6 +2624,7 @@ rover_window_shutdown ()
 {
 	S.closing = true;
 	S.cancel = true;
+	inspection_shutdown ();
 	mount_shutdown ();
 	backend::stop ();
 }

@@ -1,4 +1,50 @@
-# Windows plugin tests
+# Plugin tests
+
+## P6 reports in the CLI and GTK
+
+Build the Windows solution in Release or configure Linux with
+`cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release -DROVER_GTK_REQUIRED=ON`.
+Add `-DROVER_BUNDLE_SMART=ON -DROVER_BUNDLE_FLASHID=ON` to include both device
+packages and their standalone tests. SMART requires the pinned submodule.
+A second Linux configuration with `-DROVER_GTK=OFF` must build LinuxRover.
+Run `ctest --test-dir build/linux --output-on-failure` and run
+`python tests/plugin/inspect_cli.py build/x64/CliRover.exe` on Windows.
+
+The CLI regression checks text and typed JSON, a multi-block distribution,
+nested TIFF, bad and missing files, duplicate options, conflicting modes,
+unavailable handlers and unauthorized targets. It copies the executable to
+a temporary directory to test missing and changed packages. It never issues
+an authorized physical drive query.
+
+For cross-platform comparison, put a copy of UEFI-Shell-2.2-25H1-RELEASE.iso
+at `build/p6/shell.iso` (SHA-256
+`59ce6a6a94a4361a26d024fb40a0a82e1119b8eec9eb65b93f431dc575b223b2`).
+Use `7z x build/p6/shell.iso -obuild/p6/independent` to extract an independent
+reference. Run the same test on each system with `--real build/p6` and
+`--output build/p6/win.json` or `--output build/p6/linux.json`. Compare the
+two output files byte-for-byte. The test compares both PE handlers and
+entropy directly and through a TAR loop, checks PE offsets against the
+extracted bytes, and verifies entropy to 1e-12 before rounding for comparison.
+
+In GtkRover open the ISO, right-click Mosby_x64.efi and select **Inspect…**.
+Verify the PE offsets, sections and entropy against the command-line report.
+Repeat with `--no-plugins` and check that the action is disabled. With a
+multi-GiB TAR member, start an entropy scan, press Cancel, repeat and switch
+files, then close the application during a scan. Expect no late report or
+hang. Also mount the TAR from the sidebar, read different members while
+scanning and verify read-only errors and unmount on exit. Check LinuxRover
+separately with `--mount=img0 --foreground` and `fusermount3 -u`. A loader
+trace for list and mount must show no plugin loads.
+
+For device tests use the [SMART](smart/README.md) and [Flash ID](flashid/README.md)
+fixtures first. Check permission and wrong-package denials before any live
+query. On a confirmed physical disk shared by both operating systems record
+the independent platform locators, protocol, health log scope, raw values and
+warnings. Compare Flash ID bank numbers, bytes and evidence only for approved
+layouts. Never substitute WSL virtual disks, image results or mocked transport
+for this check.
+
+## Windows plugin tests
 
 The [P5.0–P5.3 checks](smart/README.md) cover standalone SMART packages,
 the Windows DeviceTool host, Linux block device identity, USB command replay

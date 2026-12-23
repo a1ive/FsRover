@@ -79,6 +79,32 @@ See [FsRover/help.md](FsRover/help.md) for per-format details and limitations.
 - **Partition tables:** MBR, GPT, Apple, BSD, DragonFly BSD, Acorn, Amiga, DVH, Plan 9, Sun, UnixWare, SCO Xenix 2.2+ divvy
 - **Backups:** Acronis True Image TIB/TIBX, TeraByte Image TBI, DiskGenius PMF/PMFX, Drive Snapshot SNA, Norton Ghost GHO/GHS, Lenovo OKR, ntfsclone, Partclone
 
+## Inspect a file
+
+CliRover and LinuxRover use the same file paths and handler IDs. For example,
+in PowerShell or a POSIX shell, run the following commands with the executable
+on your PATH.
+
+```sh
+CliRover -f disk.iso --inspect org.fsrover.pe/image '(img0)/efi/boot/bootx64.efi' --json
+LinuxRover -f archive.tar -p '(img0)/disk.iso' --inspect org.fsrover.entropy/file '(loop0)/README.txt'
+```
+
+Use `org.fsrover.pe/directories` for PE data directories or
+`org.fsrover.exif/metadata` for EXIF. Each invocation selects one handler.
+The default report is text. With `--json`, success writes one object containing
+ordered `records`. Integer values, offsets and lengths are decimal strings.
+Offsets start at byte zero of the logical file. Failure returns nonzero and
+writes diagnostics to stderr. Listing, extraction and FUSE skip plugins.
+`--no-plugins` rejects inspection. In GtkRover right-click one file and choose
+**Inspect…**. See [verification steps](tests/plugin/README.md).
+
+The CLIs and GtkRover accept only the manifests and native modules pinned
+by SHA-256 at build time in `plugins/<name>/` beside the executable. Keep
+the executable and packages together. Native code runs with the caller's
+privileges. On Linux x64, loading requires /proc and a kernel that permits
+executable sealed memory files. Browsing remains available without packages.
+
 ## Experimental SMART diagnostics
 
 Windows Release builds with admin features include the SMART plugin by
@@ -103,10 +129,24 @@ direct SATA or NVMe SSDs. No production model and firmware pair is yet
 confirmed to store a NAND ID in Identify. Expect “Device not supported”.
 See the [offline decoder and simulated device tests](tests/plugin/flashid/README.md).
 
+To include either Linux x64 device plugin, configure with
+`-DROVER_BUNDLE_SMART=ON` or `-DROVER_BUNDLE_FLASHID=ON`. Both default to OFF.
+SMART needs the same submodule as Windows. Select only a verified whole
+host disk from the current system. Disk numbers may change between runs.
+For example, for a confirmed `(hd0)` in an already privileged session use
+`--inspect org.fsrover.smart/health --allow-device org.fsrover.smart '(hd0)'`.
+For SSD Flash ID use `--inspect org.fsrover.flashid/identify --allow-device org.fsrover.flashid '(hd0)'`.
+Never infer a Linux device number from a Windows disk number. Image options,
+partitions and arbitrary device paths cannot authorize direct access.
+No automatic elevation or legacy fallback is performed. In GtkRover,
+**Diagnostics…** grants one selected plugin direct access for one query.
+The Linux host requires real and effective UID 0 for direct queries. The
+read-only browsing helper cannot grant this permission.
+
 ## Linux build
 
 ```sh
-sudo apt install cmake g++ pkg-config libfuse3-dev
+sudo apt install cmake g++ pkg-config libfuse3-dev libssl-dev
 cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release
 cmake --build build/linux --parallel
 ```
@@ -139,7 +179,7 @@ sudo apt install libgtk-4-dev libmagic-dev gettext
 build/linux/GtkRover disk.img
 ```
 
-GtkRover never needs to run as root. **Access Physical Disks** asks udisks2 (or,
+Browsing in GtkRover does not require root. **Access Physical Disks** asks udisks2 (or,
 where it is missing, `pkexec`) to open the disks read-only and hands only the
 descriptors to the program.
 

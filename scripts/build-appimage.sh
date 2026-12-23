@@ -80,6 +80,10 @@ export APPIMAGE_EXTRACT_AND_RUN DEPLOY_GTK_VERSION
 	--desktop-file "$appdir/usr/share/applications/$id.desktop" \
 	--icon-file "$appdir/usr/share/icons/hicolor/256x256/apps/$id.png"
 
+# Restore the exact build-pinned modules if linuxdeploy stripped ELF
+# symbols or changed an RPATH while preparing the runtime.
+cmake --install "$build" --prefix "$appdir/usr" --component RoverPlugins
+
 # The GTK plugin pins GDK_BACKEND=x11, a GTK 3 era workaround; GTK 4 picks
 # Wayland or X11 by itself, and the user's own GDK_BACKEND should win.
 hook="$appdir/apprun-hooks/linuxdeploy-plugin-gtk.sh"

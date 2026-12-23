@@ -98,6 +98,18 @@ bool direct_bus (const linux_block &target, std::string_view bus)
 		host |= name.starts_with ("host");
 		scsi |= name.starts_with ("target");
 	}
+	// Hyper-V presents a virtual disk as an ordinary SCSI target. Reject
+	// virtual and RAID adapters before dispatch, even for root.
+	for (auto p = target.sysfs.parent_path (); !p.empty () && p != p.root_path (); p = p.parent_path ())
+	{
+		std::error_code ec;
+		auto subsystem = fs::read_symlink (p / "subsystem", ec).filename ();
+		if (ec && ec != std::errc::no_such_file_or_directory)
+			return false;
+		if (subsystem == "vmbus" || subsystem == "xen" || subsystem == "virtio"
+			|| (subsystem == "pci" && line (p / "class").starts_with ("0x0104")))
+			return false;
+	}
 	if (target.nsid)
 		return !ata && !sas && !scsi && bus == "nvme";
 	if (!host || !scsi || (ata && sas))
@@ -105,6 +117,26 @@ bool direct_bus (const linux_block &target, std::string_view bus)
 	if (ata)
 		return bus == "ata" || bus == "sata";
 	return bus == "scsi" || (sas && bus == "sas");
+}
+
+rp_status select_block (dev_t number, uint64_t sequence, linux_block &out, const char *&bus,
+	const fs::path &sys)
+{
+	if (!sequence)
+		return RP_E_UNSUPPORTED;
+	linux_block d;
+	if (resolve_block (number, d, sys) || d.sequence != sequence)
+		return RP_E_GONE;
+	if (d.nsid ? line (d.controller / "transport") != "pcie" : line (d.sysfs / "device/type") != "0")
+		return RP_E_UNSUPPORTED;
+	for (auto candidate : { "sata", "nvme", "sas", "scsi" })
+		if (direct_bus (d, candidate))
+		{
+			bus = candidate;
+			out = std::move (d);
+			return RP_OK;
+		}
+	return RP_E_UNSUPPORTED;
 }
 
 rp_status open_block (const linux_block &target, int &fd)

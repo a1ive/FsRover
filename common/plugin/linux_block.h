@@ -22,6 +22,8 @@ struct linux_block
 
 rp_status resolve_block (dev_t number, linux_block &out,
 	const std::filesystem::path &sys = "/sys");
+rp_status select_block (dev_t number, uint64_t sequence, linux_block &out,
+	const char *&bus, const std::filesystem::path &sys = "/sys");
 rp_status locate_block (const rp_device_info &info, linux_block &out,
 	const std::filesystem::path &sys = "/sys");
 rp_status verify_block (const linux_block &target, const struct stat &opened, uint64_t sequence);

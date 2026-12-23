@@ -1235,3 +1235,35 @@ msgstr "Filtrar"
 #: window.cpp:2398
 msgid "Filter the names in this folder (Ctrl+F)"
 msgstr "Filtrar os nomes desta pasta (Ctrl+F)"
+
+#: main.cpp
+msgid "Disable plugins"
+msgstr "Desativar plugins"
+
+#: window.cpp
+msgid "Inspect…"
+msgstr "Inspecionar…"
+
+#: window.cpp
+msgid "Diagnostics…"
+msgstr "Diagnóstico…"
+
+#: inspect.cpp
+msgid "Inspection failed"
+msgstr "Falha na inspeção"
+
+#: inspect.cpp
+msgid "No compatible bundled plugin is available."
+msgstr "Nenhum plugin compatível incluído está disponível."
+
+#: inspect.cpp
+msgid "Choosing a plugin grants it direct read access to this disk for one query."
+msgstr "O plugin escolhido poderá ler este disco diretamente apenas nesta consulta."
+
+#: inspect.cpp
+msgid "Inspect"
+msgstr "Inspecionar"
+
+#: inspect.cpp
+msgid "Diagnostics"
+msgstr "Diagnóstico"

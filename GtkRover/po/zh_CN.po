@@ -1218,3 +1218,35 @@ msgstr "筛选"
 #: window.cpp:2398
 msgid "Filter the names in this folder (Ctrl+F)"
 msgstr "筛选此文件夹中的名称（Ctrl+F）"
+
+#: main.cpp
+msgid "Disable plugins"
+msgstr "禁用插件"
+
+#: window.cpp
+msgid "Inspect…"
+msgstr "检查…"
+
+#: window.cpp
+msgid "Diagnostics…"
+msgstr "诊断…"
+
+#: inspect.cpp
+msgid "Inspection failed"
+msgstr "检查失败"
+
+#: inspect.cpp
+msgid "No compatible bundled plugin is available."
+msgstr "没有可用的兼容随附插件。"
+
+#: inspect.cpp
+msgid "Choosing a plugin grants it direct read access to this disk for one query."
+msgstr "选择插件即授权它直接读取此磁盘一次，仅用于本次查询。"
+
+#: inspect.cpp
+msgid "Inspect"
+msgstr "检查"
+
+#: inspect.cpp
+msgid "Diagnostics"
+msgstr "诊断"

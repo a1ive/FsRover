@@ -129,6 +129,12 @@ int main (int argc, char **argv)
 				CHECK (reinterpret_cast<unsigned char *> (&info)[i] == 0xa5);
 		}
 	CHECK (actual == device.snapshot);
+	const char *bus = nullptr;
+	std::ofstream (ctrl / "transport") << "tcp\n";
+	CHECK (select_block (actual.number, 740, actual, bus, sys) == RP_E_UNSUPPORTED);
+	std::ofstream (ctrl / "transport") << "pcie\n";
+	CHECK (!select_block (actual.number, 740, actual, bus, sys) && !strcmp (bus, "nvme"));
+	CHECK (select_block (actual.number, 0, actual, bus, sys) == RP_E_UNSUPPORTED);
 	CHECK (direct_bus (actual, "nvme") && !direct_bus (actual, "scsi"));
 	linux_block disk;
 	auto test = [&] (const char *path, const char *bus)
@@ -142,6 +148,14 @@ int main (int argc, char **argv)
 	for (auto bus : { "sata", "ata", "scsi", "sas", "nvme", "usb" })
 		CHECK (!test ("usb1/1-2/1-2:1.0", bus) && !test ("usb1/ata1", bus)
 			&& !test ("virtio2", bus) && !test ("session2", bus));
+	auto adapter = sys / "devices/pci/adapter";
+	fs::create_directories (adapter);
+	fs::create_symlink ("../../bus/vmbus", adapter / "subsystem");
+	CHECK (!test ("adapter", "scsi"));
+	fs::remove (adapter / "subsystem");
+	fs::create_symlink ("../../bus/pci", adapter / "subsystem");
+	std::ofstream (adapter / "class") << "0x010400\n";
+	CHECK (!test ("adapter", "scsi"));
 	disk.sysfs = sys / "devices/pci/block/sda";
 	CHECK (!direct_bus (disk, "scsi"));
 	puts ("PASS Linux USB/UAS ancestry, conflicting and missing transport mappings");
@@ -162,6 +176,7 @@ int main (int argc, char **argv)
 	st.st_rdev = actual.number;
 	CHECK (verify_block (actual, st, 740) == RP_E_GONE);
 	std::ofstream (ns / "diskseq") << "741\n";
+	CHECK (select_block (actual.number, 740, actual, bus, sys) == RP_E_GONE);
 	CHECK (locate_block (info, actual, sys) == RP_E_GONE);
 	std::ofstream (ns / "diskseq") << "740\n";
 	std::ofstream (ns / "nsid") << "43\n";

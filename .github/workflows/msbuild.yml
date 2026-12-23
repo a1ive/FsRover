@@ -100,6 +100,11 @@ jobs:
             build/${{ matrix.output_directory }}/product_probe.exe
           if-no-files-found: error
 
+      - name: Check CLI inspection
+        if: matrix.architecture != 'ARM64'
+        shell: pwsh
+        run: python tests/plugin/inspect_cli.py build/${{ matrix.output_directory }}/CliRover.exe
+
       - name: Package artifact
         shell: pwsh
         run: |

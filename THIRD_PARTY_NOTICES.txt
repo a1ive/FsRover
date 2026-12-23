@@ -37,6 +37,7 @@ tiny-webp                BSD-3-Clause             FsRover/tiny-webp/
 stb_image                Public domain / MIT      FsRover/stb_image.h
 BLAKE2 (reference)       CC0-1.0                  FsRover/blake2/
 BLAKE3                   CC0-1.0 or Apache-2.0    FsRover/blake3/
+OpenSSL 3 libcrypto      Apache-2.0               Linux system library or AppImage
 Optparse                 Public domain            common/optparse.*
 7-Zip LZMA SDK           Public domain            grub/grub-core/lib/7z/
 Brotli                   MIT                      grub/grub-core/lib/brotli/
@@ -334,6 +335,16 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+2.8 OpenSSL 3 libcrypto (Linux)
+-------------------------------
+
+LinuxRover and GtkRover use libcrypto for SHA-256 verification of plugin
+packages. Native builds link against the system library. The AppImage can
+include a copy with the distribution's libssl copyright file under
+usr/share/doc/. OpenSSL is distributed under the Apache License 2.0.
+<https://www.openssl.org/>.
 
 
 3. COPYLEFT COMPONENTS

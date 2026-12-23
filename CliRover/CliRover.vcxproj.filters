@@ -12,6 +12,18 @@
     <ClCompile Include="extract.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
+    <ClCompile Include="..\common\plugin\inspect.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\plugin\manifest.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\plugin\report.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\FsRover\plugindevice.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
     <ClCompile Include="main.cpp">
       <Filter>SRC</Filter>
     </ClCompile>

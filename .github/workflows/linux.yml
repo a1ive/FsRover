@@ -34,6 +34,7 @@ jobs:
             cmake \
             g++ \
             gettext \
+            libssl-dev \
             libfuse3-dev \
             libgtk-4-dev \
             libmagic-dev \

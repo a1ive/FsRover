@@ -1218,3 +1218,35 @@ msgstr "フィルター"
 #: window.cpp:2398
 msgid "Filter the names in this folder (Ctrl+F)"
 msgstr "このフォルダー内の名前で絞り込み (Ctrl+F)"
+
+#: main.cpp
+msgid "Disable plugins"
+msgstr "プラグインを無効にする"
+
+#: window.cpp
+msgid "Inspect…"
+msgstr "検査…"
+
+#: window.cpp
+msgid "Diagnostics…"
+msgstr "診断…"
+
+#: inspect.cpp
+msgid "Inspection failed"
+msgstr "検査に失敗しました"
+
+#: inspect.cpp
+msgid "No compatible bundled plugin is available."
+msgstr "使用できる互換プラグインが同梱されていません。"
+
+#: inspect.cpp
+msgid "Choosing a plugin grants it direct read access to this disk for one query."
+msgstr "選択したプラグインに今回のみディスクの直接読み取りを許可します。"
+
+#: inspect.cpp
+msgid "Inspect"
+msgstr "検査"
+
+#: inspect.cpp
+msgid "Diagnostics"
+msgstr "診断"

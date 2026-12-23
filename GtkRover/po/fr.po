@@ -1235,3 +1235,35 @@ msgstr "Filtrer"
 #: window.cpp:2398
 msgid "Filter the names in this folder (Ctrl+F)"
 msgstr "Filtrer les noms de ce dossier (Ctrl+F)"
+
+#: main.cpp
+msgid "Disable plugins"
+msgstr "Désactiver les greffons"
+
+#: window.cpp
+msgid "Inspect…"
+msgstr "Inspecter…"
+
+#: window.cpp
+msgid "Diagnostics…"
+msgstr "Diagnostics…"
+
+#: inspect.cpp
+msgid "Inspection failed"
+msgstr "Échec de l’inspection"
+
+#: inspect.cpp
+msgid "No compatible bundled plugin is available."
+msgstr "Aucun greffon fourni n’est compatible ou disponible."
+
+#: inspect.cpp
+msgid "Choosing a plugin grants it direct read access to this disk for one query."
+msgstr "Le greffon choisi pourra lire directement ce disque pour cette requête uniquement."
+
+#: inspect.cpp
+msgid "Inspect"
+msgstr "Inspecter"
+
+#: inspect.cpp
+msgid "Diagnostics"
+msgstr "Diagnostics"

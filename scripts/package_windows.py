@@ -56,6 +56,7 @@ def stage(build, dest, arch, admin, smart):
                     (ROOT / "plugins/smart/third_party" / source).read_bytes(), f"wrong {name}")
     # Bind each digest to its package and filename before leaving the build tree.
     pins = (build / "FsRover/bundled_plugins.inc").read_text(encoding="utf-8-sig").splitlines()
+    cli_pins = (build / "CliRover/bundled_plugins.inc").read_text(encoding="utf-8-sig").splitlines()
     expected = []
     for name in files:
         if name.startswith("plugins/"):
@@ -63,6 +64,8 @@ def stage(build, dest, arch, admin, smart):
             digest = hashlib.sha256((build / name).read_bytes()).hexdigest().upper()
             expected.append(f'{{ L"{plugin}", L"{filename}", "{digest}" }},')
     require(sorted(pins) == sorted(expected), "bundled plugin table differs from deployment")
+    expected_cli = [line for line in expected if not line.startswith(('{ L"pdf"', '{ L"epub"'))]
+    require(sorted(cli_pins) == sorted(expected_cli), "CLI plugin table differs from deployment")
     require(not dest.exists() or not any(dest.iterdir()), "use a fresh staging directory")
     for name in files:
         src = ROOT if name in ("LICENSE", "THIRD_PARTY_NOTICES.txt") else build
@@ -76,13 +79,17 @@ def verify(folder, arch, admin, smart):
     actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
     require(actual == set(files), f"unexpected or missing files: {actual ^ set(files)}")
     host = (folder / "FsRover.exe").read_bytes()
+    cli = (folder / "CliRover.exe").read_bytes()
     for name in files:
         data = (folder / name).read_bytes()
         require(data, f"empty {name}")
         if name.endswith((".dll", ".exe")):
             require(machine(data) == expected, f"wrong architecture: {name}")
         if name.startswith("plugins/"):
-            require(hashlib.sha256(data).hexdigest().upper().encode() in host, f"untrusted {name}")
+            digest = hashlib.sha256(data).hexdigest().upper().encode()
+            require(digest in host, f"untrusted {name}")
+            if name.split("/")[1] not in ("pdf", "epub"):
+                require(digest in cli, f"untrusted CLI plugin {name}")
     for name in plugins:
         doc = json.loads((folder / "plugins" / name / "plugin.json").read_text(encoding="utf-8-sig"))
         require(doc["target"] == "windows-" + arch.lower() and doc["module"] == name + ".dll",

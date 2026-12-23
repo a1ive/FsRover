@@ -45,6 +45,48 @@
 #include "rover.h"
 #include "guard.h"
 
+#ifndef _WIN32
+void rover_posixdisk_id (grub_disk_t disk, struct rover_block_id *block);
+#endif
+
+int
+rover_host_disk (const char *name, unsigned long long *size, struct rover_block_id *block)
+{
+	grub_disk_t disk = NULL;
+	grub_uint64_t sectors;
+	const char *p;
+
+	rover_guard_task (__func__);
+	grub_errno = GRUB_ERR_NONE;
+	if (!name || !size || !block || grub_strncmp (name, "hd", 2) || !name[2]
+		|| (name[2] == '0' && name[3]))
+		goto fail;
+	for (p = name + 2; *p; ++p)
+		if (!grub_isdigit (*p))
+			goto fail;
+	if (p - name > 12 || (p - name == 12 && grub_strcmp (name + 2, "4294967295") >= 0))
+		goto fail;
+	disk = grub_disk_open (name);
+	if (!disk || disk->dev->id != GRUB_DISK_DEVICE_HOSTDISK_ID || disk->partition)
+		goto fail;
+	sectors = grub_disk_native_sectors (disk);
+	*size = sectors == GRUB_DISK_SIZE_UNKNOWN ? ROVER_SIZE_UNKNOWN : sectors << GRUB_DISK_SECTOR_BITS;
+	grub_memset (block, 0, sizeof (*block));
+#ifndef _WIN32
+	rover_posixdisk_id (disk, block);
+#endif
+	grub_disk_close (disk);
+	grub_errno = GRUB_ERR_NONE;
+	return 0;
+
+fail:
+	if (disk)
+		grub_disk_close (disk);
+	if (!grub_errno)
+		grub_error (GRUB_ERR_BAD_ARGUMENT, "expected a whole host disk");
+	return 1;
+}
+
 int
 rover_last_errno (void)
 {
@@ -401,6 +443,10 @@ enum_disk_shim (const char *name, void *data)
 		{
 		case GRUB_DISK_DEVICE_HOSTDISK_ID:
 			info.dev_id = ROVER_DEV_WINDISK;
+#ifndef _WIN32
+			if (!info.is_partition)
+				rover_posixdisk_id (dev->disk, &info.block);
+#endif
 			break;
 		case GRUB_DISK_DEVICE_LOOPBACK_ID:
 			info.dev_id = ROVER_DEV_LOOPBACK;

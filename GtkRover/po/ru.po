@@ -1243,3 +1243,35 @@ msgstr "Фильтр"
 #: window.cpp:2398
 msgid "Filter the names in this folder (Ctrl+F)"
 msgstr "Фильтр имён в этой папке (Ctrl+F)"
+
+#: main.cpp
+msgid "Disable plugins"
+msgstr "Отключить плагины"
+
+#: window.cpp
+msgid "Inspect…"
+msgstr "Проверить…"
+
+#: window.cpp
+msgid "Diagnostics…"
+msgstr "Диагностика…"
+
+#: inspect.cpp
+msgid "Inspection failed"
+msgstr "Ошибка проверки"
+
+#: inspect.cpp
+msgid "No compatible bundled plugin is available."
+msgstr "Нет доступных совместимых встроенных плагинов."
+
+#: inspect.cpp
+msgid "Choosing a plugin grants it direct read access to this disk for one query."
+msgstr "Выбранный плагин получит прямой доступ к диску для чтения на время одного запроса."
+
+#: inspect.cpp
+msgid "Inspect"
+msgstr "Проверить"
+
+#: inspect.cpp
+msgid "Diagnostics"
+msgstr "Диагностика"

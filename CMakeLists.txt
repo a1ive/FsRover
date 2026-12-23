@@ -130,6 +130,9 @@ if(ROVER_FUZZ)
 	return()
 endif()
 
+include(CTest)
+include(common/plugin/build.cmake)
+
 add_executable(LinuxRover
 	LinuxRover/main.cpp
 	common/fusefs.cpp
@@ -139,7 +142,7 @@ target_include_directories(LinuxRover PRIVATE
 	"${CMAKE_CURRENT_SOURCE_DIR}/FsRover"
 	"${CMAKE_CURRENT_SOURCE_DIR}/grub/rover")
 target_compile_options(LinuxRover PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(LinuxRover PRIVATE rover-grub PkgConfig::FUSE3 pthread)
+target_link_libraries(LinuxRover PRIVATE rover-plugins rover-grub PkgConfig::FUSE3 pthread)
 
 install(TARGETS LinuxRover RUNTIME DESTINATION bin)
 
@@ -189,6 +192,7 @@ if(ROVER_GTK)
 
 		add_executable(GtkRover
 			GtkRover/main.cpp
+			GtkRover/inspect.cpp
 			GtkRover/window.cpp
 			GtkRover/row.cpp
 			GtkRover/backend.cpp
@@ -220,7 +224,7 @@ if(ROVER_GTK)
 			GDK_VERSION_MAX_ALLOWED=GDK_VERSION_4_12)
 		set_source_files_properties("${GTKROVER_RESOURCES}" PROPERTIES COMPILE_OPTIONS -w)
 		target_compile_options(GtkRover PRIVATE -Wall -Wextra -Werror)
-		target_link_libraries(GtkRover PRIVATE rover-grub rover-md4c rover-blake PkgConfig::GTK4
+		target_link_libraries(GtkRover PRIVATE rover-plugins rover-grub rover-md4c rover-blake PkgConfig::GTK4
 			PkgConfig::FUSE3 pthread)
 		if(LIBMAGIC_FOUND)
 			target_compile_definitions(GtkRover PRIVATE HAVE_LIBMAGIC=1)
@@ -259,7 +263,6 @@ if(ROVER_GTK)
 	endif()
 endif()
 
-include(CTest)
 if(BUILD_TESTING)
 	find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 	add_executable(product_probe tests/product_probe.cpp tests/fusefs_probe.cpp tests/readlink_probe.cpp tests/filemap_probe.c tests/printf_probe.c tests/strtol_probe.c
@@ -273,6 +276,11 @@ if(BUILD_TESTING)
 			--cli $<TARGET_FILE:LinuxRover> --probe $<TARGET_FILE:product_probe>
 			--output "${CMAKE_CURRENT_BINARY_DIR}/product-tests")
 	set_tests_properties(product-regression PROPERTIES TIMEOUT 300)
+	if(TARGET entropy)
+		add_test(NAME plugin-inspection
+			COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/inspect_cli.py"
+				$<TARGET_FILE:LinuxRover>)
+	endif()
 	add_test(NAME fmod-regression
 		COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fmod.py"
 			--cli $<TARGET_FILE:LinuxRover>)

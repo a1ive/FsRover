@@ -96,6 +96,17 @@ main (int argc, char **argv)
 	setup_i18n ();
 	app = gtk_application_new ("io.github.a1ive.FsRover",
 		(GApplicationFlags) (G_APPLICATION_HANDLES_OPEN | G_APPLICATION_NON_UNIQUE));
+	static gboolean disabled;
+	const GOptionEntry options[] = {
+		{ "no-plugins", 0, 0, G_OPTION_ARG_NONE, &disabled, _("Disable plugins"), nullptr },
+		{}
+	};
+	g_application_add_main_option_entries (G_APPLICATION (app), options);
+	g_signal_connect (app, "handle-local-options", G_CALLBACK (+[] (GApplication *, GVariantDict *, gpointer)
+	{
+		S.no_plugins = disabled;
+		return -1;
+	}), nullptr);
 	g_signal_connect (app, "activate", G_CALLBACK (on_activate), nullptr);
 	g_signal_connect (app, "open", G_CALLBACK (on_open), nullptr);
 	g_signal_connect (app, "shutdown", G_CALLBACK (on_shutdown), nullptr);

@@ -1227,3 +1227,35 @@ msgstr "필터"
 #: window.cpp:2398
 msgid "Filter the names in this folder (Ctrl+F)"
 msgstr "이 폴더의 이름 필터 (Ctrl+F)"
+
+#: main.cpp
+msgid "Disable plugins"
+msgstr "플러그인 비활성화"
+
+#: window.cpp
+msgid "Inspect…"
+msgstr "검사…"
+
+#: window.cpp
+msgid "Diagnostics…"
+msgstr "진단…"
+
+#: inspect.cpp
+msgid "Inspection failed"
+msgstr "검사 실패"
+
+#: inspect.cpp
+msgid "No compatible bundled plugin is available."
+msgstr "사용할 수 있는 호환 번들 플러그인이 없습니다."
+
+#: inspect.cpp
+msgid "Choosing a plugin grants it direct read access to this disk for one query."
+msgstr "선택한 플러그인에 이번 조회에 한해 디스크 직접 읽기를 허용합니다."
+
+#: inspect.cpp
+msgid "Inspect"
+msgstr "검사"
+
+#: inspect.cpp
+msgid "Diagnostics"
+msgstr "진단"
