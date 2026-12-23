@@ -387,7 +387,7 @@ decode (const uint8_t *data, uint32_t type, uint32_t count, uint32_t length,
 	}
 	if (type == 7 || type == 11 || type == 12 || count > 8)
 		return v;
-	uint32_t used = 0;
+	size_t used = 0;
 	int invalid = 0;
 	for (uint32_t i = 0; i < count; ++i)
 	{
@@ -400,9 +400,9 @@ decode (const uint8_t *data, uint32_t type, uint32_t count, uint32_t length,
 			n = (int16_t) raw;
 		if (type == 9 || type == 10)
 			n = (int32_t) raw;
-		if (i)
-			buf[used++] = ' ';
-		/* Each pair of signed 32-bit integers occupies at most 23 bytes. */
+		const char *sep = i ? " " : "";
+		size_t remaining = PREVIEW + 1 - used;
+		int written;
 		if (type == 5 || type == 10)
 		{
 			int64_t den = dword (p + 4, little);
@@ -410,8 +410,8 @@ decode (const uint8_t *data, uint32_t type, uint32_t count, uint32_t length,
 				den = (int32_t) den;
 			if (!den)
 				invalid = 1;
-			used += (uint32_t) snprintf (buf + used, PREVIEW + 1 - used, "%lld/%lld",
-				(long long) n, (long long) den);
+			written = snprintf (buf + used, remaining, "%s%lld/%lld",
+				sep, (long long) n, (long long) den);
 		}
 		else if (count == 1)
 		{
@@ -422,7 +422,10 @@ decode (const uint8_t *data, uint32_t type, uint32_t count, uint32_t length,
 			return v;
 		}
 		else
-			used += (uint32_t) snprintf (buf + used, PREVIEW + 1 - used, "%lld", (long long) n);
+			written = snprintf (buf + used, remaining, "%s%lld", sep, (long long) n);
+		if (written < 0 || (size_t) written >= remaining)
+			return v;
+		used += (size_t) written;
 	}
 	v = text (buf);
 	if (invalid)
