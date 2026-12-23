@@ -4,6 +4,7 @@ option(ROVER_BUNDLE_SMART "Build the Linux x64 SMART DeviceTool (requires submod
 option(ROVER_BUNDLE_FLASHID "Build the Linux x64 SSD Flash ID DeviceTool" OFF)
 set(ROVER_PLUGIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/plugins")
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
+install(FILES THIRD_PARTY_NOTICES.txt DESTINATION share/licenses/fsrover COMPONENT RoverPlugins)
 set(packages)
 set(modules)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
@@ -35,7 +36,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
 			set(exports "${CMAKE_CURRENT_SOURCE_DIR}/plugins/font/exports.map")
 			target_link_options(font PRIVATE "-Wl,--version-script=${exports}")
 			set_property(TARGET font APPEND PROPERTY LINK_DEPENDS "${exports}")
-			install(FILES "${ft}/LICENSE.TXT" "${ft}/docs/GPLv2.TXT" THIRD_PARTY_NOTICES.txt
+			install(FILES "${ft}/LICENSE.TXT" "${ft}/docs/GPLv2.TXT"
 				DESTINATION share/licenses/fsrover/freetype)
 		endif()
 	endif()

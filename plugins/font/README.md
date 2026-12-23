@@ -31,7 +31,8 @@ With the same submodule initialized, configure the repository with
 selects the same sources and configuration as MSBuild. The version script
 exports only `rover_plugin_init`. The module has no system FreeType dependency.
 Install the matching `bin/plugins/font/{plugin.json,font.so}` and
-`share/licenses/fsrover/freetype/` with the executable. Keep the module
+`share/licenses/fsrover/freetype/` with the executable, together with
+`share/licenses/fsrover/THIRD_PARTY_NOTICES.txt`. Keep the module
 byte-identical to the build output, including when packaging an AppImage.
 
 [GtkRover](../../GtkRover/bitmapview.cpp) uses the Linux x64 restricted

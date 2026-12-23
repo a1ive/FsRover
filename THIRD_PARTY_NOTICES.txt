@@ -342,9 +342,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 -------------------------------
 
 LinuxRover and GtkRover use libcrypto for SHA-256 verification of plugin
-packages. Native builds link against the system library. The AppImage can
-include a copy with the distribution's libssl copyright file under
-usr/share/doc/. OpenSSL is distributed under the Apache License 2.0.
+packages. Certificate Inspector also uses it to decode X.509, PKCS#7 and
+CMS data and compute certificate fingerprints. Native builds link against
+the system library. The AppImage can include a copy with the distribution's
+libssl copyright file under usr/share/doc/. OpenSSL is distributed under
+the Apache License 2.0.
 <https://www.openssl.org/>.
 
 

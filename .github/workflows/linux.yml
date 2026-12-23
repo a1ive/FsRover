@@ -83,9 +83,14 @@ jobs:
             "$image" --help
             env -u APPIMAGE_EXTRACT_AND_RUN "$image" --appimage-extract >/dev/null
             diff -r build/linux/plugins/font squashfs-root/usr/bin/plugins/font
-            licenses=squashfs-root/usr/share/licenses/fsrover/freetype
-            cmp plugins/font/third_party/freetype/LICENSE.TXT "$licenses/LICENSE.TXT"
-            cmp plugins/font/third_party/freetype/docs/GPLv2.TXT "$licenses/GPLv2.TXT"
+            diff -r build/linux/plugins/cert squashfs-root/usr/bin/plugins/cert
+            test -s squashfs-root/usr/lib/libcrypto.so.3
+            test -s squashfs-root/usr/share/doc/libssl3*/copyright
+            LD_LIBRARY_PATH="$PWD/squashfs-root/usr/lib" \
+              python3 tests/plugin/cert.py squashfs-root/usr/bin/LinuxRover
+            licenses=squashfs-root/usr/share/licenses/fsrover
+            cmp plugins/font/third_party/freetype/LICENSE.TXT "$licenses/freetype/LICENSE.TXT"
+            cmp plugins/font/third_party/freetype/docs/GPLv2.TXT "$licenses/freetype/GPLv2.TXT"
             cmp THIRD_PARTY_NOTICES.txt "$licenses/THIRD_PARTY_NOTICES.txt"
           done
 

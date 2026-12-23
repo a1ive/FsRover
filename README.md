@@ -99,7 +99,8 @@ Use `org.fsrover.pe/directories` for PE data directories or
 `org.fsrover.exif/metadata` for EXIF. Certificate handlers are `org.fsrover.cert/x509`,
 `org.fsrover.cert/pkcs7` and `org.fsrover.cert/authenticode`. They show metadata
 without verifying signatures, consulting trust stores or fetching revocation data.
-Each invocation selects one handler.
+Each invocation selects one handler. The [certificate release checks](tests/plugin/README.md#p94-certificate-release-checks)
+cover the packaged CLI, GTK backend and isolated parser.
 The default report is text. With `--json`, success writes one object containing
 ordered `records`. Integer values, offsets and lengths are decimal strings.
 Offsets start at byte zero of the logical file. Failure returns nonzero and

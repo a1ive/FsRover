@@ -112,6 +112,14 @@ jobs:
           python scripts/package_windows.py ${{ matrix.architecture }} $artifactDirectory --stage "build\${{ matrix.output_directory }}"
           if ($LASTEXITCODE) { throw "Invalid Windows artifact." }
 
+      - name: Check packaged certificate inspectors
+        if: matrix.architecture != 'ARM64'
+        shell: pwsh
+        run: |
+          $artifactDirectory = Join-Path $env:RUNNER_TEMP "Rover-${{ matrix.architecture }}"
+          python tests/plugin/cert.py (Join-Path $artifactDirectory 'CliRover.exe')
+          if ($LASTEXITCODE) { throw "Certificate package regression failed." }
+
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:

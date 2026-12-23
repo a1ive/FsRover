@@ -98,6 +98,11 @@ def verify(folder, arch, admin, smart):
         doc = json.loads((folder / "plugins" / name / "plugin.json").read_text(encoding="utf-8-sig"))
         require(doc["target"] == "windows-" + arch.lower() and doc["module"] == name + ".dll",
                 f"invalid manifest: {name}")
+        if name == "cert":
+            handlers = doc["handlers"]
+            require(doc["id"] == "org.fsrover.cert" and len(handlers) == 3 and
+                    {h["id"] for h in handlers if h["kind"] == "inspector"} ==
+                    {"x509", "pkcs7", "authenticode"}, "invalid certificate inspector manifest")
     return files
 
 

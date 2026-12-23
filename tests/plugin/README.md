@@ -42,6 +42,60 @@ the Subject Alternative Name extension range. The HEX viewer should highlight
 71 bytes starting at 753. Inspect `x64.sys` with PE Authenticode and compare
 the primary and timestamp signer groups with the CLI output.
 
+## P9.4 Certificate release checks
+
+On Windows build the Release solution for x64, x86 and ARM64. In a fresh
+staging directory for each architecture, reproduce the packaging workflow.
+For x86 the build directory is `build/Win32`. The following example uses x64.
+
+```powershell
+python scripts/package_windows.py x64 build/p94/stage-x64 --stage build/x64
+python tests/plugin/cert.py build/p94/stage-x64/CliRover.exe
+python scripts/package_windows.py x64 build/p94/stage-x64 --zip build/p94/x64.zip
+Expand-Archive build/p94/x64.zip build/p94/zip-x64
+python tests/plugin/cert.py build/p94/zip-x64/CliRover.exe --out build/p94/test-x64
+```
+
+Run the CLI tests on native or compatible hosts only. Check the ARM64
+manifest, binary architecture and both executable pins even on x64.
+The package regression copies the CLI into a temporary directory and checks
+missing and changed manifest and module files. It also checks disabled
+plugins, successful listing after a failed inspection, and recovery after
+restoring the original bytes. No installed package is modified.
+
+On Linux x64 run CTest with GTK required, then repeat with
+`-DROVER_GTK=OFF` in a separate tree. When GtkRover is built, `plugin-cert`
+also runs `cert_gtk_check` with GtkRover's backend and the isolated parser.
+It compares four successful reports from a nested TAR with CLI records.
+Malformed PEM, cancellation after the first read, too many PE records and
+an unavailable loopback must all return empty reports. Reopen the same
+loopback name and check a fresh certificate. This part needs no display.
+
+```sh
+ctest --test-dir build/linux --output-on-failure
+python3 tests/plugin/cert.py build/linux/LinuxRover --gtk build/linux/cert_gtk_check --out build/p94/test-linux
+sh scripts/build-appimage.sh build/linux build/appimage
+build/appimage/*.AppImage --appimage-extract >/dev/null
+diff -r build/linux/plugins/cert squashfs-root/usr/bin/plugins/cert
+LD_LIBRARY_PATH="$PWD/squashfs-root/usr/lib" python3 tests/plugin/cert.py squashfs-root/usr/bin/LinuxRover --out build/p94/test-appimage
+cmp build/p94/test-linux/reports.json build/p94/test-appimage/reports.json
+```
+
+Use a fresh extraction directory. Check the bundled libcrypto, distribution
+copyright file and `usr/share/licenses/fsrover/THIRD_PARTY_NOTICES.txt`.
+Compare `reports.json` across platforms and reuse the same generated archive
+from the preceding section. Date warnings use the host clock. Run the
+[P7 fault cases](#p7-parser-isolation) separately on Windows and Linux.
+
+For the interactive checks, open `cert.tar` with both native GtkRover and
+the AppImage. Right-click `bundle.pem`, `signed.p7b` and `x64.sys` and choose
+the matching inspector. Compare the full selected report text and UTC dates
+with the CLI. Check that malformed `bad.pem` shows an error, the next valid
+file opens normally and `--no-plugins` disables inspection. In the Windows
+ZIP, export the PE report and compare its ordered records with the CLI.
+The timestamp token for this x64 driver starts at byte 392455 and spans
+6041 bytes. Double-click its container range to check the HEX highlight.
+
 ## P8 Font Viewer
 
 Build the Windows Release solution with the [pinned FreeType checkout](../../plugins/font/README.md).
@@ -106,8 +160,8 @@ failure checks above. Verify the first specimen, a grid and the last page.
 In a private display read the Ctrl+C clipboard PNG and compare it with
 the full visible page. Also try a clipped page, a nested archive, closing
 the main window while rendering, and `--no-plugins`. Check the AppImage's
-two package files against the build output and check the three files
-under `usr/share/licenses/fsrover/freetype`.
+two package files against the build output and check the two files
+under `usr/share/licenses/fsrover/freetype` plus the shared notice in its parent.
 
 ## P7 parser isolation
 

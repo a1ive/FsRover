@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import struct
 import tempfile
 
@@ -29,7 +30,48 @@ def fields(doc, label):
     return [r["values"][0]["value"] for r in doc if r["label"] == label and r["kind"] == "field"]
 
 
-def check(cli, work):
+def package_checks(cli, sample):
+    handler = ["-f", sample, "--inspect", "org.fsrover.cert/x509", "(img0)/leaf.der", "--json"]
+    assert run(cli, *handler, "--no-plugins", success=False) in (1, 2)
+    # Only mutate an isolated copy. A missing or changed package must not
+    # disable ordinary browsing, or publish a partial certificate report.
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / cli.name
+        shutil.copy2(cli, copy)
+        package = copy.parent / "plugins/cert"
+        module = "cert.dll" if cli.suffix.lower() == ".exe" else "cert.so"
+
+        def rejected():
+            assert run(copy, *handler, success=False) == 1
+            assert b"leaf.der" in run(copy, "-f", sample, "-l", "(img0)/")
+
+        rejected()
+        shutil.copytree(cli.parent / "plugins/cert", package)
+        assert {p.name for p in package.iterdir()} == {"plugin.json", module}
+        for filename in ("plugin.json", module):
+            file = package / filename
+            original = file.read_bytes()
+            file.unlink()
+            rejected()
+            file.write_bytes(original + b" ")
+            rejected()
+            file.write_bytes(original)
+            assert fields(json.loads(run(copy, *handler))["records"], "Total Certificates") == ["1"]
+    print("PASS disabled, missing and modified certificate packages, listing and recovery")
+
+
+def gtk_checks(host, work, cases, snapshots):
+    nested = work / "nested.tar"
+    names = ("bundle.pem", "signed.p7b", "x64.sys", "leaf.der")
+    members = {name: cases[name] for name in (*names, "bad.pem", "too-many.sys")}
+    nested.write_bytes(archive({"inner.tar": archive(members)}))
+    results = run(host, nested).splitlines()
+    for name, raw in zip(names, results, strict=True):
+        assert json.loads(raw)["records"] == snapshots[name], name
+    print("PASS GTK backend and CLI report equality, nesting, cancel, failures, detach and reopen")
+
+
+def check(cli, work, gtk=None):
     image, signed, leaf, ca = fixtures()
     assert hashlib.sha256(leaf).hexdigest().startswith("a8bd8c7c3673e469")
     one, two = pem(b"CERTIFICATE", leaf), pem(b"CERTIFICATE", ca)
@@ -61,6 +103,7 @@ def check(cli, work):
         args = ["-f", sample, "--inspect", "org.fsrover.cert/" + handler, "(img0)/" + name]
         raw = run(cli, *args, "--json", success=ok)
         if not ok:
+            assert raw == 1, (name, raw)
             return
         assert b"DO_NOT_DECODE" not in raw
         doc = json.loads(raw)["records"]
@@ -113,6 +156,9 @@ def check(cli, work):
         handler = ("authenticode" if name.endswith((".sys", ".exe")) else
                    "pkcs7" if name.endswith(".p7s") else "x509")
         inspect(handler, name, False)
+    package_checks(cli, sample)
+    if gtk:
+        gtk_checks(gtk, work, cases, snapshots)
     (work / "leaf.der").write_bytes(leaf)
     (work / "reports.json").write_text(json.dumps(snapshots, sort_keys=True), encoding="utf8")
     print(f"PASS {len(cases)} TAR members, signed drivers, PEM, ranges, time, limits and malformed input")
@@ -122,10 +168,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--gtk", type=Path, help="path to cert_gtk_check")
     args = parser.parse_args()
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
-        check(args.cli.resolve(), args.out)
+        check(args.cli.resolve(), args.out, args.gtk)
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            check(args.cli.resolve(), Path(tmp))
+            check(args.cli.resolve(), Path(tmp), args.gtk)
