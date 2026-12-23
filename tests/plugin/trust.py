@@ -1,5 +1,6 @@
 """Build the native elevation probe and run the isolated token simulation."""
 import hashlib
+import os
 import io
 from pathlib import Path
 import shutil
@@ -17,7 +18,7 @@ OUT.mkdir(exist_ok=True)
 
 def fixtures(base):
     exe = (BUILD / "FsRover.exe").read_bytes()
-    for name in ("entropy", "pe", "exif", "pdf", "epub"):
+    for name in ("entropy", "pe", "exif", "pdf", "epub", "font"):
         package = base / "plugins" / name
         package.mkdir(parents=True)
         for file in (name + ".dll", "plugin.json"):
@@ -31,7 +32,7 @@ def fixtures(base):
         with (base / file).open("ab") as out:
             out.write(b" ")
     shutil.copyfile(base / "plugins/entropy/entropy.dll", base / "extra/entropy/private.dll")
-    for name, file in (("pdf", "pdf.dll"), ("epub", "plugin.json")):
+    for name, file in (("font", "font.dll"), ("pdf", "pdf.dll"), ("epub", "plugin.json")):
         package = base / ("changed-" + name) / name
         shutil.copytree(base / "plugins" / name, package)
         with (package / file).open("ab") as out:
@@ -49,6 +50,7 @@ def fixtures(base):
         epub.writestr("page.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body>Test</body></html>')
     with tarfile.open(base / "sample.tar", "w") as archive:
         archive.add(BUILD / "CliRover.exe", arcname="test.exe")
+        archive.add(Path(os.environ["WINDIR"]) / "Fonts/arial.ttf", arcname="arial.ttf")
         data = struct.pack("<2sHIHHHIII", b"II", 42, 8, 1, 0x112, 3, 1, 6, 0)
         for name, content in (("test.tif", data), ("test.pdf", b"%PDF-1.7\n"), ("test.epub", book.getvalue())):
             entry = tarfile.TarInfo(name)

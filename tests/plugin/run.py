@@ -40,16 +40,16 @@ def compile_probes():
 SDK = ROOT / "packages/Microsoft.Web.WebView2.1.0.3650.58/build/native"
 
 
-def compile_host(name, out, *, replace_loader=False, web=False, shell=False):
+def compile_host(name, out, *, replace_loader=False, web=False, shell=False, bitmap=False):
     run("cl", "/nologo", "/MT", "/W4", "/WX", "/utf-8", "/std:c++20", "/EHsc",
         f"/I{ROOT / 'FsRover'}", f"/I{ROOT / 'grub/rover'}", HERE / f"{name}.cpp",
         *([f"/I{SDK / 'include'}", "/DUNICODE", "/D_UNICODE"] if web else []),
-        *(["/DUNICODE", "/D_UNICODE", BUILD / "FsRover/FsRover.res"] if shell else []),
+        *(["/DUNICODE", "/D_UNICODE", BUILD / "FsRover/FsRover.res"] if shell or bitmap else []),
         *([f"/I{BUILD / 'FsRover'}", "/DTEST_TOKEN"] if replace_loader else []),
         f"/Fe{name}.exe", "/link", "/ltcg", "/subsystem:console",
         *(p for p in sorted((BUILD / "FsRover").glob("*.obj"))
           if (not replace_loader or p.name != "pluginhost.obj") and (not web or p.name != "webview.obj")
-          and (not shell or p.name != "shellview.obj")),
+          and (not shell or p.name != "shellview.obj") and (not bitmap or p.name != "bitmapview.obj")),
         BUILD / "grub.lib", BUILD / "filetype.lib",
         "shell32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "uuid.lib",
         SDK / "x64/WebView2LoaderStatic.lib",
@@ -116,7 +116,7 @@ def fixtures(root):
     package("handlers", handlers=[dict(id="x", name="Sample", kind="inspector")] * 2)
     package("signature", handlers=[dict(id="x", name="Sample", kind="inspector",
                                         signatures=[dict(offset=65535, hex="1234")])])
-    return 13
+    return 12
 
 
 if __name__ == "__main__":

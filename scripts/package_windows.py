@@ -29,7 +29,8 @@ def machine(data):
 
 def layout(arch, admin, smart, cdi):
     files = ["FsRover.exe", "CliRover.exe", "LICENSE", "THIRD_PARTY_NOTICES.txt"]
-    plugins = ["entropy", "pe", "exif", "epub"]
+    plugins = ["entropy", "pe", "exif", "epub", "font"]
+    files.extend(["licenses/freetype/LICENSE.TXT", "licenses/freetype/GPLv2.TXT"])
     if arch == "x64":
         plugins.append("pdf")
     if admin and smart:
@@ -54,6 +55,9 @@ def stage(build, dest, arch, admin, smart):
         for name, source in LICENSES.items():
             require((build / "licenses/smartmontools" / name).read_bytes() ==
                     (ROOT / "plugins/smart/third_party" / source).read_bytes(), f"wrong {name}")
+    for name in ("LICENSE.TXT", "docs/GPLv2.TXT"):
+        require((build / "licenses/freetype" / Path(name).name).read_bytes() ==
+                (ROOT / "plugins/font/third_party/freetype" / name).read_bytes(), f"wrong {name}")
     # Bind each digest to its package and filename before leaving the build tree.
     pins = (build / "FsRover/bundled_plugins.inc").read_text(encoding="utf-8-sig").splitlines()
     cli_pins = (build / "CliRover/bundled_plugins.inc").read_text(encoding="utf-8-sig").splitlines()
@@ -64,7 +68,7 @@ def stage(build, dest, arch, admin, smart):
             digest = hashlib.sha256((build / name).read_bytes()).hexdigest().upper()
             expected.append(f'{{ L"{plugin}", L"{filename}", "{digest}" }},')
     require(sorted(pins) == sorted(expected), "bundled plugin table differs from deployment")
-    expected_cli = [line for line in expected if not line.startswith(('{ L"pdf"', '{ L"epub"'))]
+    expected_cli = [line for line in expected if not line.startswith(('{ L"pdf"', '{ L"epub"', '{ L"font"'))]
     require(sorted(cli_pins) == sorted(expected_cli), "CLI plugin table differs from deployment")
     require(not dest.exists() or not any(dest.iterdir()), "use a fresh staging directory")
     for name in files:
@@ -88,7 +92,7 @@ def verify(folder, arch, admin, smart):
         if name.startswith("plugins/"):
             digest = hashlib.sha256(data).hexdigest().upper().encode()
             require(digest in host, f"untrusted {name}")
-            if name.split("/")[1] not in ("pdf", "epub"):
+            if name.split("/")[1] not in ("pdf", "epub", "font"):
                 require(digest in cli, f"untrusted CLI plugin {name}")
     for name in plugins:
         doc = json.loads((folder / "plugins" / name / "plugin.json").read_text(encoding="utf-8-sig"))

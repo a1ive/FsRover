@@ -1,5 +1,43 @@
 # Plugin tests
 
+## P8 Font Viewer
+
+Build the Windows Release solution with the [pinned FreeType checkout](../../plugins/font/README.md).
+In a non-elevated x64 VS developer PowerShell with FontTools and Pillow, run
+
+```powershell
+python tests/plugin/font.py --otf 'C:\path\to\a-local-CFF-font.otf'
+python tests/plugin/trust.py
+```
+
+The OTF argument is optional. Supply one to cover CFF and an in-memory
+FontTools collection combining CFF and TrueType. Arial is required. The
+script also picks up Wingdings, Microsoft YaHei, MingLiU-ExtB, Noto Sans SC
+Variable and Segoe UI Emoji when present. Keep fixtures and renders under
+`build/p8/` local. Allow about 0.6 GiB of working space.
+
+The test links the Release backend, stream scheduler and isolated parser.
+It compares per-face glyph counts, page totals and rendered first-grid
+labels with FontTools. It checks 72 DPI whole pages against 217-pixel
+tiles, plus 117 DPI against 512-pixel tiles for the first specimen and
+grid. It checks row padding, reads after opening, nested TAR pixels, file
+and face limits, malformed files, source revocation and closing during
+open. A test-only clipboard sink checks the real dialog's Copy command,
+partial-copy cancellation and byte-for-byte DIB content without replacing
+the user's clipboard. The test does not compare outline shapes with an
+independent rasterizer.
+
+On x64 and x86, open the TAR or put its real fonts in a FAT image. Enable
+Font and EPUB together. With WebView2 unavailable, confirm that only EPUB
+is disabled for an image file. Use **Open with → Font Viewer**, check each
+face specimen, then jump to early and late grid pages. Exercise Page Up,
+Page Down, Home, End, the page field, zoom, fit, wheel and drag. Close
+while loading, terminate the selected instance's parser as in P7, and
+reopen a different font. Check malformed input and `--no-plugins`. Confirm
+that all three Windows ZIPs contain the matching two-file package and
+license notices. Check the export and dependencies using dumpbin. Do not
+count cross-compilation as ARM64 runtime coverage.
+
 ## P7 parser isolation
 
 On Linux x64, build with testing enabled and run
@@ -28,8 +66,8 @@ object, overflow and read budget), no backend calls for those frames and
 no partial output. Crash, early exit, an unresponsive parser, cancellation
 and exit during shutdown must each be followed by a successful multi-block
 report. A two-page test provider exercises a shared BGRA tile, rejected
-geometry, padding preservation, termination during render and retry. This
-does not add a page viewer to either GUI.
+geometry, padding preservation, termination during render and retry.
+See P8 for the Windows GUI and the real font plugin.
 
 Repeat the P6 file tests below. Run `web.py`, `pdf.py` and `epub.py` as
 described in the P4 sections. The Web test also checks that losing a
@@ -118,12 +156,13 @@ The test-only DLL receives its test case in the locale field. Do not ship it.
 ## Bundled plugins and elevation
 
 Run `python tests/plugin/trust.py` from the same non-elevated developer
-prompt. It checks the ten packaged digests in the Release executable, creates
+prompt. It checks the twelve packaged digests in the Release executable, creates
 isolated fixtures under `build/plugin-trust/` and builds two probes. The
 simulation compiles the loader with a test token query. It exercises token
 failure, changed manifest and DLL bytes, a renamed package, changes between
 discovery and approval, directory and DLL pinning, and an extra DLL before
 discovery or first use. All four Inspector handlers must produce reports.
+The Font Viewer rejects a modified DLL and opens a local test font in a child process.
 Both Web Viewers must reject a token query failure or changed token policy,
 then open their respective fixtures and resolve the entry resource. The PDF
 fixture contains only a version header. This tests plugin access without

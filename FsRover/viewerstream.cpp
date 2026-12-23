@@ -102,7 +102,7 @@ struct viewer_state : std::enable_shared_from_this<viewer_state>
 		{
 			if (handler.empty ())
 				return RP_E_INVALID;
-			auto result = plugins::open (&file, task, path, source);
+			auto result = plugins::open (&file, task, path, source, RP_UNKNOWN, hooks.check_bitmap_source);
 			if (result)
 				return result;
 		}

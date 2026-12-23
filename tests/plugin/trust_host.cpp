@@ -3,6 +3,7 @@
 #include "backend.h"
 #include "pluginhost.h"
 #include "webview.h"
+#include "bitmapview.h"
 #include "strconv.h"
 #include <rover.h>
 #include <cstdio>
@@ -105,6 +106,7 @@ int wmain (int argc, wchar_t **argv)
 	std::wstring base = std::wstring (argv[1]) + L"\\";
 	check_rejected (base + L"foreign", "bundled plugin");
 	CHECK (!preview_allowed ());
+	check_rejected (base + L"changed-font", "DLL SHA-256");
 	check_rejected (base + L"changed-pdf", "DLL SHA-256");
 	check_rejected (base + L"changed-epub", "manifest SHA-256");
 	CHECK (!GetModuleHandleW (L"pdf.dll") && !GetModuleHandleW (L"epub.dll"));
@@ -138,13 +140,24 @@ int wmain (int argc, wchar_t **argv)
 	auto archive = narrow (base + L"sample.tar");
 	CHECK (backend_call ([&] { CHECK (!rover_winfile_add ("img0", archive.c_str (), 0)); }));
 	auto list = discover (base + L"plugins");
-	CHECK (list.size () == 5);
+	CHECK (list.size () == 6);
 	unsigned count = 0, viewers = 0;
 	for (auto &p : list)
 	{
 		CHECK (p.problem.empty () && !p.enabled && enable (p, "en-US"));
 		for (auto &h : p.info.handlers)
 		{
+			if (h.kind == RP_VIEWER)
+			{
+				bitmap_document doc (p, h, "(img0)/arial.ttf", generation ());
+				CHECK (!doc.session.open ().get ());
+				auto page = std::make_shared<bitmap_page> ();
+				CHECK (!doc.page (page).get () && page->count > 1 && !doc.session.close ().get ());
+				CHECK (!GetModuleHandleW (L"font.dll"));
+				++viewers;
+				puts ("PASS verified Font Viewer and rejected altered DLL");
+				continue;
+			}
 			if (h.kind == RP_WEB_VIEWER)
 			{
 				check_viewer (p, h);
@@ -161,7 +174,7 @@ int wmain (int argc, wchar_t **argv)
 			++count;
 		}
 	}
-	CHECK (count == 4 && viewers == 2);
+	CHECK (count == 4 && viewers == 3);
 	list.clear ();
 	CHECK (backend_call ([] { CHECK (!rover_winfile_del ("img0")); }));
 	CHECK (backend_stop ());

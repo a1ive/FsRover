@@ -214,6 +214,8 @@ void text_on_chunk (backend_result *res);
 
 /* imageview.cpp */
 bool is_image_name (const std::string &name);
+struct ID2D1Factory;
+ID2D1Factory *image_factory ();
 void show_image (const std::string &path);
 void img_on_chunk (backend_result *res);
 

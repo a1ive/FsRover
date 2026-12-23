@@ -13,6 +13,7 @@
   <Project Path="plugins/pe/pe.vcxproj" Id="768c60f5-07cf-4437-89d5-8e63fb2d8de4" />
   <Project Path="plugins/entropy/entropy.vcxproj" Id="b58256d7-7346-458a-9320-fcdf93de4298" />
   <Project Path="plugins/epub/epub.vcxproj" Id="249f285b-f386-426a-883b-ab49cb7c9b48" />
+  <Project Path="plugins/font/font.vcxproj" Id="bc786ecc-25be-49e3-a2f1-7db2d9092c51" />
   <Project Path="plugins/pdf/pdf.vcxproj" Id="bc5e0687-8c37-4725-8906-c83001c1a7ac">
     <Platform Solution="*|*" Project="x64" />
     <Build Solution="*|x86" Project="false" />

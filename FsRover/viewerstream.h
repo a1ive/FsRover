@@ -17,6 +17,7 @@ struct viewer_hooks
 		void *buffer, uint32_t length, uint32_t *got)> read;
 	std::function<void ()> close;
 	std::function<bool ()> failed;
+	bool check_bitmap_source = false;
 };
 
 struct viewer_resource

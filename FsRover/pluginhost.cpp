@@ -4,6 +4,7 @@
 #include "../common/plugin/isolation.h"
 #include "gui.h"
 #include "webview.h"
+#include "bitmapview.h"
 #include "webprotocol.h"
 #include "../common/plugin/windows_package.h"
 #include "../common/plugin/registration.h"
@@ -90,7 +91,7 @@ std::vector<package> discover (const std::wstring &root)
 					p.problem = "Wrong target architecture";
 				else if (direct_package (p.info) && (!restricted || !devices_allowed ()))
 					p.problem = "Device access unavailable";
-				else if (!direct_package (p.info) && !(p.info.capabilities & (RP_CAP_INSPECTOR | RP_CAP_WEB_VIEWER)))
+				else if (!direct_package (p.info) && !(p.info.capabilities & (RP_CAP_INSPECTOR | RP_CAP_WEB_VIEWER | RP_CAP_VIEWER)))
 					p.problem = "No supported handler";
 				else
 				{
@@ -175,6 +176,7 @@ class module
 	}
 
 	friend class web_document;
+	friend class bitmap_document;
 
 	rp_status prepare (const handler &entry, const rp_handler *&h)
 	{
@@ -352,14 +354,49 @@ bool preview_source (const std::string &path)
 {
 	/* Only Windows image devices and their partitions. Exclude decrypted,
 	   physical, loopback and composite devices even on direct dispatch. */
-	if (!path.starts_with ("(img"))
-		return false;
-	auto end = path.find_first_not_of ("0123456789", 4);
-	if (end == 4 || end == path.npos)
-		return false;
-	if (path[end] == ',')
-		end = path.find_first_not_of (",abcdefghijklmnopqrstuvwxyz0123456789", end);
-	return end != path.npos && path.compare (end, 2, ")/") == 0;
+	return path.starts_with ("(img") && bitmap_source (path);
+}
+
+plugin_worker &bitmap_document::lane (const package &p, const handler &h, const std::string &path)
+{
+	if (!p.enabled || !p.worker || h.kind != RP_VIEWER || !bitmap_source (path)
+		|| p.worker->restricted != bundled_only ())
+		throw std::invalid_argument ("Bitmap preview disabled");
+	return p.worker->worker;
+}
+
+bitmap_document::bitmap_document (const package &p, const handler &entry, const std::string &path, uint64_t source)
+	: owner (p.worker), parser (std::make_shared<parser_session> ()),
+	session (lane (p, entry, path), path, source, entry.id,
+	{
+		[m = owner.get (), s = parser, entry] (rp_job job, rp_stream stream)
+		{
+			return s->start (m->parser (), entry, m->host, job, stream);
+		},
+		{},
+		[s = parser] { if (s->close ()) throw std::runtime_error ("Parser close failed"); },
+		[s = parser] { return s->failed (); }, true
+	})
+{
+}
+
+std::future<rp_status> bitmap_document::page (std::shared_ptr<bitmap_page> out)
+{
+	return session.request ([s = parser, out] (rp_job job, rp_stream)
+	{
+		return s->page (job, out->index, out->count, out->info);
+	});
+}
+
+std::future<rp_status> bitmap_document::render (std::shared_ptr<bitmap_tile> tile)
+{
+	return session.request ([s = parser, tile] (rp_job job, rp_stream)
+	{
+		auto &r = tile->region;
+		r.pixels = tile->data.data ();
+		r.capacity = tile->data.size ();
+		return s->render (job, r);
+	});
 }
 
 plugin_worker &web_document::lane (const package &p, const handler &h, const std::string &path)

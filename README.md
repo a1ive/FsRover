@@ -24,7 +24,7 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   entropy, examine PE headers, sections and data directories, or read photo
   metadata in JPEG, TIFF, PNG and WebP. Copy rows, export JSON or follow a
   file range to the hex viewer. When running as administrator, only bundled
-  Inspectors, Web Viewers and SMART are eligible. Their manifests and DLLs must match the
+  Inspectors, Web Viewers, Font Viewer and SMART are eligible. Their manifests and DLLs must match the
   SHA-256 hashes built into `FsRover.exe`. Start with `--no-plugins` to skip discovery.
   See [plugin setup](FsRover/help.md#inspector-plugins)
   and the [ABI design and roadmap](plugin.md).
@@ -33,6 +33,10 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   then right-click a file and choose **Open with → PDF Viewer**.
   [Web Viewer plugins](FsRover/help.md#web-viewer-plugins) require a compatible
   WebView2 Runtime.
+- Preview [OpenType fonts](plugins/font/) in Windows images and archives.
+  Enable **Font** under **Settings → Plugins**, then choose **Open with →
+  Font Viewer**. Browse one specimen per face followed by a glyph grid.
+  No font installation or WebView2 is required.
 - Read static EPUB books in images and archives on Windows. Enable
   [EPUB](plugins/epub/) in **Settings → Plugins** and choose **Open with →
   EPUB Viewer**. Use the contents list or follow chapter links. The plugin
@@ -103,7 +107,7 @@ The CLIs and GtkRover accept only the manifests and native modules pinned
 by SHA-256 at build time in `plugins/<name>/` beside the executable. Keep
 the executable and packages together.
 
-Each file inspection and Windows Web Viewer document starts a separate
+Each file inspection, Windows Web Viewer or Font Viewer session starts a separate
 [parser process](common/plugin/isolation.cpp). Windows uses an AppContainer
 without network capabilities. Linux x64 requires `/proc`, executable sealed
 memory files, Landlock and seccomp. An unavailable restriction, crash or
@@ -111,6 +115,12 @@ timeout fails the current operation. The host never retries the parser in
 process. Browsing remains available without packages. Continue to use
 trusted packages and preview only non-sensitive documents. Device tools
 still run with the caller's privileges.
+
+## Windows Font Viewer
+
+Windows Release builds include the Font Viewer. Initialize its pinned
+[FreeType](plugins/font/README.md) source before building with
+`git submodule update --init -- plugins/font/third_party/freetype`.
 
 ## Experimental SMART diagnostics
 

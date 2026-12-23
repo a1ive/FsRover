@@ -199,6 +199,7 @@
       <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <ClCompile Include="viewerstream.cpp" />
+    <ClCompile Include="bitmapview.cpp" />
     <ClCompile Include="webprotocol.cpp" />
     <ClCompile Include="shellview.cpp" />
     <ClCompile Include="webview.cpp">
@@ -262,6 +263,7 @@
     <ClInclude Include="pluginreport.h" />
     <ClInclude Include="pluginworker.h" />
     <ClInclude Include="viewerstream.h" />
+    <ClInclude Include="bitmapview.h" />
     <ClInclude Include="shellview.h" />
     <ClInclude Include="webview.h" />
     <ClInclude Include="webprotocol.h" />
@@ -307,6 +309,12 @@
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <BundledPlugin>epub</BundledPlugin>
+    </ProjectReference>
+    <ProjectReference Include="..\plugins\font\font.vcxproj">
+      <Project>{BC786ECC-25BE-49E3-A2F1-7DB2D9092C51}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <BundledPlugin>font</BundledPlugin>
     </ProjectReference>
     <ProjectReference Include="..\plugins\pdf\pdf.vcxproj" Condition="'$(Platform)'=='x64'">
       <Project>{BC5E0687-8C37-4725-8906-C83001C1A7AC}</Project>

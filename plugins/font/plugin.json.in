@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "org.fsrover.font",
+  "name": "Font",
+  "version": "0.1.0",
+  "abi": { "major": 1, "min_minor": 0 },
+  "target": "windows-@ARCH@",
+  "module": "font.dll",
+  "handlers": [{
+    "id": "preview", "name": "Font Viewer", "kind": "viewer",
+    "extensions": [".ttf", ".otf", ".ttc", ".otc"],
+    "signatures": [
+      { "offset": 0, "hex": "00010000" },
+      { "offset": 0, "hex": "4F54544F" },
+      { "offset": 0, "hex": "74746366" }
+    ],
+    "priority": 50
+  }]
+}

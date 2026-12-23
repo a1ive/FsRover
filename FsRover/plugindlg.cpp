@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "mainwnd.h"
 #include "webview.h"
+#include "bitmapview.h"
 #include "shellview.h"
 #include "resource.h"
 #include "strconv.h"
@@ -449,14 +450,14 @@ void plugins_removed ()
 		PostMessageW (active, WM_CLOSE, 0, 0);
 }
 
-static HMENU handler_menu (const std::string &name, uint32_t kind, std::vector<choice> &items)
+static HMENU handler_menu (const std::string &name, uint32_t kind, std::vector<choice> &items, bool *available = nullptr)
 {
 	items.clear ();
 	menu_generation = plugins::generation ();
 	for (auto &p : packages)
 		if (p.enabled)
 			for (auto &h : p.info.handlers)
-				if (h.kind == kind)
+				if (h.kind == kind || (kind == RP_VIEWER && h.kind == RP_WEB_VIEWER))
 					items.push_back ({ &p, &h, h.matches_name (name) });
 	if (items.empty ())
 		return nullptr;
@@ -470,11 +471,18 @@ static HMENU handler_menu (const std::string &name, uint32_t kind, std::vector<c
 	});
 	HMENU popup = CreatePopupMenu ();
 	UINT id = kind == RP_INSPECTOR ? IDM_INSPECT_BASE : IDM_WEB_BASE;
+	auto path = join_path (g_path, name);
+	bool web = kind == RP_VIEWER && plugins::preview_source (path)
+		&& std::any_of (items.begin (), items.end (),
+		[] (auto &c) { return c.entry->kind == RP_WEB_VIEWER; }) && plugins::web_available ();
 	for (auto &c : items)
 	{
 		auto label = widen (c.entry->name + " (" + c.item->info.id + "/" + c.entry->id + ")");
 		std::replace (label.begin (), label.end (), L'&', L'_');
-		AppendMenuW (popup, MF_STRING, id++, label.c_str ());
+		UINT flags = c.entry->kind == RP_WEB_VIEWER && !web ? MF_GRAYED : 0u;
+		if (available && !flags)
+			*available = true;
+		AppendMenuW (popup, MF_STRING | flags, id++, label.c_str ());
 	}
 	return popup;
 }
@@ -485,11 +493,11 @@ void append_plugin_menus (HMENU menu, const std::string &name)
 	if (popup)
 		AppendMenuW (menu, MF_POPUP | (g_extracting ? MF_GRAYED : 0u), (UINT_PTR) popup,
 			res_str (IDS_INSPECT).c_str ());
-	popup = handler_menu (name, RP_WEB_VIEWER, viewers);
+	bool available = false;
+	popup = handler_menu (name, RP_VIEWER, viewers, &available);
 	if (popup)
 	{
-		bool enabled = !g_extracting && plugins::preview_source (join_path (g_path, name))
-			&& plugins::web_available ();
+		bool enabled = available && !g_extracting && plugins::bitmap_source (join_path (g_path, name));
 		AppendMenuW (menu, MF_POPUP | (enabled ? 0u : MF_GRAYED), (UINT_PTR) popup,
 			res_str (IDS_OPEN_WITH).c_str ());
 	}
@@ -615,19 +623,22 @@ void open_plugin (int command, const std::string &path)
 		return;
 	}
 	size_t index = command - IDM_WEB_BASE;
-	if (index >= viewers.size () || !plugins::preview_source (path) || !plugins::web_available ())
+	if (index >= viewers.size () || !plugins::bitmap_source (path) || g_cmdline.no_plugins)
 		return;
 	auto c = viewers[index];
+	bool bitmap = c.entry->kind == RP_VIEWER;
+	if (!bitmap && (!plugins::preview_source (path) || !plugins::web_available ()))
+		return;
 	modal_scope hold;
 	auto title = res_str (IDS_OPEN_WITH);
-	if (msg_box (g_main, res_str (IDS_WEB_TRUST).c_str (), title.c_str (),
+	if (msg_box (g_main, res_str (bitmap ? IDS_BITMAP_TRUST : IDS_WEB_TRUST).c_str (), title.c_str (),
 		MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES || menu_generation != plugins::generation ())
 		return;
 	try
 	{
 		if (std::find (loaded.begin (), loaded.end (), c.item) == loaded.end ())
 			loaded.push_back (c.item);
-		plugins::show_web (active, *c.item, *c.entry, path, menu_generation);
+		(bitmap ? plugins::show_bitmap : plugins::show_web) (active, *c.item, *c.entry, path, menu_generation);
 	}
 	catch (const std::exception &e)
 	{

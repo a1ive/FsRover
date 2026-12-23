@@ -1822,6 +1822,32 @@ Standard Windows conventions apply everywhere else: <kbd>F10</kbd> or
 context-menu key opens the right-click menu for the current selection, and
 <kbd>Esc</kbd> closes the viewer and property dialogs.
 
+### Font Viewer
+
+Enable **Font** under **Settings → Plugins** for this session. Right-click
+a TTF, OTF, TTC or OTC file and choose **Open with → Font Viewer**. Confirm
+the preview. Use images or archives, including nested images backed by
+an image file. Physical and decrypted devices are excluded. This viewer
+works without WebView2 and does not install fonts.
+
+The first pages show one specimen per face. The remaining pages show
+128 glyphs each, ordered by glyph ID (G). A U+ label gives the first
+mapped Unicode character when available. Missing characters are skipped.
+Symbol fonts can show glyphs without Unicode labels. Samples use the font's
+own outlines without complex shaping, system fallback or color layers.
+Variable fonts use their default instance. Some names outside the built-in
+label alphabet appear as question marks.
+
+Use Page Up, Page Down, Home and End, or enter a page number and press
+Enter. Drag to pan, scroll with the wheel and hold Ctrl while scrolling to
+zoom. Fit the page or its width, or choose 100% for the display DPI.
+**Copy** or Ctrl+C copies the entire page at the current resolution to
+the system clipboard. Zoom out if the 32 MiB image limit disables copying.
+
+The restricted parser reads the whole file into memory. The limits are
+128 MiB per file and 64 faces per collection. All faces must have scalable
+outlines. WOFF, WOFF2 and bitmap-only fonts are unsupported.
+
 ### Web Viewer plugins
 
 The Windows GUI supports experimental ABI 1.1 Web Viewer packages.
@@ -1857,7 +1883,7 @@ navigation after cache eviction can reach the 256 MiB session decoding
 limit. Reopen the book to start a new session.
 
 The host requires a compatible Microsoft Edge WebView2 Evergreen Runtime.
-FsRover does not install it. If the Runtime is missing, the preview menu
+FsRover does not install it. If the Runtime is missing, each Web Viewer entry
 is disabled. Web preview is unavailable with `--no-plugins` or on physical
 and decrypted devices. When running as administrator, only the bundled
 viewers verified against this build are eligible. Prefer an ordinary
@@ -1925,7 +1951,7 @@ These three frontends load only the requested build-matched package. A device
 query also needs an eligible whole disk, administrator or root privileges
 and separate approval for the selected package. In GtkRover, choose a plugin
 under **Diagnostics…** on that disk to approve one query. Access granted for
-browsing does not grant plugin access. Web and Shell previews remain Windows
+browsing does not grant plugin access. Font, Web and Shell previews remain Windows
 GUI features.
 
 #### Windows GUI
@@ -1993,8 +2019,8 @@ Empty ranges and files of unknown length have no active links. Removing a
 source invalidates open reports and their linked hex views.
 
 **Trust the entire package before enabling it.** Start FsRover from a fixed
-local drive outside the temporary folder. Each inspection and Web Viewer
-document runs its parser in a separate Windows AppContainer without network
+local drive outside the temporary folder. Each inspection, Web Viewer or Font Viewer
+session runs its parser in a separate Windows AppContainer without network
 capabilities. FsRover stages copies of the approved plugin DLLs for this
 session and supplies file bytes through a read-only stream. Windows may
 allow access to shared system files and the container's own storage.
@@ -2008,7 +2034,7 @@ fails. No plugin is needed for the built-in viewers.
 
 **Running as administrator** still requires you to enable each plugin for
 the session. Eligible packages are the bundled Entropy, PE and EXIF
-Inspectors, EPUB Viewer, SMART and, on x64, PDF Viewer. SMART also
+Inspectors, EPUB Viewer, Font Viewer, SMART and, on x64, PDF Viewer. SMART also
 requires a separate approval for direct disk access.
 FsRover checks the SHA-256 hashes of `plugin.json` and the DLL against
 values built into this copy of `FsRover.exe`. Keep the original package

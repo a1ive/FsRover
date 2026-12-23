@@ -248,6 +248,11 @@ int wmain (int argc, wchar_t **argv)
 			++rejected;
 			continue;
 		}
+		if (p.info.id == "viewer")
+		{
+			CHECK (p.info.capabilities == RP_CAP_VIEWER);
+			continue;
+		}
 		if (p.info.id == "sample.c" || p.info.id == "sample.cpp")
 		{
 			verify_module (p);

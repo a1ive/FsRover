@@ -67,6 +67,9 @@
     <ClCompile Include="viewerstream.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
+    <ClCompile Include="bitmapview.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
     <ClCompile Include="webprotocol.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
@@ -229,6 +232,9 @@
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="viewerstream.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="bitmapview.h">
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="webprotocol.h">

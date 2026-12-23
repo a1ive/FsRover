@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux x64 产品与独立设备宿主支持 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。[P5.6](tests/plugin/flashid/README.md) 已接入独立诊断包、同盘互斥和标准 Identify，尚无确认内嵌布局的实盘型号。[P6](common/plugin/inspect.cpp) 已接入两个 CLI 和 GTK 结构化报告，设备跨系统实盘对照待补。[P7](common/plugin/isolation.cpp) 已为文件 Inspector 和 Web Viewer 引入受限子进程。分页位图已验证传输，尚无产品查看器。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux x64 产品与独立设备宿主支持 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。[P5.6](tests/plugin/flashid/README.md) 已接入独立诊断包、同盘互斥和标准 Identify，尚无确认内嵌布局的实盘型号。[P6](common/plugin/inspect.cpp) 已接入两个 CLI 和 GTK 结构化报告，设备跨系统实盘对照待补。[P7](common/plugin/isolation.cpp) 已为文件 Inspector 和 Web Viewer 引入受限子进程。[P8.0～P8.4](plugins/font/README.md) 已接入 Windows 分页位图窗口和字体预览，ABI 仍为实验性。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -18,7 +18,7 @@
 |---|---|---|---|
 | Web Viewer（ABI 1.1） | 文件菜单，单个逻辑 Stream | 入口、资源元数据及按范围读取的内容 | PDF、EPUB |
 | 系统预览（Windows 宿主） | 文件菜单，优先只读流，路径需单独确认 | Shell 处理器管理的预览子窗口 | RTF、具备相应处理器的 Office 文档等 |
-| 分页位图 Viewer（保留） | 文件菜单，单个逻辑 Stream | 页面尺寸、像素区域 | 字体、需要精确像素的文档 |
+| 分页位图 Viewer（ABI 1.0，实验性） | 文件菜单，单个逻辑 Stream | 页面尺寸、像素区域 | [字体预览](plugins/font/)，其他固定页面文档可复用 |
 | Inspector | 文件属性页或“检查”，单个逻辑 Stream | 分组、字段、表格和可定位的文件范围 | 熵分析、EXIF、PE、证书 |
 | DeviceTool | 设备树“诊断”，选中的 Device | 同一套结构化报告，支持重新查询 | SMART、SSD Flash ID、NVMe 健康日志及经审核的厂商诊断 |
 
@@ -50,7 +50,7 @@ common/plugin/                  清单、注册表、匹配、流调度契约、
 FsRover/                        Win32 加载器、后端适配、菜单与绘制
 GtkRover/                       GTK 适配、主循环与绘制
 CliRover/  LinuxRover/          显式执行 Inspector，文本和 JSON 输出
-plugins/{entropy,pe,exif,pdf,epub,smart,flashid}/  独立构建、依赖与清单
+plugins/{entropy,pe,exif,pdf,epub,font,smart,flashid}/  独立构建、依赖与清单
 tests/plugin/                   ABI 兼容模块、错误注入、真实文件和前端回归
 ```
 
@@ -97,12 +97,12 @@ tests/plugin/                   ABI 兼容模块、错误注入、真实文件�
 
 ### 3.3 信任与加载策略
 
-Windows 所有插件默认关闭，用户显式启用后仅在本次会话有效。普通权限允许用户自行信任第三方包。当前提权时仅允许同一构建随附的 Entropy、PE、EXIF、EPUB、SMART、可选的 SSD Flash ID 以及 x64 的 PDF 包。Windows 管理功能开启时默认构建并校验 SMART 包。设备直访还须按第 4.5 节逐包批准。SSD Flash ID 仅在显式构建且管理功能开启时随附，不进入默认发布包。程序目录须位于本地固定磁盘的非临时位置。便携版依赖可信的主程序和构建环境，SHA-256 用于确认插件与构建时的文件一致，不能验证主程序本身的发布者。
+Windows 所有插件默认关闭，用户显式启用后仅在本次会话有效。普通权限允许用户自行信任第三方包。当前提权时仅允许同一构建随附的 Entropy、PE、EXIF、EPUB、Font、SMART、可选的 SSD Flash ID 以及 x64 的 PDF 包。Windows 管理功能开启时默认构建并校验 SMART 包。设备直访还须按第 4.5 节逐包批准。SSD Flash ID 仅在显式构建且管理功能开启时随附，不进入默认发布包。程序目录须位于本地固定磁盘的非临时位置。便携版依赖可信的主程序和构建环境，SHA-256 用于确认插件与构建时的文件一致，不能验证主程序本身的发布者。
 
-- Release 构建在三个平台生成 Entropy、PE、EXIF 和 EPUB，x64 另生成 PDF。GUI 项目的 `HashBundledPlugins` 只取当前架构显式标记的随包项目输出，对每个包的 `plugin.json` 和同名 DLL 原始字节分别求 SHA-256，生成中间文件 `bundled_plugins.inc` 并编入宿主。发布时须使用同一批产物，不能再单独重签、重排 JSON 或替换 DLL。
+- Release 构建在三个平台生成 Entropy、PE、EXIF、EPUB 和 Font，x64 另生成 PDF。GUI 项目的 `HashBundledPlugins` 只取当前架构显式标记的随包项目输出，对每个包的 `plugin.json` 和同名 DLL 原始字节分别求 SHA-256，生成中间文件 `bundled_plugins.inc` 并编入宿主。发布时须使用同一批产物，不能再单独重签、重排 JSON 或替换 DLL。
 - 提权时在解析清单前按包目录、文件名和摘要验证清单，随后检查 DLL。启用和首次加载前复核，令牌查询失败即拒绝。启用期间持有文件和路径各级目录句柄，拒绝重解析点。当前随包 DLL 无私有依赖，单个 DLL 上限 16 MiB，包内出现其他 DLL 即拒绝，依赖搜索仅指定 [`LOAD_LIBRARY_SEARCH_SYSTEM32`](https://learn.microsoft.com/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw)。引入私有依赖前须扩展构建摘要和加载策略。
 
-Web Viewer 沿用逐包启用和逐次打开确认。管理员模式下与 Inspector 共用随包校验，创建预览会话时复查当前令牌策略与启用时一致。摘要仅覆盖插件清单和 DLL，不覆盖 WebView2 Runtime 或文档内容。[WebView2 初始化配置](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/webview2-idl)还可能受到环境变量和注册表设置影响，优先使用普通权限阅读文档。系统预览使用外部 Shell 处理器，只在普通权限下按会话单独启用。无法确定权限或 `--no-plugins` 时两条预览路径均不可用。
+Web Viewer 和分页位图 Viewer 沿用逐包启用和逐次打开确认。管理员模式下与 Inspector 共用随包校验，创建预览会话时复查当前令牌策略与启用时一致。摘要仅覆盖插件清单和 DLL，不覆盖 WebView2 Runtime 或文档内容。[WebView2 初始化配置](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/webview2-idl)还可能受到环境变量和注册表设置影响，优先使用普通权限阅读文档。系统预览使用外部 Shell 处理器，只在普通权限下按会话单独启用。无法确定权限或 `--no-plugins` 时两条预览路径均不可用。
 
 加载前再次核对包、目标和路径。Windows 按绝对路径加载，限制依赖搜索范围。Linux 使用绝对路径和局部符号作用域，打包时核对依赖解析。模块初始化器在入口协商前就可能执行，因此信任检查必须先于加载。禁止在 DLL 入口、静态构造和析构中启动工作、调用宿主或访问设备。
 
@@ -292,7 +292,7 @@ typedef struct rp_inspector_api {
 
 ### 4.4 Viewer 与页面渲染
 
-#### 4.4.1 分页位图接口（保留）
+#### 4.4.1 分页位图接口（ABI 1.0，实验性）
 
 `RP_VIEWER` 只描述由宿主绘制的页面。P4 暂缓 PDFium 和位图查看器的实现，WebView2 与 Shell 均不要求提供页数、页面尺寸或 `render`。
 
@@ -498,7 +498,7 @@ RP_EXPORT rp_status RP_CALL rover_plugin_init(uint32_t abi_version,
 
 ### 5.1 一次读取的执行顺序
 
-以下以保留的分页位图接口为例。箭头表示跨线程提交或完成通知。P4 的 Web 与 Shell 请求见第 5.4～5.6 节，基于流的读取均使用普通优先级的后端队列。已有挂载路径沿用挂载回调及其调度策略。
+以下以分页位图接口为例。箭头表示跨线程提交或完成通知。P4 的 Web 与 Shell 请求见第 5.4～5.6 节，基于流的读取均使用普通优先级的后端队列。已有挂载路径沿用挂载回调及其调度策略。
 
 ```text
 GUI                         插件工作线程                 GRUB 属主线程
@@ -621,7 +621,7 @@ shutdown   释放本模块资源
 
 ## 7. 分阶段实施与验收
 
-P1 已提供 Windows 实验性基础，P2 已验证连续读取和报告语义，P3 已接入 PE、EXIF 结构化检查和 HEX 联动，P4 验证长寿命会话、Web 文档和系统预览，P5 验证设备访问。P6 复用已验证的接口，P7 独立演进。每阶段保留可禁用的新路径，达到替换条件前保留原有入口。
+P1 已提供 Windows 实验性基础，P2 已验证连续读取和报告语义，P3 已接入 PE、EXIF 结构化检查和 HEX 联动，P4 验证长寿命会话、Web 文档和系统预览，P5 验证设备访问。P6 复用已验证的接口，P7 提供进程隔离，P8 用字体预览验证分页位图。每阶段保留可禁用的新路径，达到替换条件前保留原有入口。
 
 ### P1　SDK、管理器与后端桥接
 
@@ -997,11 +997,34 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 - **回收**　请求内超过 10 秒无完整消息或单次调用超过 15 分钟终止解析器。取消后允许短暂协作退出。驱动内阻塞的单次读取仍需等其返回。异常时丢弃本次结果，撤销流授权、清理映射、收回子进程。Windows 浏览器缓存命中时也定期检查解析进程。没有开放原生子窗口、配置服务或 `materialize`，未改 SDK 布局。
 - **本地结果**　[复现步骤](tests/plugin/README.md#p7-parser-isolation)。Windows x64 与 Linux x64 分别通过 8 类错误帧、崩溃、提前退出、无响应、取消、关闭失败、跨块报告、位图边界和重试测试。私有文件读写被拒绝，Linux 创建套接字被拒绝，另用 root 启动 LinuxRover 读取 4 GiB 合成 TAR，确认子进程 UID/GID 均为 65534、无附加组且有效能力为零。Windows 父进程回环连接成功且监听端未收到容器连接。此结果仅覆盖测试端点。Windows PDF 空闲退出自动关闭预览，可在原主窗口重开。WebView2 测试覆盖查询时退出及释放后端流。GTK 在熵扫描中终止解析器后可继续查看 PE。三架构 Windows 构建及 ZIP 校验、x64/x86 和 Linux x64 的真实及嵌套 ISO 报告对照、Linux CTest 10/10 通过。ARM64 仅交叉构建和包检查。未验证真实 Windows 提权、任意第三方模块、全部网络环境或远程 CI。位图仅用测试模块验证，保留草案。
 
+### P8　分页位图窗口与字体预览
+
+#### P8.0　FreeType 与隔离原型
+
+- [font.vcxproj](plugins/font/font.vcxproj) 固定 FreeType 2.14.3，选择 GPL-2.0-or-later 许可分支。只编译 SFNT、TrueType、CFF、PostScript 支持、灰度栅格化与所需基础模块。禁用文件流、环境属性、zlib、SVG 和资源叉猜测。上游源码无本地修改。构建、许可及格式边界见[插件说明](plugins/font/README.md)。
+- [独立验证程序](tests/plugin/font_host.cpp)直接通过产品会话与 P7 子进程打开真实字体。一个会话最多读取 128 MiB 已知长度的字体，按 `max_read` 和 1 MiB 分块，合并短读。文件数据只保存在子进程内存，集合共用同一份数据。无需安装字体、提取临时文件或借用系统字体。
+
+#### P8.1　通用宿主
+
+- [打开方式](FsRover/plugindlg.cpp)合并 `viewer` 和 `web_viewer`，分别检查平台服务。仅位图路径可使用嵌套镜像，[后端](FsRover/backend.cpp)在打开流前沿至多 16 层 loopback 核对宿主镜像根。拒绝物理盘、解密卷和无效来源。提权时仍须匹配同一构建的包和摘要。
+- [窗口](FsRover/bitmapview.cpp)复用 Direct2D 工厂和 [Viewer 会话](FsRover/viewerstream.cpp)，每次先查询当前页，再按 512 × 512 的可见块串行请求。切页和 DPI 变化立即撤销旧显示代次，仅允许一个在途块完成，丢弃过期结果，关窗才取消活动任务并排空。宿主保留可见纹理，设备丢失恢复用的 CPU 像素缓存最多 32 MiB。复制按当前 DPI 单独组装不超过 32 MiB 的完整页面，完成前不会清空剪贴板。
+- 支持输入页码、前后翻页、Home、End、适应页面或宽度、100%、滚动、拖动、Ctrl+滚轮缩放及 Ctrl+C。字体解析、页内布局和辅助标签均在插件中，SDK 和 IPC 无新增字段。
+
+#### P8.2～P8.3　字体样张和字形网格
+
+- `org.fsrover.font/preview` 接受 TTF、OTF、TTC、OTC 中的可缩放轮廓，每个集合最多 64 个字体。每页 864 × 648 pt，前 N 页为各 Face 样张，随后按 Face、GID 顺序分页，每页 16 × 8 格。页数在会话内固定。每格给出 GID 和可用的首个 Unicode 标量，不把符号编码解释为 Unicode。
+- [绘制](plugins/font/raster.cpp)按请求 DPI 加载无 hinting 轮廓，在页坐标中裁剪，使用 FreeType 灰度扫描线合成不透明 BGRA8。样张使用 12～72 pt，缺字跳过，符号字体从前 1,024 个字形取样。辅助标签使用内置小型 ASCII 字模，长名称截短，未覆盖字符用问号代替。可变字体只取默认实例，彩色字体只显示可用的单色轮廓。未实现复杂文字塑形、WOFF/WOFF2、彩色合成或 GTK 查看窗口。
+
+#### P8.4　随包发布与本地验收
+
+- [发布检查](scripts/package_windows.py)对三个 Windows 架构核对 GUI 摘要、双文件包和 FreeType 许可，CLI 摘要不含 Font。[复现步骤](tests/plugin/README.md#p8-font-viewer)涵盖 FontTools 对照、分块、复制和 GUI 操作。
+- Windows x64、x86、ARM64 Release 与 ZIP 校验通过。x64 隔离测试使用 7 份真实字体及 FontTools 合成的混合 OTC，验证 72 与 117 DPI 选定页拼接、行尾、首个网格映射、嵌套 TAR、损坏与超限、来源失效和关闭。复制通过替代剪贴板接收器对照。x64 TAR、x86 FAT16 真实窗口验证导航、缩放、拖动和错误提示。ARM64 仅交叉构建与包检查，未验证真实提权、系统剪贴板粘贴、远程 CI 或全部字形。第 8 节冻结条件仍适用。
+
 ## 8. 发布与 ABI 冻结条件
 
 | 检查项 | 允许标记完成的证据 |
 |---|---|
-| ABI | Inspector、DeviceTool 和 Web Viewer 分别用实际模块脱离宿主源码独立编译，按协商版本验证。Shell 属宿主功能。未验证的分页位图接口保留草案标记，不以 Web 或 Shell 验收替代。Windows 三架构和 Linux x64 分别保存结构大小、对齐、字段偏移和导出清单。执行新旧宿主与插件交叉加载。若 Linux 接入尚未验证，只标记 Windows 范围 |
+| ABI | Inspector、DeviceTool 和 Web Viewer 分别用实际模块脱离宿主源码独立编译，按协商版本验证。Shell 属宿主功能。分页位图已有 Windows 字体插件验证，保留实验性标记，GTK 接入与旧二进制兼容验证另列。Windows 三架构和 Linux x64 分别保存结构大小、对齐、字段偏移和导出清单。执行新旧宿主与插件交叉加载。若 Linux 接入尚未验证，只标记 Windows 范围 |
 | 构建与发布 | Windows Release x64、x86、ARM64 零警告零错误。管理与挂载开关组合、无插件、缺可选依赖及解压后 ZIP 均核对。Linux 分别记录 CMake Release、CLI 和可用的 GTK 目标 |
 | 真实路径 | 记录输入来源、文件哈希、独立参照、前端、架构、设备或镜像类型与复现步骤。将合成测试、GUI 交互、实际挂载、实盘结果和远程 CI 分开报告 |
 | P4 预览 | 分别列出 WebView2 Runtime、Shell CLSID 与版本、输入方式、可见内容、读取量、缓存和关闭结果。注明哪些项目仅探测接口。未评估 P7 隔离前不默认向不可信文档开放复杂解析器 |
