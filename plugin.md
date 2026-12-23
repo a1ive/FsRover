@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux x64 产品与独立设备宿主支持 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。[P5.6](tests/plugin/flashid/README.md) 已接入独立诊断包、同盘互斥和标准 Identify，尚无确认内嵌布局的实盘型号。[P6](common/plugin/inspect.cpp) 已接入两个 CLI 和 GTK 结构化报告，设备跨系统实盘对照待补。[P7](common/plugin/isolation.cpp) 已为文件 Inspector 和 Web Viewer 引入受限子进程。[P8.0～P8.4](plugins/font/README.md) 已接入 Windows 分页位图窗口和字体预览，ABI 仍为实验性。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux x64 产品与独立设备宿主支持 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。[P5.6](tests/plugin/flashid/README.md) 已接入独立诊断包、同盘互斥和标准 Identify，尚无确认内嵌布局的实盘型号。[P6](common/plugin/inspect.cpp) 已接入两个 CLI 和 GTK 结构化报告，设备跨系统实盘对照待补。[P7](common/plugin/isolation.cpp) 已为文件 Inspector 和 Web Viewer 引入受限子进程。[P8.0～P8.5](plugins/font/README.md) 已接入 Windows 和 Linux x64 GtkRover 分页位图窗口和字体预览，ABI 仍为实验性。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -977,7 +977,7 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 
 - 两个 CLI 使用 `--inspect org.fsrover.pe/image '(img0)/efi/boot/bootx64.efi' --json` 等显式命令。文件处理器还包括 `org.fsrover.pe/directories`、`org.fsrover.exif/metadata` 和 `org.fsrover.entropy/file`。默认文本，JSON 复用有序记录格式，整数和字节范围使用十进制字符串。成功返回 0，参数错误返回 2，执行错误返回 1。检查与列举、映射、扫描、提取和 FUSE 互斥。`--no-plugins` 禁用新入口。
 - 新前端采用随包清单和模块双 SHA-256 校验。Windows CLI 复用固定磁盘目录锁、CNG、System32 依赖搜索和设备核验。Linux x64 使用 OpenSSL 3 libcrypto 核对构建摘要，从程序旁的 `plugins/` 下按固定包名打开普通文件，禁止跟随符号链接。将已验证的模块字节复制到密封 memfd，通过 `/proc/self/fd/N` 和 `RTLD_NOW | RTLD_LOCAL` 加载。未授权第三方加载，不接受命令行提供的库路径。仅校验本次选中包，缺包不影响其他入口。Linux 安装或重打包时须保留原始模块字节。
-- [GtkRover](GtkRover/inspect.cpp) 在文件右键“检查”中列出可用 Inspector，设备右键“诊断”仅对有权限且可定位的整盘启用。选择包即授权本次任务。主线程管理选择代次、取消和结果窗口，工作线程执行模块调用，逐次将文件操作投递给 GRUB 属主。关闭时先取消并等待工作线程关闭流，再停止挂载和后端。CLI 直接在属主线程顺序执行。没有增加 Web、Shell 或分页位图入口。
+- [GtkRover](GtkRover/inspect.cpp) 在文件右键“检查”中列出可用 Inspector，设备右键“诊断”仅对有权限且可定位的整盘启用。选择包即授权本次任务。主线程管理选择代次、取消和结果窗口，工作线程执行模块调用，逐次将文件操作投递给 GRUB 属主。关闭时先取消并等待工作线程关闭流，再停止挂载和后端。CLI 直接在属主线程顺序执行。P6 未增加 Web、Shell 或分页位图入口。分页位图见 P8.5。
 - Linux x64 在根 CMake 中用 `ROVER_BUNDLE_SMART`、`ROVER_BUNDLE_FLASHID` 分别开启设备包，默认均关闭。Windows 沿用管理功能及各包开关。CLI 的 `--inspect org.fsrover.smart/health --allow-device org.fsrover.smart '(hdN)'` 与 `--inspect org.fsrover.flashid/identify --allow-device org.fsrover.flashid '(hdN)'` 必须使用本机已确认的整盘替换示例中的 hdN。只接受同一包的单次授权，禁止同时附加镜像或窗口。Windows 需要管理员令牌，Linux 要求真实和有效 UID 均为 0，GTK 浏览授权不传给诊断插件。直接查询前后再次核对身份。Linux 以实际打开的 fd 取得设备号和 diskseq，拒绝已识别的虚拟总线、RAID 和非 PCIe NVMe。Flash ID 仅限 P5.6 标准识别。
 - [可复现步骤](tests/plugin/README.md)和本地材料 `build/p6/`。Windows x64 与 Linux x64 对照真实 UEFI Shell 2.2 25H1 ISO 和 TAR 内的同一 ISO，三个 EFI 文件的两类 PE 报告、熵和失败状态一致。五份 P3 EXIF 样本共 151 个范围一致。Linux 两设备包开启时 CTest 9/9，另验证关闭 GTK 的 CLI。GTK 实际右键选择、报告、禁用、取消、更换选择及运行中退出通过。CLI 和 GTK 均实测 FUSE 只读、错误和卸载。普通权限拒绝与模拟节点复用通过。WSL 只有 Hyper-V 虚拟盘，未验证两端同一物理盘的 SMART 和 NAND Bank 数据，未执行 P5.7 或远程 CI。
 
@@ -989,7 +989,7 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 
 #### P7 实现与本地验收
 
-- **范围**　FsRover、CliRover、LinuxRover 和 GtkRover 用本程序的 `--rover-parser` 内部入口启动独立宿主，子进程在进入正常 GUI、GRUB 或 CLI 路径之前接管专用通道。每次文件检查、每个 Windows Web 文档各用一个子进程。父进程保留审核、源文件和队列，子进程使用 [SDK](sdk/rover_plugin.h) 的本地函数表、清单注册和探测。没有进程内重试。DeviceTool 继续走 P5，Shell 仍是独立的系统预览路径。仅使用已信任的包。
+- **范围**　FsRover、CliRover、LinuxRover 和 GtkRover 用本程序的 `--rover-parser` 内部入口启动独立宿主，子进程在进入正常 GUI、GRUB 或 CLI 路径之前接管专用通道。每次文件检查、每个 Windows Web 文档和每个分页位图会话各用一个子进程。父进程保留审核、源文件和队列，子进程使用 [SDK](sdk/rover_plugin.h) 的本地函数表、清单注册和探测。没有进程内重试。DeviceTool 继续走 P5，Shell 仍是独立的系统预览路径。仅使用已信任的包。
 - **协议**　[wire.h](common/plugin/wire.h) 的 32 字节小端帧头按顺序为负载长度和版本（各 32 位）、请求号和会话代次（各 64 位）、消息类型和对象号（各 32 位）。同一会话串行调用，回调绑定当前请求。私有通道只有一个流，任务、报告和像素区分别使用固定对象号。借用引用只在子进程内计数。字符串和字节块使用 32 位长度，数值逐字段编码，禁止传递本机对象、指针及函数地址。子进程没有 GRUB 入口的授权。
 - **父进程核验**　单帧最多 1 MiB + 4 KiB，读取、报告分块和 Web 读取每块最多 1 MiB。单会话上限为 800 万个接收帧、1 TiB 源读取请求、32 MiB 报告编码、16,384 个资源 ID、单资源 512 MiB 和 1 GiB Web 读取请求。报告通过原有 16 MiB 接收器重建，复核列数、深度、UTF-8、浮点数和范围，正常退出后才提交。资源按会话核对 ID、长度、标志和 MIME，沿用路径、来源和 PDF 16 MiB 限制。位图仅在 Viewer 会话分配 16 MiB 匿名共享区，父侧只读映射，检查页码、尺寸、DPI、跨度和容量，成功才逐行复制可见像素。
 - **Windows**　[独立 AppContainer](common/plugin/windows_worker.h) 不授予网络能力。Job 限单进程、512 MiB 和关闭终止。仅继承两端管道和可选位图区。父进程锁定原包，将 DLL 复制到本次随机目录（总计 ≤64 MiB），对该容器授予读取和执行，锁定路径后与原件逐字节比较。结束时清理代码副本和容器配置。未将源文件导出到临时目录。系统允许访问部分共享文件和容器自有存储，强制终止父进程可能留下代码副本或配置。WebView2 缓存仍受 P4 限制。
@@ -1013,18 +1013,26 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 #### P8.2～P8.3　字体样张和字形网格
 
 - `org.fsrover.font/preview` 接受 TTF、OTF、TTC、OTC 中的可缩放轮廓，每个集合最多 64 个字体。每页 864 × 648 pt，前 N 页为各 Face 样张，随后按 Face、GID 顺序分页，每页 16 × 8 格。页数在会话内固定。每格给出 GID 和可用的首个 Unicode 标量，不把符号编码解释为 Unicode。
-- [绘制](plugins/font/raster.cpp)按请求 DPI 加载无 hinting 轮廓，在页坐标中裁剪，使用 FreeType 灰度扫描线合成不透明 BGRA8。样张使用 12～72 pt，缺字跳过，符号字体从前 1,024 个字形取样。辅助标签使用内置小型 ASCII 字模，长名称截短，未覆盖字符用问号代替。可变字体只取默认实例，彩色字体只显示可用的单色轮廓。未实现复杂文字塑形、WOFF/WOFF2、彩色合成或 GTK 查看窗口。
+- [绘制](plugins/font/raster.cpp)按请求 DPI 加载无 hinting 轮廓，在页坐标中裁剪，使用 FreeType 灰度扫描线合成不透明 BGRA8。样张使用 12～72 pt，缺字跳过，符号字体从前 1,024 个字形取样。辅助标签使用内置小型 ASCII 字模，长名称截短，未覆盖字符用问号代替。可变字体只取默认实例，彩色字体只显示可用的单色轮廓。未实现复杂文字塑形、WOFF/WOFF2 或彩色合成。
 
 #### P8.4　随包发布与本地验收
 
 - [发布检查](scripts/package_windows.py)对三个 Windows 架构核对 GUI 摘要、双文件包和 FreeType 许可，CLI 摘要不含 Font。[复现步骤](tests/plugin/README.md#p8-font-viewer)涵盖 FontTools 对照、分块、复制和 GUI 操作。
 - Windows x64、x86、ARM64 Release 与 ZIP 校验通过。x64 隔离测试使用 7 份真实字体及 FontTools 合成的混合 OTC，验证 72 与 117 DPI 选定页拼接、行尾、首个网格映射、嵌套 TAR、损坏与超限、来源失效和关闭。复制通过替代剪贴板接收器对照。x64 TAR、x86 FAT16 真实窗口验证导航、缩放、拖动和错误提示。ARM64 仅交叉构建与包检查，未验证真实提权、系统剪贴板粘贴、远程 CI 或全部字形。第 8 节冻结条件仍适用。
 
+#### P8.5　GtkRover 分页位图窗口
+
+- Linux x64 的 [CMake 构建](common/plugin/build.cmake)在首次配置时检测 GTK 和 FreeType 子模块，同时具备时默认生成 `plugins/font/{plugin.json,font.so}`。可用 `ROVER_BUNDLE_FONT=ON/OFF` 显式选择。CI 要求启用。仅构建 LinuxRover 时无需 FreeType，也没有 CLI 预览命令。
+- [文件菜单](GtkRover/inspect.cpp)只缓存随包清单中的扩展名。右键单个文件选“预览…”，再选择 Font Viewer 授权本次会话。`--no-plugins` 禁用入口。选择时及打开前在 GRUB 属主线程[核对镜像来源](common/plugin/bitmap_source.h)，与 Windows 共用最多 16 层的 loopback 限制。镜像使用期间沿用设备引用计数保护。
+- [会话](common/plugin/inspect.cpp)核对清单和模块摘要，将密封的模块交给 P7 子进程。每个窗口由单独的工作线程串行驱动，读流通过 [GTK 后端](GtkRover/backend.cpp)的普通队列执行。关窗后取消并关闭流，应用退出时先等待会话结束再停后端。无 SDK 或 IPC 格式变更。
+- [窗口](GtkRover/bitmapview.cpp)按 GTK 缩放系数和页面尺寸计算 DPI，按需请求可见的 512 × 512 像素块，使用 Cairo 显示。每个会话同时最多请求一块，翻页和变更 DPI 时丢弃过期结果。支持页码、前后页、Home、End、适应页面或宽度、原始大小、拖动、滚轮和 Ctrl+滚轮。Ctrl+C 按当前 DPI 重新拼接完整页面，最多 32 MiB，完成后再写入 GDK 剪贴板。
+- [验证步骤](tests/plugin/README.md#p85-gtkrover)包含无需桌面的 CTest、Windows 与 Linux 像素对比和实际窗口检查。本地在 WSL2 Linux x64 的 X11 虚拟显示器上验证，未覆盖原生 Wayland。P8.6 的字体格式、塑形和交互扩展另行评估。
+
 ## 8. 发布与 ABI 冻结条件
 
 | 检查项 | 允许标记完成的证据 |
 |---|---|
-| ABI | Inspector、DeviceTool 和 Web Viewer 分别用实际模块脱离宿主源码独立编译，按协商版本验证。Shell 属宿主功能。分页位图已有 Windows 字体插件验证，保留实验性标记，GTK 接入与旧二进制兼容验证另列。Windows 三架构和 Linux x64 分别保存结构大小、对齐、字段偏移和导出清单。执行新旧宿主与插件交叉加载。若 Linux 接入尚未验证，只标记 Windows 范围 |
+| ABI | Inspector、DeviceTool 和 Web Viewer 分别用实际模块脱离宿主源码独立编译，按协商版本验证。Shell 属宿主功能。分页位图已有 Windows 和 Linux x64 GtkRover 字体插件验证，保留实验性标记，旧二进制兼容验证另列。Windows 三架构和 Linux x64 分别保存结构大小、对齐、字段偏移和导出清单。执行新旧宿主与插件交叉加载。若 Linux 接入尚未验证，只标记 Windows 范围 |
 | 构建与发布 | Windows Release x64、x86、ARM64 零警告零错误。管理与挂载开关组合、无插件、缺可选依赖及解压后 ZIP 均核对。Linux 分别记录 CMake Release、CLI 和可用的 GTK 目标 |
 | 真实路径 | 记录输入来源、文件哈希、独立参照、前端、架构、设备或镜像类型与复现步骤。将合成测试、GUI 交互、实际挂载、实盘结果和远程 CI 分开报告 |
 | P4 预览 | 分别列出 WebView2 Runtime、Shell CLSID 与版本、输入方式、可见内容、读取量、缓存和关闭结果。注明哪些项目仅探测接口。未评估 P7 隔离前不默认向不可信文档开放复杂解析器 |

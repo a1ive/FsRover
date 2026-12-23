@@ -131,7 +131,6 @@ if(ROVER_FUZZ)
 endif()
 
 include(CTest)
-include(common/plugin/build.cmake)
 
 add_executable(LinuxRover
 	LinuxRover/main.cpp
@@ -193,6 +192,7 @@ if(ROVER_GTK)
 		add_executable(GtkRover
 			GtkRover/main.cpp
 			GtkRover/inspect.cpp
+			GtkRover/bitmapview.cpp
 			GtkRover/window.cpp
 			GtkRover/row.cpp
 			GtkRover/backend.cpp
@@ -263,6 +263,8 @@ if(ROVER_GTK)
 	endif()
 endif()
 
+include(common/plugin/build.cmake)
+
 if(BUILD_TESTING)
 	find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 	add_executable(product_probe tests/product_probe.cpp tests/fusefs_probe.cpp tests/readlink_probe.cpp tests/filemap_probe.c tests/printf_probe.c tests/strtol_probe.c
@@ -276,6 +278,15 @@ if(BUILD_TESTING)
 			--cli $<TARGET_FILE:LinuxRover> --probe $<TARGET_FILE:product_probe>
 			--output "${CMAKE_CURRENT_BINARY_DIR}/product-tests")
 	set_tests_properties(product-regression PROPERTIES TIMEOUT 300)
+	if(TARGET font)
+		add_executable(font_check tests/plugin/font_linux.cpp GtkRover/backend.cpp)
+		target_compile_options(font_check PRIVATE -Wall -Wextra -Werror)
+		target_link_libraries(font_check PRIVATE rover-plugins rover-grub PkgConfig::GTK4 pthread)
+		add_test(NAME plugin-font
+			COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/font_linux.py"
+				$<TARGET_FILE:font_check>)
+		set_tests_properties(plugin-font PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
+	endif()
 	if(TARGET entropy)
 		add_library(parser_fixture MODULE tests/plugin/parser_fixture.cpp)
 		add_executable(parser_check tests/plugin/parser_check.cpp)

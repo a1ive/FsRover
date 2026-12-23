@@ -44,6 +44,7 @@
 #include <filetype.h>
 
 #include "../common/extract_core.h"
+#include "../common/plugin/bitmap_source.h"
 #include "../common/natural_sort.h"
 #include "blake2/blake2.h"
 #include "blake3_glue.h"
@@ -1491,45 +1492,10 @@ cancel (rp_job job)
 	}
 }
 
-static std::string
-bitmap_device (const std::string &path)
-{
-	size_t start = path.starts_with ("(img") ? 4 : path.starts_with ("(loop") ? 5 : 0;
-	if (!start)
-		return {};
-	auto end = path.find_first_not_of ("0123456789", start);
-	if (end == start || end == path.npos)
-		return {};
-	auto suffix = path[end] == ',' ? path.find_first_not_of (",abcdefghijklmnopqrstuvwxyz0123456789", end) : end;
-	if (suffix == path.npos || path.compare (suffix, 2, ")/"))
-		return {};
-	return path.substr (1, end - 1);
-}
-
 bool
 bitmap_source (const std::string &path)
 {
 	return !bitmap_device (path).empty ();
-}
-
-// Resolve the complete chain on the owner thread immediately before opening
-// the stream. Never send a physical or decrypted parent to a bitmap plugin.
-static bool
-bitmap_image (const std::string &path)
-{
-	auto dev = bitmap_device (path);
-	for (unsigned depth = 0; depth <= 16; ++depth)
-	{
-		if (dev.starts_with ("img"))
-			return rover_winfile_get_path (dev.c_str ()) != nullptr;
-		if (dev.empty ())
-			return false;
-		auto parent = rover_loopback_get_file (dev.c_str ());
-		if (!parent)
-			return false;
-		dev = bitmap_device (parent);
-	}
-	return false;
 }
 
 static rp_status

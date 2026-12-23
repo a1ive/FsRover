@@ -166,6 +166,12 @@ void show_image (const std::string &path);
 void show_markdown_file (const std::string &path);
 void show_help ();
 void inspect_file (const std::string &path);
+void discover_previews ();
+bool can_preview (const std::string &path);
+void preview_file (const std::string &path);
+namespace plugins { struct inspection; }
+void show_bitmap (const plugins::inspection &request, const std::string &title);
+void bitmap_shutdown ();
 void diagnose_disk (const row_data &disk);
 void cancel_inspection ();
 void inspection_shutdown ();

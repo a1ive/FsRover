@@ -1824,9 +1824,15 @@ context-menu key opens the right-click menu for the current selection, and
 
 ### Font Viewer
 
-Enable **Font** under **Settings → Plugins** for this session. Right-click
-a TTF, OTF, TTC or OTC file and choose **Open with → Font Viewer**. Confirm
-the preview. Use images or archives, including nested images backed by
+Right-click a TTF, OTF, TTC or OTC file in an image or archive.
+
+- On Windows, enable **Font** under **Settings → Plugins** for this session.
+  Choose **Open with → Font Viewer** and confirm the preview.
+- On Linux x64, choose **Preview… → Font Viewer** in GtkRover. Selecting
+  the bundled plugin authorizes this preview. Close the preview before
+  detaching its image. The menu requires a build with the Font plugin.
+
+You can also open files in nested images backed by
 an image file. Physical and decrypted devices are excluded. This viewer
 works without WebView2 and does not install fonts.
 
@@ -1939,7 +1945,7 @@ In GtkRover, right-click one file, choose **Inspect…**, then select a bundled
 handler. The window shows groups, fields and tables. File ranges are byte
 offsets and lengths in the selected logical file. Cancel the scan in the
 status bar. Changing the selection discards pending results. Start with
-`--no-plugins` to disable inspection and diagnostics.
+`--no-plugins` to disable inspection, plugin previews and diagnostics.
 
 CliRover and LinuxRover accept `--inspect org.fsrover.entropy/file '(img0)/file'`
 after the image options. Other file handlers are `org.fsrover.pe/image`,

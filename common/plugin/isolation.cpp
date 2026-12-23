@@ -421,6 +421,10 @@ bool parser_session::failed () const
 	// Web documents can stay idle while the browser displays a cached page.
 	if (WaitForSingleObject (p->child.child.h, 0) != WAIT_TIMEOUT)
 		return true;
+#else
+	siginfo_t info {};
+	if (p->child.pid > 0 && !waitid (P_PID, p->child.pid, &info, WEXITED | WNOHANG | WNOWAIT) && info.si_pid)
+		return true;
 #endif
 	return p->failed;
 }

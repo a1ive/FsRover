@@ -1299,3 +1299,43 @@ msgstr "فحص"
 #: inspect.cpp
 msgid "Diagnostics"
 msgstr "تشخيص"
+
+#: window.cpp
+msgid "Preview…"
+msgstr "معاينة…"
+
+#: inspect.cpp
+msgid "Preview"
+msgstr "معاينة"
+
+#: inspect.cpp bitmapview.cpp
+msgid "Preview failed"
+msgstr "فشلت المعاينة"
+
+#: bitmapview.cpp
+msgid "Previous page"
+msgstr "الصفحة السابقة"
+
+#: bitmapview.cpp
+msgid "Page number"
+msgstr "رقم الصفحة"
+
+#: bitmapview.cpp
+msgid "Next page"
+msgstr "الصفحة التالية"
+
+#: bitmapview.cpp
+msgid "Copy page"
+msgstr "نسخ الصفحة"
+
+#: bitmapview.cpp
+msgid "Fit page"
+msgstr "ملاءمة الصفحة"
+
+#: bitmapview.cpp
+msgid "Fit width"
+msgstr "ملاءمة العرض"
+
+#: bitmapview.cpp
+msgid "The preview process stopped unexpectedly."
+msgstr "توقفت عملية المعاينة بشكل غير متوقع."

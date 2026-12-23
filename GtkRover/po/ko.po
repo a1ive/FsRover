@@ -1259,3 +1259,43 @@ msgstr "검사"
 #: inspect.cpp
 msgid "Diagnostics"
 msgstr "진단"
+
+#: window.cpp
+msgid "Preview…"
+msgstr "미리 보기…"
+
+#: inspect.cpp
+msgid "Preview"
+msgstr "미리 보기"
+
+#: inspect.cpp bitmapview.cpp
+msgid "Preview failed"
+msgstr "미리 보기 실패"
+
+#: bitmapview.cpp
+msgid "Previous page"
+msgstr "이전 페이지"
+
+#: bitmapview.cpp
+msgid "Page number"
+msgstr "페이지 번호"
+
+#: bitmapview.cpp
+msgid "Next page"
+msgstr "다음 페이지"
+
+#: bitmapview.cpp
+msgid "Copy page"
+msgstr "페이지 복사"
+
+#: bitmapview.cpp
+msgid "Fit page"
+msgstr "페이지에 맞추기"
+
+#: bitmapview.cpp
+msgid "Fit width"
+msgstr "너비에 맞추기"
+
+#: bitmapview.cpp
+msgid "The preview process stopped unexpectedly."
+msgstr "미리 보기 프로세스가 예기치 않게 종료되었습니다."

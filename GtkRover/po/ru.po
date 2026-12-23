@@ -1275,3 +1275,43 @@ msgstr "Проверить"
 #: inspect.cpp
 msgid "Diagnostics"
 msgstr "Диагностика"
+
+#: window.cpp
+msgid "Preview…"
+msgstr "Предпросмотр…"
+
+#: inspect.cpp
+msgid "Preview"
+msgstr "Предпросмотр"
+
+#: inspect.cpp bitmapview.cpp
+msgid "Preview failed"
+msgstr "Ошибка предпросмотра"
+
+#: bitmapview.cpp
+msgid "Previous page"
+msgstr "Предыдущая страница"
+
+#: bitmapview.cpp
+msgid "Page number"
+msgstr "Номер страницы"
+
+#: bitmapview.cpp
+msgid "Next page"
+msgstr "Следующая страница"
+
+#: bitmapview.cpp
+msgid "Copy page"
+msgstr "Копировать страницу"
+
+#: bitmapview.cpp
+msgid "Fit page"
+msgstr "Уместить страницу"
+
+#: bitmapview.cpp
+msgid "Fit width"
+msgstr "По ширине"
+
+#: bitmapview.cpp
+msgid "The preview process stopped unexpectedly."
+msgstr "Процесс предпросмотра неожиданно завершился."

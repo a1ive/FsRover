@@ -38,6 +38,35 @@ that all three Windows ZIPs contain the matching two-file package and
 license notices. Check the export and dependencies using dumpbin. Do not
 count cross-compilation as ARM64 runtime coverage.
 
+### P8.5 GtkRover
+
+On Linux x64 install the GTK build dependencies and `fonts-dejavu-core`.
+Initialize the FreeType submodule, then run
+
+```sh
+cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release -DROVER_GTK_REQUIRED=ON -DROVER_BUNDLE_FONT=ON
+cmake --build build/linux --parallel
+ctest --test-dir build/linux -R plugin-font -V
+cmake --install build/linux --prefix "$PWD/build/p85/stage/usr"
+```
+
+The headless test reads DejaVu Sans's maxp table, creates nested TARs,
+and exercises the GTK backend FIFO, package verification, restricted
+parser, whole pages and tiles at 72 and 117 DPI, row padding, malformed
+files, cancellation and device lifetime. Missing DejaVu Sans skips this
+test. For a local comparison with the Windows samples above, run
+`build/linux/font_check build/p8/fonts.tar build/p8/cases.txt build/p85`
+and compare each emitted BGRA file to its namesake in `build/p8`.
+
+Separately launch the installed GtkRover with the archive. Right-click
+a font, select **Preview… → Font Viewer** and repeat the navigation and
+failure checks above. Verify the first specimen, a grid and the last page.
+In a private display read the Ctrl+C clipboard PNG and compare it with
+the full visible page. Also try a clipped page, a nested archive, closing
+the main window while rendering, and `--no-plugins`. Check the AppImage's
+two package files against the build output and check the three files
+under `usr/share/licenses/fsrover/freetype`.
+
 ## P7 parser isolation
 
 On Linux x64, build with testing enabled and run

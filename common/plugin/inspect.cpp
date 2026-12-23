@@ -13,6 +13,7 @@
 #include "../../FsRover/plugindevice.h"
 #else
 #include "linux_package.h"
+#include "bitmap_source.h"
 #include "linux_device.h"
 #endif
 
@@ -125,6 +126,10 @@ struct source
 		stream.owner = job;
 		call ([&]
 		{
+#ifndef _WIN32
+			if (stream.viewer && !bitmap_image (request.path))
+				throw rp_status (RP_E_DENIED);
+#endif
 			file = rover_file_open (request.path.c_str ());
 			if (!file)
 			{
@@ -397,6 +402,19 @@ std::string render (const rp_report_impl &report)
 			c = '?';
 	return out;
 }
+
+std::string failure (rp_status rc, const rp_job_impl &job)
+{
+	constexpr const char *names[] = { "", "Incompatible ABI", "Invalid target or argument",
+		"Unsupported handler, format or device", "Cannot open or read file", "Cancelled",
+		"Device unavailable or changed", "Device access denied", "Limit exceeded",
+		"Out of memory", "Corrupt input", "Device busy", "Internal error" };
+	std::string error = rc < 0 && rc >= RP_E_INTERNAL ? names[-rc] : "Plugin failure";
+	error += " (" + std::to_string (rc) + ")";
+	if (!job.error.empty ())
+		error += ": " + job.error;
+	return error;
+}
 }
 
 std::string inspection_result::format (bool json) const
@@ -412,24 +430,49 @@ try
 }
 catch (rp_status rc)
 {
-	constexpr const char *names[] = { "", "Incompatible ABI", "Invalid target or argument",
-		"Unsupported handler, format or device", "Cannot open or read file", "Cancelled",
-		"Device unavailable or changed", "Device access denied", "Limit exceeded",
-		"Out of memory", "Corrupt input", "Device busy", "Internal error" };
-	std::string error = rc < 0 && rc >= RP_E_INTERNAL ? names[-rc] : "Plugin failure";
-	error += " (" + std::to_string (rc) + ")";
-	if (!job.error.empty ())
-		error += ": " + job.error;
-	return { {}, error };
+	return { {}, failure (rc, job) };
 }
 catch (const std::exception &e) { return { {}, e.what () }; }
 catch (...) { return { {}, "Plugin failure" }; }
 
 #ifndef _WIN32
-std::vector<choice> inspection_choices (bool device)
+std::string run_bitmap (const inspection &request, rp_job_impl &job,
+	const std::function<rp_status (parser_session &)> &drive)
+try
+{
+	auto package = package_for (request.handler.substr (0, request.handler.find ('/')));
+	const auto &info = package.info;
+	auto entry = std::find_if (info.handlers.begin (), info.handlers.end (), [&] (const handler &h)
+	{
+		return h.kind == RP_VIEWER && request.handler == info.id + "/" + h.id;
+	});
+	if (entry == info.handlers.end () || !request.approval.empty ())
+		throw rp_status (RP_E_UNSUPPORTED);
+	auto image = package.seal ();
+	source input { request, {} };
+	input.stream.viewer = true;
+	input.open (&job);
+	if (job.cancelled)
+		throw rp_status (RP_E_CANCELLED);
+	rp_host_api host { sizeof (host), host_abi, request.locale.c_str (), &file_jobs, &file_api, nullptr, nullptr };
+	active = &input;
+	struct reset { ~reset () { active = nullptr; } } guard;
+	parser_session session;
+	check (session.start ({ package.json, image.fd }, *entry, host, &job, &input.stream));
+	auto status = drive (session);
+	auto closed = session.close ();
+	check (status);
+	check (closed);
+	return {};
+}
+catch (rp_status rc) { return failure (rc, job); }
+catch (const std::exception &e) { return e.what (); }
+catch (...) { return "Plugin failure"; }
+
+std::vector<choice> inspection_choices (uint32_t kind, const std::string &path)
 {
 	std::vector<choice> choices;
-	if (device && !devices_allowed ())
+	if ((kind == RP_DEVICE_TOOL && !devices_allowed ()) || (kind == RP_VIEWER && !path.empty () && !bitmap_image (path)))
 		return choices;
 	for (auto &b : bundled)
 	{
@@ -443,8 +486,9 @@ std::vector<choice> inspection_choices (bool device)
 			for (auto &h : package.info.handlers)
 			{
 				auto id = package.info.id + "/" + h.id;
-				if (device ? h.kind == RP_DEVICE_TOOL && direct (id) : h.kind == RP_INSPECTOR)
-					choices.push_back ({ h.name, id });
+				if (h.kind == kind && (kind == RP_INSPECTOR || (kind == RP_DEVICE_TOOL && direct (id))
+					|| (kind == RP_VIEWER && (path.empty () || h.matches_name (path)))))
+					choices.push_back ({ h.name, id, h.extensions });
 			}
 		}
 		catch (const std::exception &) {} // optional package absent or invalid

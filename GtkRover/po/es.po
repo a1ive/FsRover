@@ -1267,3 +1267,43 @@ msgstr "Inspeccionar"
 #: inspect.cpp
 msgid "Diagnostics"
 msgstr "Diagnóstico"
+
+#: window.cpp
+msgid "Preview…"
+msgstr "Vista previa…"
+
+#: inspect.cpp
+msgid "Preview"
+msgstr "Vista previa"
+
+#: inspect.cpp bitmapview.cpp
+msgid "Preview failed"
+msgstr "Error de vista previa"
+
+#: bitmapview.cpp
+msgid "Previous page"
+msgstr "Página anterior"
+
+#: bitmapview.cpp
+msgid "Page number"
+msgstr "Número de página"
+
+#: bitmapview.cpp
+msgid "Next page"
+msgstr "Página siguiente"
+
+#: bitmapview.cpp
+msgid "Copy page"
+msgstr "Copiar página"
+
+#: bitmapview.cpp
+msgid "Fit page"
+msgstr "Ajustar a la página"
+
+#: bitmapview.cpp
+msgid "Fit width"
+msgstr "Ajustar al ancho"
+
+#: bitmapview.cpp
+msgid "The preview process stopped unexpectedly."
+msgstr "El proceso de vista previa se cerró inesperadamente."

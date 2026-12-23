@@ -32,6 +32,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes \
             cmake \
+            fonts-dejavu-core \
             g++ \
             gettext \
             libssl-dev \
@@ -56,7 +57,7 @@ jobs:
       - name: Configure
         run: >-
           cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_INSTALL_PREFIX=/usr -DROVER_GTK_REQUIRED=ON
+          -DCMAKE_INSTALL_PREFIX=/usr -DROVER_GTK_REQUIRED=ON -DROVER_BUNDLE_FONT=ON
 
       - name: Build
         run: cmake --build build/linux --parallel
@@ -80,6 +81,12 @@ jobs:
         run: |
           for image in build/appimage/*.AppImage; do
             "$image" --help
+            env -u APPIMAGE_EXTRACT_AND_RUN "$image" --appimage-extract >/dev/null
+            diff -r build/linux/plugins/font squashfs-root/usr/bin/plugins/font
+            licenses=squashfs-root/usr/share/licenses/fsrover/freetype
+            cmp plugins/font/third_party/freetype/LICENSE.TXT "$licenses/LICENSE.TXT"
+            cmp plugins/font/third_party/freetype/docs/GPLv2.TXT "$licenses/GPLv2.TXT"
+            cmp THIRD_PARTY_NOTICES.txt "$licenses/THIRD_PARTY_NOTICES.txt"
           done
 
       - name: Upload AppImage

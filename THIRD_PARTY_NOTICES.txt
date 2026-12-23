@@ -462,12 +462,13 @@ files under licenses/smartmontools/ alongside the main license:
 3.9 FreeType - Font Viewer
 --------------------------
 
-The Windows Font Viewer statically links selected FreeType 2.14.3 modules
+The Windows and Linux Font Viewer plugin statically links selected FreeType 2.14.3 modules
 from https://github.com/freetype/freetype at commit
 0a0221a1347e2f1e07c395263540026e9a0aa7c7.
 Copyright (C) 1996-2026 David Turner, Robert Wilhelm, and Werner Lemberg.
 Rover uses the GPL-2.0-or-later option under GPL-3.0-or-later.
-See licenses/freetype/LICENSE.TXT and licenses/freetype/GPLv2.TXT.
+See LICENSE.TXT and GPLv2.TXT under licenses/freetype on Windows or
+share/licenses/fsrover/freetype on Linux.
 
 Additional notice for src/base/fthash.c and include/freetype/internal/fthash.h
 

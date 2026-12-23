@@ -32,7 +32,14 @@ inspection_result run_inspection (const inspection &request, rp_job_impl &job);
 struct choice
 {
 	std::string name, id;
+	std::vector<std::string> extensions;
 };
-std::vector<choice> inspection_choices (bool device);
+std::vector<choice> inspection_choices (uint32_t kind, const std::string &path = {});
+
+class parser_session;
+// Drive one isolated viewer on the calling worker. The callback must finish
+// before the source, parser and package pins are released.
+std::string run_bitmap (const inspection &, rp_job_impl &,
+	const std::function<rp_status (parser_session &)> &);
 #endif
 }

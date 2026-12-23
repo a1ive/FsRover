@@ -116,11 +116,18 @@ process. Browsing remains available without packages. Continue to use
 trusted packages and preview only non-sensitive documents. Device tools
 still run with the caller's privileges.
 
-## Windows Font Viewer
+## Font Viewer
 
 Windows Release builds include the Font Viewer. Initialize its pinned
 [FreeType](plugins/font/README.md) source before building with
 `git submodule update --init -- plugins/font/third_party/freetype`.
+
+On Linux x64, GtkRover builds the same plugin when the FreeType submodule
+is present at first configuration. Use `-DROVER_BUNDLE_FONT=ON` to require
+it or `OFF` to omit it. CLI-only builds need no FreeType checkout.
+Right-click a TTF, OTF, TTC or OTC file in an image or nested archive and
+choose **Preview… → Font Viewer**. Selecting the plugin authorizes one
+session. Use `--no-plugins` to disable preview. See the [controls](FsRover/help.md#font-viewer).
 
 ## Experimental SMART diagnostics
 
@@ -187,7 +194,7 @@ drives as `cdN`; root is commonly required for raw block devices.
 
 When the GTK 4 development package (4.12 or newer) is installed, the same build
 also produces `GtkRover`, a desktop browser with the features of the Windows
-GUI: viewers (text, hex, image, Markdown), properties and checksums, file maps,
+GUI: viewers (text, hex, image, Markdown, optional fonts), properties and checksums, file maps,
 extraction, encrypted volume unlocking, lost partition search, raw image export
 and read-only FUSE mounts. libmagic adds file content descriptions.
 

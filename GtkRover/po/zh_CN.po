@@ -1250,3 +1250,43 @@ msgstr "检查"
 #: inspect.cpp
 msgid "Diagnostics"
 msgstr "诊断"
+
+#: window.cpp
+msgid "Preview…"
+msgstr "预览…"
+
+#: inspect.cpp
+msgid "Preview"
+msgstr "预览"
+
+#: inspect.cpp bitmapview.cpp
+msgid "Preview failed"
+msgstr "预览失败"
+
+#: bitmapview.cpp
+msgid "Previous page"
+msgstr "上一页"
+
+#: bitmapview.cpp
+msgid "Page number"
+msgstr "页码"
+
+#: bitmapview.cpp
+msgid "Next page"
+msgstr "下一页"
+
+#: bitmapview.cpp
+msgid "Copy page"
+msgstr "复制整页"
+
+#: bitmapview.cpp
+msgid "Fit page"
+msgstr "适应页面"
+
+#: bitmapview.cpp
+msgid "Fit width"
+msgstr "适应宽度"
+
+#: bitmapview.cpp
+msgid "The preview process stopped unexpectedly."
+msgstr "预览进程意外退出。"

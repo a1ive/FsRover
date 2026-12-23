@@ -86,7 +86,7 @@ rp_status RP_CALL open_font (rp_module module, const char *id, rp_job job, rp_st
 	auto io = module->host->streams;
 	if (!io)
 		return RP_E_UNSUPPORTED;
-	rp_stream_info info { sizeof (info), RP_ABI_1_0 };
+	rp_stream_info info { sizeof (info), RP_ABI_1_0, nullptr, 0, 0, 0 };
 	auto status = io->get_info (stream, &info);
 	if (status)
 		return status;

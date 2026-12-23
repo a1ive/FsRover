@@ -433,6 +433,7 @@ update_actions ()
 	enable_action ("view-image", one_file);
 	enable_action ("view-markdown", one_file);
 	enable_action ("file-map", one_file);
+	enable_action ("preview", one_file && !S.busy && !S.no_plugins && can_preview (file));
 	enable_action ("inspect", one_file && !S.busy && !S.no_plugins);
 	enable_action ("diagnose", !S.no_plugins && !S.busy && have_disk && disk.dev_id == ROVER_DEV_WINDISK
 		&& !disk.is_partition && disk.name.starts_with ("hd") && disk.disk_sequence && geteuid () == 0);
@@ -1645,6 +1646,14 @@ act_lost_scan (GSimpleAction *, GVariant *, gpointer)
 }
 
 void
+act_preview (GSimpleAction *, GVariant *, gpointer)
+{
+	std::string path;
+	if (selected_file (&path))
+		preview_file (path);
+}
+
+void
 act_inspect (GSimpleAction *, GVariant *, gpointer)
 {
 	std::string path;
@@ -1857,6 +1866,7 @@ const GActionEntry window_actions[] =
 	{ "view-hex", act_view_hex, nullptr, nullptr, nullptr, { 0 } },
 	{ "view-image", act_view_image, nullptr, nullptr, nullptr, { 0 } },
 	{ "view-markdown", act_view_markdown, nullptr, nullptr, nullptr, { 0 } },
+	{ "preview", act_preview, nullptr, nullptr, nullptr, { 0 } },
 	{ "inspect", act_inspect, nullptr, nullptr, nullptr, { 0 } },
 	{ "diagnose", act_diagnose, nullptr, nullptr, nullptr, { 0 } },
 	{ "file-map", act_file_map, nullptr, nullptr, nullptr, { 0 } },
@@ -2306,7 +2316,8 @@ build_entry_menu ()
 		{ { N_("View as Text"), "win.view-text" },
 		  { N_("View as Hex"), "win.view-hex" },
 		  { N_("View as Image"), "win.view-image" },
-		  { N_("View as Markdown"), "win.view-markdown" } },
+		  { N_("View as Markdown"), "win.view-markdown" },
+		  { N_("Preview…"), "win.preview" } },
 		{ { N_("Open as Disk Image"), "win.open-as-image" },
 		  { N_("Open as Compressed Disk Image"), "win.open-as-image-dec" } },
 		{ { N_("Inspect…"), "win.inspect" },
@@ -2610,6 +2621,7 @@ rover_window_open (GtkApplication *app, const std::vector<std::string> &images)
 			if (S.closing)
 				return;
 			S.ready = true;
+			discover_previews ();
 			set_status (_("Ready"));
 			refresh_disks (attach_pending);
 		});
@@ -2624,6 +2636,7 @@ rover_window_shutdown ()
 {
 	S.closing = true;
 	S.cancel = true;
+	bitmap_shutdown ();
 	inspection_shutdown ();
 	mount_shutdown ();
 	backend::stop ();

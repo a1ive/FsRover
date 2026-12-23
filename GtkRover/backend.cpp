@@ -23,6 +23,7 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <future>
 #include <thread>
 
 #include <rover.h>
@@ -89,6 +90,16 @@ post (std::function<void ()> work)
 		jobs.push_back (std::move (work));
 	}
 	wake.notify_one ();
+}
+
+// No plugin callbacks on the owner. Each file operation is one FIFO item.
+// Shutdown joins the worker while the owner still services this queue.
+void call (std::function<void ()> fn)
+{
+	auto task = std::make_shared<std::packaged_task<void ()>> (std::move (fn));
+	auto done = task->get_future ();
+	backend::post ([task] { (*task) (); });
+	done.get ();
 }
 
 void

@@ -1,6 +1,6 @@
 # Font Viewer
 
-The Windows package registers `org.fsrover.font/preview` as an experimental
+The Windows and Linux x64 packages register `org.fsrover.font/preview` as an experimental
 ABI 1.0 paged bitmap viewer. It supports scalable OpenType fonts with
 TrueType or CFF outlines, including collections. The plugin never installs
 a font. It has no browser, system font or GUI dependency.
@@ -23,6 +23,22 @@ zlib and SVG. Only the affected vendor translation units suppress MSVC's
 size conversion diagnostics. No nested FreeType submodules are needed.
 See [third-party notices](../../THIRD_PARTY_NOTICES.txt) for the selected
 GPL option and the separate hash table notice.
+
+### Linux x64
+
+With the same submodule initialized, configure the repository with
+`-DROVER_GTK_REQUIRED=ON -DROVER_BUNDLE_FONT=ON`. The [CMake build](../../common/plugin/build.cmake)
+selects the same sources and configuration as MSBuild. The version script
+exports only `rover_plugin_init`. The module has no system FreeType dependency.
+Install the matching `bin/plugins/font/{plugin.json,font.so}` and
+`share/licenses/fsrover/freetype/` with the executable. Keep the module
+byte-identical to the build output, including when packaging an AppImage.
+
+[GtkRover](../../GtkRover/bitmapview.cpp) uses the Linux x64 restricted
+parser. It requires Landlock, seccomp and executable sealed memory files.
+Use **Preview…** on a supported file inside a host image. The worker
+keeps the stream open until the preview closes. Disk images in use cannot
+be detached. No CLI viewer or device access is added.
 
 ## Document model
 

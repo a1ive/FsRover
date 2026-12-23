@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app.h"
 #include "../common/plugin/inspect.h"
+#include "../common/plugin/bitmap_source.h"
+#include "../common/plugin/manifest.h"
 #include <algorithm>
-#include <future>
 #include <thread>
 
 namespace
@@ -12,6 +13,7 @@ std::thread worker;
 std::shared_ptr<rp_job_impl> running;
 unsigned selection;
 guint timer;
+handler preview_types;
 
 void fill_report (GtkTextBuffer *buffer, const rp_report_impl &report)
 {
@@ -88,16 +90,6 @@ void show_report (const std::string &title, const rp_report_impl &report)
 	gtk_window_present (window);
 }
 
-// No plugin callbacks on the owner. Each file operation is one FIFO item.
-// Shutdown joins the worker while the owner still services this queue.
-void dispatch (std::function<void ()> fn)
-{
-	auto task = std::make_shared<std::packaged_task<void ()>> (std::move (fn));
-	auto done = task->get_future ();
-	backend::post ([task] { (*task) (); });
-	done.get ();
-}
-
 gboolean update_progress (gpointer)
 {
 	auto total = running->total.load ();
@@ -115,10 +107,6 @@ void start (inspection request, const std::string &title)
 {
 	if (S.closing || !begin_job (title))
 		return;
-	request.dispatch = dispatch;
-	request.locale = g_get_language_names ()[0];
-	request.locale.resize (std::min (request.locale.size (), request.locale.find_first_of (".@")));
-	std::replace (request.locale.begin (), request.locale.end (), '_', '-');
 	running = std::make_shared<rp_job_impl> ();
 	try
 	{
@@ -157,31 +145,40 @@ struct action
 	inspection request;
 	std::string title;
 	unsigned epoch;
+	bool preview;
 };
 
 void run_choice (GtkButton *, gpointer data)
 {
 	auto a = *static_cast<action *> (data);
 	gtk_window_destroy (a.dialog);
-	if (a.epoch == selection)
+	if (a.epoch != selection || S.busy || S.closing || S.no_plugins)
+		return;
+	if (a.preview)
+		show_bitmap (a.request, a.title);
+	else
 		start (std::move (a.request), a.title);
 }
 
-void choose (inspection request, bool device)
+void choose (inspection request, uint32_t kind)
 {
 	if (S.no_plugins || S.busy)
 		return;
-	run_job ([device] { return inspection_choices (device); },
-		[request, device, epoch = selection] (std::vector<choice> choices)
+	request.dispatch = backend::call;
+	request.locale = g_get_language_names ()[0];
+	request.locale.resize (std::min (request.locale.size (), request.locale.find_first_of (".@")));
+	std::replace (request.locale.begin (), request.locale.end (), '_', '-');
+	run_job ([kind, path = request.path] { return inspection_choices (kind, path); },
+		[request, device = kind == RP_DEVICE_TOOL, preview = kind == RP_VIEWER, epoch = selection] (std::vector<choice> choices)
 	{
 		if (epoch != selection || S.busy)
 			return;
 		if (choices.empty ())
 		{
-			show_error (_("Inspection failed"), _("No compatible bundled plugin is available."));
+			show_error (preview ? _("Preview failed") : _("Inspection failed"), _("No compatible bundled plugin is available."));
 			return;
 		}
-		auto window = new_dialog (device ? _("Diagnostics") : _("Inspect"), 470, -1);
+		auto window = new_dialog (preview ? _("Preview") : device ? _("Diagnostics") : _("Inspect"), 470, -1);
 		gtk_window_set_titlebar (window, gtk_header_bar_new ());
 		gtk_window_set_modal (window, TRUE);
 		auto box = dialog_box (window);
@@ -196,7 +193,7 @@ void choose (inspection request, bool device)
 		}
 		for (auto &item : choices)
 		{
-			auto a = new action { window, request, item.name + " — " + request.path, epoch };
+			auto a = new action { window, request, item.name + " — " + request.path, epoch, preview };
 			a->request.handler = item.id;
 			if (device)
 				a->request.approval = item.id.substr (0, item.id.find ('/'));
@@ -214,7 +211,34 @@ void inspect_file (const std::string &path)
 {
 	plugins::inspection request;
 	request.path = path;
-	choose (request, false);
+	choose (request, RP_INSPECTOR);
+}
+
+// Cache only extension hints for menu sensitivity. Read no document and
+// load no code. Recheck the package and image ancestry on invocation.
+void discover_previews ()
+{
+	if (S.no_plugins)
+		return;
+	run_job ([] { return inspection_choices (RP_VIEWER); }, [] (std::vector<choice> choices)
+	{
+		preview_types.extensions.clear ();
+		for (auto &item : choices)
+			preview_types.extensions.insert (preview_types.extensions.end (), item.extensions.begin (), item.extensions.end ());
+		update_actions ();
+	});
+}
+
+bool can_preview (const std::string &path)
+{
+	return !plugins::bitmap_device (path).empty () && preview_types.matches_name (path);
+}
+
+void preview_file (const std::string &path)
+{
+	plugins::inspection request;
+	request.path = path;
+	choose (request, RP_VIEWER);
 }
 
 void diagnose_disk (const row_data &disk)
@@ -224,7 +248,7 @@ void diagnose_disk (const row_data &disk)
 	request.number = disk.block_number;
 	request.sequence = disk.disk_sequence;
 	request.size = disk.size;
-	choose (request, true);
+	choose (request, RP_DEVICE_TOOL);
 }
 
 void cancel_inspection ()
