@@ -187,15 +187,23 @@ to its own loopback listener, then checks that no worker connection arrived.
 A blocked loopback attempt is evidence for this endpoint only.
 
 Expect eight rejected frames (length, version, request, generation, type,
-object, overflow and read budget), no backend calls for those frames and
-no partial output. Crash, early exit, an unresponsive parser, cancellation
-and exit during shutdown must each be followed by a successful multi-block
-report. A two-page test provider exercises a shared BGRA tile, rejected
+object, overflow and oversized read), no backend calls for those frames and
+no partial output. A host read delayed by 11 seconds must succeed even with
+a 3-second execution budget. Check cancellation during a read, both parser
+timeouts, crash, early exit, shutdown failure and successful retries.
+Reduced session budgets cover source requests and message exhaustion before
+the result and during close. A descriptor mismatch must report an ABI error.
+Linux also tests an invalid sealed module and uses test-only seccomp filters
+to simulate ENOSYS during Landlock setup and before the first handshake.
+On Windows, run `run.py` for missing entry, dependency and architecture
+diagnostics, and `viewer.py` for propagation of a close-time limit error.
+A two-page test provider exercises a shared BGRA tile, rejected
 geometry, padding preservation, termination during render and retry.
 See P8 for the Windows GUI and the real font plugin.
 
 Repeat the P6 file tests below. Run `web.py`, `pdf.py` and `epub.py` as
-described in the P4 sections. The Web test also checks that losing a
+described in the P4 sections. The Web test checks the cumulative resource
+read limit with a four-byte budget. It also checks that losing a
 provider during lookup revokes the session and closes its backend stream.
 In the Windows GUI open a test PDF, identify the direct child of that
 instance with the argument `--rover-parser` and terminate only that child.

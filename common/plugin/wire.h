@@ -14,14 +14,20 @@ constexpr uint32_t version = 1;
 enum message : uint32_t
 {
 	start = 1, entry, lookup, resource, page, render, finish,
-	read_at, progress, error, poll, report, reply, result
+	read_at, progress, error, poll, report, reply, result, startup_failure
 };
 enum object : uint32_t { session = 1, stream, job, snapshot, surface };
+
+struct failure : std::runtime_error
+{
+	rp_status status;
+	failure (rp_status rc, const std::string &detail) : std::runtime_error (detail), status (rc) {}
+};
 
 inline void require (bool ok)
 {
 	if (!ok)
-		throw std::runtime_error ("Invalid parser message or disconnected worker");
+		throw failure (RP_E_INTERNAL, "Invalid parser message");
 }
 
 // Explicit little-endian fields. Never transmit padding, pointers or native structs.

@@ -11,6 +11,10 @@
 #pragma comment (lib, "ws2_32.lib")
 #else
 #include <fcntl.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
@@ -21,9 +25,14 @@ using namespace plugins;
 using namespace std::chrono_literals;
 
 static int calls;
-static rp_status RP_CALL read_sample (rp_stream, rp_job, uint64_t pos, void *dest, uint32_t length, uint32_t *got)
+static std::chrono::milliseconds delay;
+static bool cancel_read;
+static rp_status RP_CALL read_sample (rp_stream, rp_job task, uint64_t pos, void *dest, uint32_t length, uint32_t *got)
 {
 	++calls;
+	if (cancel_read)
+		task->cancelled = true;
+	std::this_thread::sleep_for (delay);
 	if (pos > 10 || length > 10 - pos)
 		return RP_E_INVALID;
 	memcpy (dest, "0123456789" + pos, length);
@@ -86,7 +95,8 @@ int main (int argc, char **argv)
 		[] (rp_job j, const char *s) { j->error = s; } };
 	rp_stream_api streams { sizeof (streams), RP_ABI_1_0, nullptr, read_sample, nullptr, nullptr };
 	rp_host_api host { sizeof (host), RP_ABI_1_0, nullptr, &jobs, &streams, &reports, nullptr };
-	auto run = [&] (const std::string &name, bool success) -> int
+	auto run = [&] (const std::string &name, rp_status expected, int reads,
+		const char *detail = "", parser_limits limits = {}) -> int
 	{
 		parser_session parser;
 		rp_job_impl job;
@@ -102,27 +112,59 @@ int main (int argc, char **argv)
 					std::this_thread::sleep_for (1ms);
 				job.cancelled = true;
 			});
-		auto rc = parser.start (pkg, info.handlers.front (), host, &job, &stream, &output);
+		auto rc = parser.start (pkg, info.handlers.front (), host, &job, &stream, &output, limits);
 		auto elapsed = std::chrono::steady_clock::now () - start;
 		printf ("%s status=%d elapsed=%lldms %s\n", name.c_str (), rc,
 			(long long) std::chrono::duration_cast<std::chrono::milliseconds> (elapsed).count (), job.error.c_str ());
-		if (success)
+		CHECK (rc == expected && calls == before + reads && job.error.find (detail) != std::string::npos);
+		if (!rc)
 		{
-			CHECK (!rc && calls == before + 1 && output.records.size () == 1);
+			CHECK (output.records.size () == 1);
 			CHECK (output.records[0].values.at (0).data == std::string (2 * 1024 * 1024 + 3, 'x'));
 		}
 		else
-		{
-			CHECK (rc == (name == "cancel" ? RP_E_CANCELLED : name == "wire5" ? RP_E_INVALID : RP_E_INTERNAL));
-			CHECK (output.records.empty () && calls == before);
-			CHECK (name == "stall" ? (elapsed >= 10s && elapsed < 20s) : elapsed < 5s);
-		}
+			CHECK (output.records.empty ());
+		if (name == "stall" && limits.execution > 10s)
+			CHECK (elapsed >= 10s && elapsed < 20s);
+		else
+			CHECK (elapsed < delay + 5s);
 		return 0;
 	};
 	for (int i = 1; i <= 8; ++i)
-		CHECK (!run ("wire" + std::to_string (i), false));
-	for (auto fault : { "crash", "exit", "stall", "cancel", "shutdown" })
-		CHECK (!run (fault, false) && !run (mode, true));
+		CHECK (!run ("wire" + std::to_string (i), i == 5 ? RP_E_INVALID : RP_E_INTERNAL, 0,
+			i == 5 ? "Unknown parser message" : "Invalid parser message"));
+
+	parser_limits limits;
+	limits.execution = 3s;
+	delay = 11s;
+	CHECK (!run (mode, RP_OK, 1, "", limits));
+	delay = 400ms;
+	cancel_read = true;
+	CHECK (!run (mode, RP_E_CANCELLED, 1));
+	cancel_read = false;
+	delay = 0ms;
+	limits.execution = 500ms;
+	CHECK (!run ("stall", RP_E_LIMIT, 0, "execution time", limits));
+	CHECK (!run ("stall", RP_E_LIMIT, 0, "idle timeout"));
+	CHECK (!run ("cancel", RP_E_CANCELLED, 0));
+	for (auto fault : { "crash", "exit", "shutdown" })
+		CHECK (!run (fault, RP_E_INTERNAL, 0, "disconnected") && !run (mode, RP_OK, 1));
+
+	limits = {};
+	limits.source = 3;
+	CHECK (!run (mode, RP_E_LIMIT, 0, "source read", limits));
+	limits.source = 4;
+	// Probe poll, one read, three report frames, result and close acknowledgement.
+	for (uint32_t frames : { 5u, 6u, 7u })
+	{
+		limits.messages = frames;
+		CHECK (!run (mode, frames == 7 ? RP_OK : RP_E_LIMIT, 1, frames == 7 ? "" : "message limit", limits));
+	}
+	auto original = pkg.json;
+	pkg.json.replace (pkg.json.find ("\"version\":\"1\""), 13, "\"version\":\"2\"");
+	CHECK (!run (mode, RP_E_ABI, 0, "descriptor mismatch"));
+	pkg.json = original;
+	CHECK (!run (mode, RP_OK, 1));
 #ifdef _WIN32
 	fd_set waiting;
 	FD_ZERO (&waiting);
@@ -166,5 +208,33 @@ int main (int argc, char **argv)
 		CHECK (!parser.close () && !parser.close ());
 	}
 	puts ("PASS tile bounds, padding, failed render, repeated close and fresh session");
+#ifndef _WIN32
+	auto image = pkg.image;
+	pkg.image = memfd_create ("invalid", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+	CHECK (pkg.image >= 0 && !fcntl (pkg.image, F_ADD_SEALS,
+		F_SEAL_WRITE | F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_SEAL));
+	CHECK (!run (mode, RP_E_IO, 0, "dlopen"));
+	close (pkg.image);
+	pkg.image = image;
+	// Restrict only this test process and its remaining children. Each filter
+	// denies one setup syscall, first during load, then before the handshake.
+	auto deny = [] (uint32_t nr)
+	{
+		sock_filter code[] = {
+			BPF_STMT (BPF_LD | BPF_W | BPF_ABS, offsetof (seccomp_data, nr)),
+			BPF_JUMP (BPF_JMP | BPF_JEQ | BPF_K, nr, 0, 1),
+			BPF_STMT (BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ENOSYS),
+			BPF_STMT (BPF_RET | BPF_K, SECCOMP_RET_ALLOW)
+		};
+		sock_fprog filter { uint16_t (std::size (code)), code };
+		return !prctl (PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &filter);
+	};
+	CHECK (!prctl (PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0));
+	CHECK (deny (SYS_landlock_create_ruleset));
+	CHECK (!run (mode, RP_E_DENIED, 0, "Landlock create_ruleset failed (ENOSYS)"));
+	CHECK (deny (SYS_prctl));
+	CHECK (!run (mode, RP_E_DENIED, 0, "no_new_privs failed (ENOSYS)"));
+	close (image);
+#endif
 	return 0;
 }

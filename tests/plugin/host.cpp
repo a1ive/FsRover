@@ -133,7 +133,9 @@ static void verify_module (package &p)
 		else
 		{
 			bool runtime = !strcmp (mode, "probe") || !strcmp (mode, "bad-report");
-			CHECK (r.status == (runtime ? RP_E_INVALID : RP_E_ABI));
+			CHECK (r.status == (runtime ? RP_E_INVALID : !strcmp (mode, "init") ? RP_E_INTERNAL : RP_E_ABI));
+			if (!strcmp (mode, "init"))
+				CHECK (r.diagnostic.empty () && job.error.find ("rover_plugin_init") != std::string::npos);
 			CHECK (r.report.records.empty () && !balance ());
 		}
 		p.worker.reset ();
@@ -264,10 +266,14 @@ int wmain (int argc, wchar_t **argv)
 			CHECK (enable (p, "en-US"));
 			rp_job_impl job;
 			auto r = inspect (p, p.info.handlers.front (), &job, path, generation ()).get ();
-			CHECK (r.status == RP_E_ABI && !r.diagnostic.empty ());
-			if (p.info.id == "x86")
-				CHECK (r.diagnostic == "LoadLibraryEx: 193");
-			printf ("PASS %s: %s\n", p.info.id.c_str (), r.diagnostic.c_str ());
+			if (p.info.id == "entry")
+				CHECK (r.status == RP_E_ABI && r.diagnostic == "Missing rover_plugin_init");
+			else
+			{
+				CHECK (r.status == RP_E_IO && r.diagnostic.empty ());
+				CHECK (job.error == (p.info.id == "x86" ? "LoadLibraryEx: 193" : "LoadLibraryEx: 126"));
+			}
+			printf ("PASS %s: %s\n", p.info.id.c_str (), job.error.c_str ());
 			p.worker.reset ();
 		}
 	}

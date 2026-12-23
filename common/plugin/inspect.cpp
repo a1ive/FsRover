@@ -407,7 +407,7 @@ std::string failure (rp_status rc, const rp_job_impl &job)
 {
 	constexpr const char *names[] = { "", "Incompatible ABI", "Invalid target or argument",
 		"Unsupported handler, format or device", "Cannot open or read file", "Cancelled",
-		"Device unavailable or changed", "Device access denied", "Limit exceeded",
+		"Source unavailable or changed", "Access denied", "Limit exceeded",
 		"Out of memory", "Corrupt input", "Device busy", "Internal error" };
 	std::string error = rc < 0 && rc >= RP_E_INTERNAL ? names[-rc] : "Plugin failure";
 	error += " (" + std::to_string (rc) + ")";
@@ -460,7 +460,7 @@ try
 	parser_session session;
 	check (session.start ({ package.json, image.fd }, *entry, host, &job, &input.stream));
 	auto status = drive (session);
-	auto closed = session.close ();
+	auto closed = session.close (status ? nullptr : &job);
 	check (status);
 	check (closed);
 	return {};

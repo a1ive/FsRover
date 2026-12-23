@@ -277,11 +277,31 @@ const rp_stream_api streams { sizeof (streams), RP_ABI_1_0, metadata, read, reta
 int serve ()
 {
 	worker w;
-	w.image.connect (w.link);
 	w.link.request = 1;
 	packet args;
-	object id;
-	require (w.link.receive (id, args) == start && id == session);
+	auto receive_start = [&]
+	{
+		object target;
+		require (w.link.receive (target, args) == start && target == session);
+	};
+	auto reject = [&] (rp_status rc, const char *detail)
+	{
+		if (w.api.shutdown)
+			w.api.shutdown (w.api.module);
+		packet out;
+		out.put (uint32_t (rc));
+		out.text ({ detail, strnlen (detail, 4096) });
+		w.link.send (startup_failure, session, out);
+		return 1;
+	};
+	try { w.image.connect (w.link); }
+	catch (const failure &e)
+	{
+		// Bind the reply to this request without parsing the manifest or loading code.
+		receive_start ();
+		return reject (e.status, e.what ());
+	}
+	receive_start ();
 	auto info = parse_manifest (args.take (65536));
 	auto handler_id = args.take (256);
 	auto locale = args.take (4096);
@@ -301,16 +321,10 @@ int serve ()
 			throw std::runtime_error ("Missing rover_plugin_init");
 		register_module (init, host, info, w.api, handlers, w.image.library);
 	}
-	catch (const std::exception &e)
-	{
-		if (w.api.shutdown)
-			w.api.shutdown (w.api.module);
-		packet failure;
-		failure.put (uint32_t (RP_E_ABI));
-		failure.text (e.what ());
-		w.link.send (result, session, failure);
-		return 1;
-	}
+	catch (const failure &e) { return reject (e.status, e.what ()); }
+	catch (const init_error &e) { return reject (e.status, e.what ()); }
+	catch (const std::bad_alloc &) { return reject (RP_E_NOMEM, "Out of memory loading parser module"); }
+	catch (const std::exception &e) { return reject (RP_E_ABI, e.what ()); }
 	w.handler = handlers[it - info.handlers.begin ()];
 	active = &w;
 	auto type = start;
@@ -354,6 +368,7 @@ int serve ()
 		if (type == finish)
 			return rc ? 1 : 0;
 		++w.link.request;
+		object id;
 		type = w.link.receive (id, args);
 		require (type != start && id == (type == render ? surface : session));
 	}

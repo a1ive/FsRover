@@ -47,6 +47,13 @@ inline bool valid_handler (const rp_handler *h, uint32_t negotiated)
 	}
 }
 
+struct init_error : std::runtime_error
+{
+	rp_status status;
+	explicit init_error (rp_status rc) : std::runtime_error ("rover_plugin_init: " + std::to_string (rc)),
+		status (rc < 0 && rc >= RP_E_INTERNAL ? rc : RP_E_ABI) {}
+};
+
 template<class Library>
 void register_module (rp_init_fn init, const rp_host_api &host, const manifest &info,
 	rp_plugin_api &api, std::vector<const rp_handler *> &handlers, Library &library)
@@ -56,7 +63,7 @@ void register_module (rp_init_fn init, const rp_host_api &host, const manifest &
 	out.abi_version = host.abi_version;
 	auto status = init (host.abi_version, &host, &out);
 	if (status)
-		throw std::runtime_error ("rover_plugin_init: " + std::to_string (status));
+		throw init_error (status);
 	if (!valid (&out, RP_END (rp_plugin_api, shutdown))
 		|| out.struct_size > sizeof (out) || !out.shutdown)
 	{

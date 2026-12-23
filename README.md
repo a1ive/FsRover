@@ -116,7 +116,10 @@ Each file inspection, Windows Web Viewer or Font Viewer session starts a separat
 [parser process](common/plugin/isolation.cpp). Windows uses an AppContainer
 without network capabilities. Linux x64 requires `/proc`, executable sealed
 memory files, Landlock and seccomp. An unavailable restriction, crash or
-timeout fails the current operation. The host never retries the parser in
+timeout fails the current operation. A parser has 10 seconds to return a
+complete message and 15 minutes per call. Both clocks pause while the host
+reads the source. Cancellation still takes effect, but a blocked disk read
+must return before the host can finish. The host never retries the parser in
 process. Browsing remains available without packages. Continue to use
 trusted packages and preview only non-sensitive documents. Device tools
 still run with the caller's privileges.

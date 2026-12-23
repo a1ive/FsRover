@@ -187,7 +187,7 @@ static void resources (plugin_worker &worker)
 		}
 		return streams.read_at (retained, job, offset, buf, (std::min) (7u, n), got);
 	};
-	hooks.close = [&] { ++closes; streams.release (retained); };
+	hooks.close = [&] (rp_job) { ++closes; streams.release (retained); return RP_OK; };
 	viewer_session s (worker, fat, generation (), "provider", std::move (hooks));
 	CHECK (!s.open ().get ());
 	ComPtr<IStream> view;
@@ -276,7 +276,7 @@ static void revoke_while_queued (plugin_worker &worker)
 	auto wait = unblock.get_future ();
 	std::atomic<int> closes = 0;
 	viewer_hooks hooks;
-	hooks.close = [&] { ++closes; };
+	hooks.close = [&] (rp_job) { ++closes; return RP_OK; };
 	viewer_session current (worker, fat, generation (), "source", std::move (hooks));
 	CHECK (!current.open ().get ());
 	auto view = view_of (current);
@@ -307,7 +307,7 @@ static void cancel_open (plugin_worker &worker)
 		CHECK (jobs.cancelled (job));
 		return RP_OK; /* Success racing cancellation still requires close. */
 	};
-	hooks.close = [&] { ++closes; };
+	hooks.close = [&] (rp_job) { ++closes; return RP_OK; };
 	viewer_session s (worker, fat, generation (), "cancel-open", std::move (hooks));
 	auto opening = s.open ();
 	CHECK (started.get_future ().wait_for (5s) == std::future_status::ready);
@@ -327,6 +327,18 @@ static void lifetime (plugin_worker &worker)
 	viewer_session failed (worker, fat, generation (), "bad", std::move (hooks));
 	CHECK (failed.open ().get () == RP_E_UNSUPPORTED);
 	empty ();
+
+	viewer_hooks limited;
+	limited.close = [] (rp_job job)
+	{
+		jobs.error (job, "Parser message limit exceeded");
+		return RP_E_LIMIT;
+	};
+	viewer_session exhausted (worker, fat, generation (), "limit", std::move (limited));
+	CHECK (!exhausted.open ().get () && exhausted.close ().get () == RP_E_LIMIT);
+	CHECK (exhausted.stats ().diagnostic == "Parser message limit exceeded");
+	empty ();
+	puts ("PASS viewer close preserves budget failure and diagnostic");
 
 	viewer_session big (worker, "(big)/large.bin", generation (), "big");
 	CHECK (!big.open ().get ());

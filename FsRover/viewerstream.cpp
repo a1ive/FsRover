@@ -65,8 +65,20 @@ struct viewer_state : std::enable_shared_from_this<viewer_state>
 		{
 			binding = { &file, nullptr, nullptr };
 			if (hooks.close)
-				try { hooks.close (); }
+			{
+				rp_job_impl diagnostics;
+				try { status = hooks.close (&diagnostics); }
 				catch (...) { status = RP_E_INTERNAL; }
+				if (status)
+				{
+					std::lock_guard hold (lock);
+					if (SUCCEEDED (totals.failure))
+					{
+						totals.failure = translate (status);
+						totals.diagnostic = std::move (diagnostics.error);
+					}
+				}
+			}
 			binding = {};
 		}
 		hooks = {};

@@ -374,7 +374,7 @@ bitmap_document::bitmap_document (const package &p, const handler &entry, const 
 			return s->start (m->parser (), entry, m->host, job, stream);
 		},
 		{},
-		[s = parser] { if (s->close ()) throw std::runtime_error ("Parser close failed"); },
+		[s = parser] (rp_job job) { return s->close (job); },
 		[s = parser] { return s->failed (); }, true
 	})
 {
@@ -421,7 +421,7 @@ web_document::web_document (const package &p, const handler &entry, const std::s
 		{
 			return w->parser.read (job, id, offset, data, size, got);
 		},
-		[w = provider] { if (w->parser.close ()) throw std::runtime_error ("Parser close failed"); },
+		[w = provider] (rp_job job) { return w->parser.close (job); },
 		[w = provider] { return w->parser.failed (); }
 	})
 {

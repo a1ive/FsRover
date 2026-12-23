@@ -46,6 +46,31 @@ static void abi (const std::wstring &root)
 	rp_plugin_api out { sizeof (out), RP_ABI_1_0 };
 	CHECK (init (RP_ABI_1_0, &host, &out) == RP_E_ABI && !out.shutdown);
 	FreeLibrary (dll);
+	{
+		auto packages = discover (root);
+		CHECK (packages.size () == 1);
+		auto &p = packages.front ();
+		parser_session session;
+		rp_job_impl job;
+		rp_stream_impl file;
+		file.name = "sample.web";
+		file.size = 10;
+		rp_host_api services { sizeof (services), RP_ABI_1_1, "en", &jobs, &streams, &reports, nullptr };
+		parser_limits limits;
+		limits.web = 4;
+		CHECK (!session.start ({ p.json, p.directory, { L"web.dll" } }, p.info.handlers.front (),
+			services, &job, &file, nullptr, limits));
+		std::string mime;
+		uint64_t id, size;
+		uint32_t flags, got;
+		char bytes[4];
+		CHECK (!session.lookup (&job, "next.html", mime, id, size, flags));
+		CHECK (!session.read (&job, id, 0, bytes, sizeof (bytes), &got) && got == sizeof (bytes));
+		CHECK (session.read (&job, id, 4, bytes, 1, &got) == RP_E_LIMIT && !got);
+		CHECK (job.error.find ("Web resource limit") != std::string::npos && session.failed ());
+		CHECK (!session.close ());
+		puts ("PASS Web resource budget, diagnostic and session revocation");
+	}
 	for (auto mode : { "exit", "old", "short", "null", "caps", "downgrade", "escape", "header", "size", "large" })
 	{
 		auto all = discover (root);

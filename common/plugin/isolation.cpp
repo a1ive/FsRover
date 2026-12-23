@@ -111,8 +111,8 @@ struct parser_session::state
 	double width = 0, height = 0;
 	struct item { uint64_t size; std::string mime; uint32_t flags; };
 	std::map<uint64_t, item> resources;
-	uint64_t read_budget = 1ull << 40, web_budget = 1ull << 30;
-	uint32_t messages = 0;
+	parser_limits remaining;
+	const char *timeout = nullptr; // Read by the caller only after the watchdog joins.
 	bool failed = false;
 
 	// A peer can stall even halfway through a header, or stop reading
@@ -123,30 +123,71 @@ struct parser_session::state
 		rp_job task;
 		std::mutex mutex;
 		std::condition_variable wake;
-		bool done = false;
-		clock_type::time_point since = clock_type::now ();
-		std::atomic<int64_t> last { ticks () };
+		bool done = false, reading = false;
+		clock_type::time_point last = clock_type::now (), deadline;
 		std::thread thread;
 
-		static int64_t ticks ()
+		const char *expired (clock_type::time_point now) const
 		{
-			return std::chrono::duration_cast<std::chrono::milliseconds> (clock_type::now ().time_since_epoch ()).count ();
+			if (now >= deadline)
+				return "Parser execution time limit exceeded";
+			return now - last >= 10s ? "Parser IPC idle timeout" : nullptr;
 		}
-		watchdog (ipc::process &process, rp_job job) : child (process), task (resolve_job (job)),
-			thread ([this]
+
+		watchdog (ipc::process &process, rp_job job, std::chrono::milliseconds budget, const char *&timeout)
+			: child (process), task (resolve_job (job)), deadline (last + budget),
+			thread ([this, &timeout]
 			{
 				std::unique_lock hold (mutex);
 				unsigned cancelling = 0;
 				while (!wake.wait_for (hold, 25ms, [this] { return done; }))
 				{
-					if ((task && task->cancelled && ++cancelling >= 6) || ticks () - last.load () > 10000
-						|| clock_type::now () - since > 15min)
+					if (task && task->cancelled && ++cancelling >= 6)
+						break;
+					if (!reading)
 					{
-						child.terminate ();
-						return;
+						timeout = expired (clock_type::now ());
+						if (timeout)
+							break;
 					}
 				}
+				if (!done)
+					child.terminate ();
 			}) {}
+
+		void received (bool final)
+		{
+			std::lock_guard hold (mutex);
+			// A stream of quick requests interleaved with slow reads can
+			// otherwise keep the watchdog asleep for every active interval.
+			auto now = clock_type::now ();
+			if (auto detail = expired (now))
+				throw failure (RP_E_LIMIT, detail);
+			last = now;
+			done = final;
+		}
+
+		// Only the host's synchronous source read is exempt. Resume both
+		// clocks before writing the reply, even if the callback throws.
+		struct io_scope
+		{
+			watchdog &guard;
+			clock_type::time_point begin;
+			explicit io_scope (watchdog &g) : guard (g)
+			{
+				std::lock_guard hold (guard.mutex);
+				begin = clock_type::now ();
+				guard.reading = true;
+			}
+			~io_scope ()
+			{
+				std::lock_guard hold (guard.mutex);
+				guard.last = clock_type::now ();
+				guard.deadline += guard.last - begin;
+				guard.reading = false;
+			}
+		};
+
 		~watchdog ()
 		{
 			{
@@ -166,7 +207,7 @@ struct parser_session::state
 			return RP_E_GONE;
 		if (task && host->jobs->cancelled (task))
 			throw rp_status (RP_E_CANCELLED);
-		watchdog guard (child, task);
+		watchdog guard (child, task, remaining.execution, timeout);
 		packet data;
 		++child.request;
 		child.send (type, type == ipc::render ? surface : session, args);
@@ -174,8 +215,20 @@ struct parser_session::state
 		{
 			packet body;
 			object id;
-			require (++messages <= 8000000);
+			if (!remaining.messages)
+				throw failure (RP_E_LIMIT, "Parser message limit exceeded");
+			--remaining.messages;
 			auto op = child.receive (id, body);
+			guard.received (op == result || op == startup_failure);
+			if (op == startup_failure)
+			{
+				require (type == ipc::start && id == session);
+				auto rc = body.status ();
+				require (rc != RP_OK);
+				auto detail = body.take (4096);
+				body.end ();
+				throw failure (rc, detail);
+			}
 			if (task && host->jobs->cancelled (task) && op != ipc::poll && op != result)
 				throw rp_status (RP_E_CANCELLED);
 			if (op == result)
@@ -188,12 +241,10 @@ struct parser_session::state
 					if (output)
 						decode (data, output);
 				}
-				else if (rc == RP_E_ABI && type == ipc::start && body.left ())
-					host->jobs->error (task, body.take (4096).c_str ());
 				body.end ();
 				return task && host->jobs->cancelled (task) ? RP_E_CANCELLED : rc;
 			}
-			require (task != nullptr);
+			require (task != nullptr && type != finish);
 			packet reply_data;
 			switch (op)
 			{
@@ -224,12 +275,17 @@ struct parser_session::state
 				auto offset = body.number ();
 				auto count = body.get ();
 				body.end ();
-				require (count && count <= block && count <= read_budget && offset <= file->size
-					&& count <= file->size - offset);
-				read_budget -= count;
+				require (count && count <= block && offset <= file->size && count <= file->size - offset);
+				if (count > remaining.source)
+					throw failure (RP_E_LIMIT, "Parser source read limit exceeded");
+				remaining.source -= count;
 				std::string buffer (count, 0);
 				uint32_t got = 0;
-				auto rc = host->streams->read_at (file, task, offset, buffer.data (), count, &got);
+				rp_status rc;
+				{
+					watchdog::io_scope waiting (guard);
+					rc = host->streams->read_at (file, task, offset, buffer.data (), count, &got);
+				}
 				require (got <= count);
 				reply_data.put (uint32_t (rc));
 				if (!rc)
@@ -238,32 +294,33 @@ struct parser_session::state
 				break;
 			}
 			case report:
-				require (output && id == snapshot && body.left () && body.left () <= block
-					&& data.bytes.size () + body.left () <= (32 << 20));
+				require (output && id == snapshot && body.left () && body.left () <= block);
+				if (data.bytes.size () + body.left () > (32 << 20))
+					throw failure (RP_E_LIMIT, "Parser report transfer limit exceeded");
 				data.bytes += body.bytes;
 				break;
-			default: throw rp_status (RP_E_INVALID);
+			default: throw failure (RP_E_INVALID, "Unknown parser message");
 			}
-			guard.last = watchdog::ticks ();
 		}
 	}
-	catch (rp_status rc)
+	catch (const failure &e) { return abort_call (task, e.status, e.what ()); }
+	catch (rp_status rc) { return abort_call (task, rc, nullptr); }
+	catch (...) { return abort_call (task, RP_E_INTERNAL, "Parser call failed"); }
+
+	rp_status abort_call (rp_job task, rp_status rc, const char *detail)
 	{
 		failed = true;
 		child.terminate ();
-		return rc;
-	}
-	catch (...)
-	{
-		failed = true;
-		child.terminate ();
-		if (task)
+		if (task && host->jobs->cancelled (task))
+			return RP_E_CANCELLED;
+		if (timeout)
 		{
-			if (host->jobs->cancelled (task))
-				return RP_E_CANCELLED;
-			host->jobs->error (task, "Parser stopped, timed out or sent an invalid message");
+			detail = timeout;
+			rc = RP_E_LIMIT;
 		}
-		return RP_E_INTERNAL;
+		if (task && detail)
+			host->jobs->error (task, detail);
+		return rc;
 	}
 };
 
@@ -271,13 +328,14 @@ parser_session::parser_session () = default;
 parser_session::~parser_session () = default;
 
 rp_status parser_session::start (const parser_package &package, const handler &h, const rp_host_api &host,
-	rp_job task, rp_stream file, rp_report output)
+	rp_job task, rp_stream file, rp_report output, parser_limits limits)
 try
 {
 	if (p || !task || !file || (h.kind == RP_INSPECTOR) != !!output
 		|| (h.kind != RP_INSPECTOR && h.kind != RP_WEB_VIEWER && h.kind != RP_VIEWER))
 		return RP_E_INVALID;
 	p = std::make_unique<state> ();
+	p->remaining = limits;
 	p->host = &host;
 	p->file = file;
 	p->kind = h.kind;
@@ -295,9 +353,9 @@ try
 	auto rc = p->call (task, ipc::start, args, [] (packet &) {}, output ? &temporary : nullptr);
 	if (rc || output)
 	{
-		if (!p->failed && rc != RP_E_ABI)
+		if (!p->failed)
 		{
-			auto stopped = close ();
+			auto stopped = close (rc ? nullptr : task);
 			if (!rc)
 				rc = stopped;
 		}
@@ -358,9 +416,9 @@ rp_status parser_session::read (rp_job task, uint64_t id, uint64_t offset, void 
 	auto size = p->resources.at (id).size;
 	if (length > block || offset > size || length > size - offset || (length && !dest))
 		return RP_E_INVALID;
-	if (length > p->web_budget)
-		return RP_E_LIMIT;
-	p->web_budget -= length;
+	if (length > p->remaining.web)
+		return p->abort_call (task, RP_E_LIMIT, "Parser Web resource limit exceeded");
+	p->remaining.web -= length;
 	packet args;
 	args.wide (id);
 	args.wide (offset);
@@ -429,16 +487,20 @@ bool parser_session::failed () const
 	return p->failed;
 }
 
-rp_status parser_session::close ()
+rp_status parser_session::close (rp_job diagnostics)
 {
 	if (!p)
 		return RP_OK;
 	auto closing = std::move (p);
 	if (closing->failed)
 		return RP_OK;
-	auto rc = closing->call (nullptr, finish, {}, [] (packet &) {});
+	auto rc = closing->call (diagnostics, finish, {}, [] (packet &) {});
 	if (!rc && !closing->child.wait ())
+	{
+		if (diagnostics)
+			closing->host->jobs->error (diagnostics, "Parser did not exit cleanly");
 		return RP_E_INTERNAL;
+	}
 	return rc;
 }
 }

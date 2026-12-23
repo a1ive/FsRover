@@ -15,7 +15,7 @@ struct viewer_hooks
 	viewer_call open;
 	std::function<rp_status (rp_job, uint64_t resource, uint64_t offset,
 		void *buffer, uint32_t length, uint32_t *got)> read;
-	std::function<void ()> close;
+	std::function<rp_status (rp_job diagnostics)> close;
 	std::function<bool ()> failed;
 	bool check_bitmap_source = false;
 };

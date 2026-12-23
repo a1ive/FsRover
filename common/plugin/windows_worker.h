@@ -19,7 +19,8 @@ inline void channel::transfer (bool writing, char *data, size_t count)
 		DWORD n = 0;
 		BOOL ok = writing ? WriteFile (output, data, DWORD (count), &n, nullptr)
 			: ReadFile (input, data, DWORD (count), &n, nullptr);
-		require (ok && n);
+		if (!ok || !n)
+			throw failure (RP_E_INTERNAL, "Parser disconnected");
 		data += n;
 		count -= n;
 	}
@@ -252,25 +253,29 @@ struct child_image
 	void connect (channel &link)
 	{
 		SetErrorMode (SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
-		owned token;
-		DWORD n, container = 0;
-		require (OpenProcessToken (GetCurrentProcess (), TOKEN_QUERY, &token.h)
-			&& GetTokenInformation (token.h, TokenIsAppContainer, &container, sizeof (container), &n) && container);
 		link.input = GetStdHandle (STD_INPUT_HANDLE);
 		link.output = GetStdHandle (STD_OUTPUT_HANDLE);
+		owned token;
+		DWORD n, container = 0;
+		if (!OpenProcessToken (GetCurrentProcess (), TOKEN_QUERY, &token.h)
+			|| !GetTokenInformation (token.h, TokenIsAppContainer, &container, sizeof (container), &n))
+			throw failure (RP_E_DENIED, "Check AppContainer: " + std::to_string (GetLastError ()));
+		if (!container)
+			throw failure (RP_E_DENIED, "Parser requires an AppContainer");
 	}
 	rp_init_fn load (packet &args, bool bitmap, const std::string &module)
 	{
 		if (bitmap)
 		{
 			buffer = static_cast<uint8_t *> (MapViewOfFile (GetStdHandle (STD_ERROR_HANDLE), FILE_MAP_WRITE, 0, 0, pixels));
-			require (buffer != nullptr);
+			if (!buffer)
+				throw failure (RP_E_DENIED, "MapViewOfFile: " + std::to_string (GetLastError ()));
 		}
 		auto path = widen (args.take (32768)) + L"\\" + widen (module);
 		auto flags = LOAD_LIBRARY_SEARCH_SYSTEM32 | (args.get () ? LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR : 0);
 		library = LoadLibraryExW (path.c_str (), nullptr, flags);
 		if (!library)
-			throw std::runtime_error ("LoadLibraryEx: " + std::to_string (GetLastError ()));
+			throw failure (RP_E_IO, "LoadLibraryEx: " + std::to_string (GetLastError ()));
 		auto address = GetProcAddress (library, "rover_plugin_init");
 		rp_init_fn init;
 		memcpy (&init, &address, sizeof (init));

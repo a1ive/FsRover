@@ -2053,10 +2053,15 @@ allow access to shared system files and the container's own storage.
 WebView2 maintains its own browser data. Only preview trusted, non-sensitive
 files. Device diagnostics still run with your account's privileges.
 
-If the parser stops responding, FsRover ends the session. A pending disk
-read must still finish. You can close the error message, continue browsing
-and retry. If Windows cannot create the restricted process, the operation
-fails. No plugin is needed for the built-in viewers.
+FsRover ends the session after 10 seconds without a complete parser message
+or 15 minutes in a single call. Both timers pause while the host reads the
+source. You can cancel during a read, though a pending disk read must finish.
+A session can request up to 1 TiB of source data and send up to 8 million
+messages to the host. Exceeding either limit discards the report.
+
+If isolation setup or module loading fails, check the diagnostic for the
+failing operation and system error. You can continue browsing and retry.
+No plugin is needed for the built-in viewers.
 
 **Running as administrator** still requires you to enable each plugin for
 the session. Eligible packages are the bundled Entropy, PE, EXIF and Certificate
