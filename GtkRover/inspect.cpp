@@ -2,7 +2,6 @@
 #include "app.h"
 #include "../common/plugin/inspect.h"
 #include "../common/plugin/bitmap_source.h"
-#include "../common/plugin/manifest.h"
 #include <algorithm>
 #include <thread>
 
@@ -13,7 +12,7 @@ std::thread worker;
 std::shared_ptr<rp_job_impl> running;
 unsigned selection;
 guint timer;
-handler preview_types;
+std::vector<choice> previews;
 
 void fill_report (GtkTextBuffer *buffer, const rp_report_impl &report)
 {
@@ -168,11 +167,21 @@ void choose (inspection request, uint32_t kind)
 	request.locale = g_get_language_names ()[0];
 	request.locale.resize (std::min (request.locale.size (), request.locale.find_first_of (".@")));
 	std::replace (request.locale.begin (), request.locale.end (), '_', '-');
-	run_job ([kind, path = request.path] { return inspection_choices (kind, path); },
-		[request, device = kind == RP_DEVICE_TOOL, preview = kind == RP_VIEWER, epoch = selection] (std::vector<choice> choices)
+	run_job ([kind, path = request.path]
+	{
+		std::string error;
+		auto choices = inspection_choices (kind, path, &error);
+		return std::make_pair (std::move (choices), std::move (error));
+	}, [request, device = kind == RP_DEVICE_TOOL, preview = kind == RP_VIEWER, epoch = selection] (auto result)
 	{
 		if (epoch != selection || S.busy)
 			return;
+		auto &[choices, error] = result;
+		if (!error.empty ())
+		{
+			show_error (_("Preview failed"), error);
+			return;
+		}
 		if (choices.empty ())
 		{
 			show_error (preview ? _("Preview failed") : _("Inspection failed"), _("No compatible bundled plugin is available."));
@@ -193,11 +202,11 @@ void choose (inspection request, uint32_t kind)
 		}
 		for (auto &item : choices)
 		{
-			auto a = new action { window, request, item.name + " — " + request.path, epoch, preview };
+			auto a = new action { window, request, item.entry.name + " — " + request.path, epoch, preview };
 			a->request.handler = item.id;
 			if (device)
 				a->request.approval = item.id.substr (0, item.id.find ('/'));
-			auto button = gtk_button_new_with_label ((item.name + "\n" + item.id).c_str ());
+			auto button = gtk_button_new_with_label ((item.entry.name + "\n" + item.id).c_str ());
 			g_signal_connect_data (button, "clicked", G_CALLBACK (run_choice), a,
 				[] (gpointer p, GClosure *) { delete static_cast<action *> (p); }, G_CONNECT_DEFAULT);
 			gtk_box_append (GTK_BOX (box), button);
@@ -214,7 +223,7 @@ void inspect_file (const std::string &path)
 	choose (request, RP_INSPECTOR);
 }
 
-// Cache only extension hints for menu sensitivity. Read no document and
+// Cache manifest hints for menu sensitivity. Read no document and
 // load no code. Recheck the package and image ancestry on invocation.
 void discover_previews ()
 {
@@ -222,16 +231,15 @@ void discover_previews ()
 		return;
 	run_job ([] { return inspection_choices (RP_VIEWER); }, [] (std::vector<choice> choices)
 	{
-		preview_types.extensions.clear ();
-		for (auto &item : choices)
-			preview_types.extensions.insert (preview_types.extensions.end (), item.extensions.begin (), item.extensions.end ());
+		previews = std::move (choices);
 		update_actions ();
 	});
 }
 
 bool can_preview (const std::string &path)
 {
-	return !plugins::bitmap_device (path).empty () && preview_types.matches_name (path);
+	return !plugins::bitmap_device (path).empty () && std::any_of (previews.begin (), previews.end (),
+		[&] (const choice &item) { return !item.entry.signatures.empty () || item.entry.matches_name (path); });
 }
 
 void preview_file (const std::string &path)

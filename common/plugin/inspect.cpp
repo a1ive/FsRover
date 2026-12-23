@@ -469,11 +469,43 @@ catch (rp_status rc) { return failure (rc, job); }
 catch (const std::exception &e) { return e.what (); }
 catch (...) { return "Plugin failure"; }
 
-std::vector<choice> inspection_choices (uint32_t kind, const std::string &path)
+static bool read_preview_prefix (const std::string &path, size_t needed, std::string &prefix, std::string *error)
 {
-	std::vector<choice> choices;
+	auto failed = [&]
+	{
+		if (error)
+		{
+			auto message = rover_last_error ();
+			*error = message && *message ? message : "Cannot read preview signature";
+		}
+		return false;
+	};
+	std::unique_ptr<rover_file, decltype (&rover_file_close)> file (rover_file_open (path.c_str ()), rover_file_close);
+	if (!file)
+		return failed ();
+	prefix.resize (std::min<uint64_t> (needed, rover_file_size (file.get ())));
+	size_t used = 0;
+	while (used < prefix.size ())
+	{
+		auto n = rover_file_read (file.get (), prefix.data () + used, prefix.size () - used);
+		if (n < 0)
+			return failed ();
+		if (!n)
+			break;
+		used += size_t (n);
+	}
+	prefix.resize (used);
+	return true;
+}
+
+std::vector<choice> inspection_choices (uint32_t kind, const std::string &path, std::string *error)
+{
+	std::vector<choice> choices, pending;
+	if (error)
+		error->clear ();
 	if ((kind == RP_DEVICE_TOOL && !devices_allowed ()) || (kind == RP_VIEWER && !path.empty () && !bitmap_image (path)))
 		return choices;
+	size_t needed = 0;
 	for (auto &b : bundled)
 	{
 		if (!b.folder)
@@ -485,14 +517,33 @@ std::vector<choice> inspection_choices (uint32_t kind, const std::string &path)
 				continue;
 			for (auto &h : package.info.handlers)
 			{
+				if (h.kind != kind)
+					continue;
 				auto id = package.info.id + "/" + h.id;
-				if (h.kind == kind && (kind == RP_INSPECTOR || (kind == RP_DEVICE_TOOL && direct (id))
-					|| (kind == RP_VIEWER && (path.empty () || h.matches_name (path)))))
-					choices.push_back ({ h.name, id, h.extensions });
+				if (kind == RP_INSPECTOR || (kind == RP_DEVICE_TOOL && direct (id))
+					|| (kind == RP_VIEWER && (path.empty () || h.matches_name (path))))
+					choices.push_back ({ std::move (id), std::move (h) });
+				else if (kind == RP_VIEWER && !h.signatures.empty ())
+				{
+					for (auto &sig : h.signatures)
+						needed = std::max (needed, sig.offset + sig.bytes.size ());
+					pending.push_back ({ std::move (id), std::move (h) });
+				}
 			}
 		}
 		catch (const std::exception &) {} // optional package absent or invalid
 	}
+	if (pending.empty ())
+		return choices;
+
+	// Share one prefix across unmatched viewers. The manifest caps the end
+	// of every signature at 64 KiB. The parser checks the chosen file again.
+	std::string prefix;
+	if (!read_preview_prefix (path, needed, prefix, error))
+		return {};
+	for (auto &item : pending)
+		if (item.entry.matches_prefix (prefix))
+			choices.push_back (std::move (item));
 	return choices;
 }
 #endif

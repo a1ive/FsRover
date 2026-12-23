@@ -29,16 +29,23 @@ def main():
     inner = io.BytesIO()
     with tarfile.open(fileobj=inner, mode="w") as archive:
         add(archive, "sample.ttf", data)
+        add(archive, "renamed.bin", data)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)
         with tarfile.open(path / "fonts.tar", "w") as archive:
             add(archive, "sample.ttf", data)
+            add(archive, "no_extension", data)
+            add(archive, "other.bin", b"not a font")
+            add(archive, "short", data[:3])
             add(archive, "inner.tar", inner.getvalue())
             add(archive, "bad.otf", b"OTTO" + bytes(100))
             add(archive, "many.ttc", b"ttcf" + bytes(7) + b"A")
         (path / "cases.txt").write_text(
             f"sample (img0)/sample.ttf {count} 1\n"
             f"nested (loop0)/sample.ttf {count} 1\n"
+            f"bare (img0)/no_extension {count} 1\n"
+            f"renamed (loop0)/renamed.bin {count} 1\n"
+            "other (img0)/other.bin -3 0\nshort (img0)/short -3 0\n"
             "bad (img0)/bad.otf -10 0\nmany (img0)/many.ttc -8 0\n"
             "absent (loop999)/sample.ttf -7 0\n", encoding="ascii")
         subprocess.run([sys.argv[1], path / "fonts.tar", path / "cases.txt"], check=True)

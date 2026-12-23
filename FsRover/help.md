@@ -1828,9 +1828,12 @@ Right-click a TTF, OTF, TTC or OTC file in an image or archive.
 
 - On Windows, enable **Font** under **Settings → Plugins** for this session.
   Choose **Open with → Font Viewer** and confirm the preview.
-- On Linux x64, choose **Preview… → Font Viewer** in GtkRover. Selecting
-  the bundled plugin authorizes this preview. Close the preview before
-  detaching its image. The menu requires a build with the Font plugin.
+- On Linux x64, choose **Preview… → Font Viewer** in GtkRover. If the file
+  has a different extension or none, choosing **Preview…** checks its first
+  four bytes for a supported font signature. The menu can therefore be
+  enabled for other files too. Selecting the bundled plugin authorizes this
+  preview. Close the preview before detaching its image. The menu requires
+  a build with the Font plugin.
 
 You can also open files in nested images backed by
 an image file. Physical and decrypted devices are excluded. This viewer

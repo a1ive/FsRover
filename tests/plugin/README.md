@@ -149,14 +149,21 @@ cmake --install build/linux --prefix "$PWD/build/p85/stage/usr"
 The headless test reads DejaVu Sans's maxp table, creates nested TARs,
 and exercises the GTK backend FIFO, package verification, restricted
 parser, whole pages and tiles at 72 and 117 DPI, row padding, malformed
-files, cancellation and device lifetime. Missing DejaVu Sans skips this
-test. For a local comparison with the Windows samples above, run
+files, cancellation and device lifetime. It compares the first page of an
+extensionless font and a renamed nested member with the original TTF.
+An unrelated binary and a truncated signature must yield no candidate.
+A missing file must report a read error when signature matching is needed.
+Missing DejaVu Sans skips this test. For a local comparison with the
+Windows samples above, run
 `build/linux/font_check build/p8/fonts.tar build/p8/cases.txt build/p85`
 and compare each emitted BGRA file to its namesake in `build/p8`.
 
 Separately launch the installed GtkRover with the archive. Right-click
 a font, select **Preview… → Font Viewer** and repeat the navigation and
-failure checks above. Verify the first specimen, a grid and the last page.
+failure checks above. Repeat with no extension and with a different suffix.
+Check that an unrelated binary yields no matching viewer and that no
+parser starts before selecting the viewer. Verify the first specimen,
+a grid and the last page.
 In a private display read the Ctrl+C clipboard PNG and compare it with
 the full visible page. Also try a clipped page, a nested archive, closing
 the main window while rendering, and `--no-plugins`. Check the AppImage's

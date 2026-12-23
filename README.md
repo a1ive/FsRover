@@ -134,8 +134,10 @@ On Linux x64, GtkRover builds the same plugin when the FreeType submodule
 is present at first configuration. Use `-DROVER_BUNDLE_FONT=ON` to require
 it or `OFF` to omit it. CLI-only builds need no FreeType checkout.
 Right-click a TTF, OTF, TTC or OTC file in an image or nested archive and
-choose **Preview… → Font Viewer**. Selecting the plugin authorizes one
-session. Use `--no-plugins` to disable preview. See the [controls](FsRover/help.md#font-viewer).
+choose **Preview… → Font Viewer**. For a renamed font or a file without an
+extension, GtkRover checks the file signature when you choose **Preview…**.
+Selecting the plugin authorizes one session. Use `--no-plugins` to disable
+preview. See the [controls](FsRover/help.md#font-viewer).
 
 ## Experimental SMART diagnostics
 

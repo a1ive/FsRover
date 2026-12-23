@@ -1024,7 +1024,7 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 #### P8.5　GtkRover 分页位图窗口
 
 - Linux x64 的 [CMake 构建](common/plugin/build.cmake)在首次配置时检测 GTK 和 FreeType 子模块，同时具备时默认生成 `plugins/font/{plugin.json,font.so}`。可用 `ROVER_BUNDLE_FONT=ON/OFF` 显式选择。CI 要求启用。仅构建 LinuxRover 时无需 FreeType，也没有 CLI 预览命令。
-- [文件菜单](GtkRover/inspect.cpp)只缓存随包清单中的扩展名。右键单个文件选“预览…”，再选择 Font Viewer 授权本次会话。`--no-plugins` 禁用入口。选择时及打开前在 GRUB 属主线程[核对镜像来源](common/plugin/bitmap_source.h)，与 Windows 共用最多 16 层的 loopback 限制。镜像使用期间沿用设备引用计数保护。
+- [文件菜单](GtkRover/inspect.cpp)按随包清单缓存扩展名和签名提示，右键时不读取文件。选择“预览…”后，按扩展名命中的查看器优先列出，其他声明了签名的查看器在后端共用一次文件前缀读取。只读取签名所需范围，最多 64 KiB，当前字体清单需 4 字节。读取失败和无匹配分别提示。选择 Font Viewer 后才启动隔离解析器，重新检查输入并打开本次会话。`--no-plugins` 禁用入口。选择时及打开前在 GRUB 属主线程[核对镜像来源](common/plugin/bitmap_source.h)，与 Windows 共用最多 16 层的 loopback 限制。镜像使用期间沿用设备引用计数保护。
 - [会话](common/plugin/inspect.cpp)核对清单和模块摘要，将密封的模块交给 P7 子进程。每个窗口由单独的工作线程串行驱动，读流通过 [GTK 后端](GtkRover/backend.cpp)的普通队列执行。关窗后取消并关闭流，应用退出时先等待会话结束再停后端。无 SDK 或 IPC 格式变更。
 - [窗口](GtkRover/bitmapview.cpp)按 GTK 缩放系数和页面尺寸计算 DPI，按需请求可见的 512 × 512 像素块，使用 Cairo 显示。每个会话同时最多请求一块，翻页和变更 DPI 时丢弃过期结果。支持页码、前后页、Home、End、适应页面或宽度、原始大小、拖动、滚轮和 Ctrl+滚轮。Ctrl+C 按当前 DPI 重新拼接完整页面，最多 32 MiB，完成后再写入 GDK 剪贴板。
 - [验证步骤](tests/plugin/README.md#p85-gtkrover)包含无需桌面的 CTest、Windows 与 Linux 像素对比和实际窗口检查。本地在 WSL2 Linux x64 的 X11 虚拟显示器上验证，未覆盖原生 Wayland。P8.6 的字体格式、塑形和交互扩展另行评估。

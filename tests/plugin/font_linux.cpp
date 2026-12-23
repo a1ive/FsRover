@@ -48,10 +48,12 @@ int main (int argc, char **argv)
 	{
 		CHECK (!rover_posixfile_add ("img0", argv[1], 0));
 		CHECK (!rover_loopback_add ("loop0", "(img0)/inner.tar", 0));
-		auto choices = inspection_choices (RP_VIEWER, "(loop0)/sample.TTF");
-		CHECK (choices.size () == 1 && choices.front ().id == request.handler);
-		CHECK (inspection_choices (RP_VIEWER, "(img0)/other.bin").empty ());
-		CHECK (inspection_choices (RP_VIEWER, "(hd0)/test.ttf").empty ());
+		std::string error;
+		// A name hit needs no file read. Only a signature lookup opens the file.
+		auto choices = inspection_choices (RP_VIEWER, "(loop0)/missing.TTF", &error);
+		CHECK (error.empty () && choices.size () == 1 && choices.front ().id == request.handler);
+		CHECK (inspection_choices (RP_VIEWER, "(img0)/missing.bin", &error).empty () && !error.empty ());
+		CHECK (inspection_choices (RP_VIEWER, "(hd0)/test.bin", &error).empty () && error.empty ());
 		CHECK (inspection_choices (RP_VIEWER, "(crypto0)/test.ttf").empty ());
 	});
 
@@ -62,6 +64,17 @@ int main (int argc, char **argv)
 	std::vector<uint8_t> first;
 	while (cases >> name >> request.path >> expected >> faces)
 	{
+		if (name == "bare" || name == "renamed" || name == "short" || name == "other")
+			backend::call ([&]
+			{
+				std::string detail;
+				auto choices = inspection_choices (RP_VIEWER, request.path, &detail);
+				CHECK (detail.empty ());
+				if (expected > 0)
+					CHECK (choices.size () == 1 && choices.front ().id == request.handler);
+				else
+					CHECK (choices.empty ());
+			});
 		rp_job_impl job;
 		bool opened = false;
 		auto error = run_bitmap (request, job, [&] (parser_session &doc)
@@ -82,7 +95,7 @@ int main (int argc, char **argv)
 					CHECK (paint (doc, &job, index, 117, 2048) == paint (doc, &job, index, 117, 512));
 				if (first.empty ())
 					first = whole;
-				if (name == "nested" && !index)
+				if ((name == "nested" || name == "bare" || name == "renamed") && !index)
 					CHECK (whole == first);
 				if (argc == 4)
 				{

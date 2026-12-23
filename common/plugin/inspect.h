@@ -3,6 +3,9 @@
 #include "borrow.h"
 #include "report.h"
 #include <functional>
+#ifndef _WIN32
+#include "manifest.h"
+#endif
 
 namespace plugins
 {
@@ -31,10 +34,12 @@ inspection_result run_inspection (const inspection &request, rp_job_impl &job);
 #ifndef _WIN32
 struct choice
 {
-	std::string name, id;
-	std::vector<std::string> extensions;
+	std::string id;
+	handler entry;
 };
-std::vector<choice> inspection_choices (uint32_t kind, const std::string &path = {});
+// Empty path discovers metadata only. A selected viewer path may require a
+// bounded signature read and must be resolved on the GRUB owner thread.
+std::vector<choice> inspection_choices (uint32_t kind, const std::string &path = {}, std::string *error = nullptr);
 
 class parser_session;
 // Drive one isolated viewer on the calling worker. The callback must finish
