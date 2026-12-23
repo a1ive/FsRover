@@ -1949,7 +1949,8 @@ status bar. Changing the selection discards pending results. Start with
 
 CliRover and LinuxRover accept `--inspect org.fsrover.entropy/file '(img0)/file'`
 after the image options. Other file handlers are `org.fsrover.pe/image`,
-`org.fsrover.pe/directories` and `org.fsrover.exif/metadata`. Add `--json` for
+`org.fsrover.pe/directories`, `org.fsrover.exif/metadata`, `org.fsrover.cert/x509`,
+`org.fsrover.cert/pkcs7` and `org.fsrover.cert/authenticode`. Add `--json` for
 typed records. Failures return a nonzero exit code and diagnostics on stderr.
 Use a shell that passes the path as one argument.
 
@@ -1982,6 +1983,25 @@ The certificate address is a file offset. Other addresses are relative
 virtual addresses (RVAs). A warning marks an invalid directory address or
 a non-printable section name. The plugin reads metadata without executing
 the file or following directory addresses.
+
+**Certificate Inspector** ships in `plugins\cert`. Enable it in step 2 and
+choose an entry under **Inspect**.
+
+- **X.509 Certificates** reads one DER certificate or multiple PEM certificate
+  blocks. Select a certificate to see its subject, issuer, serial number and UTC
+  dates. Other groups show public key details, extensions and fingerprints.
+  PEM links locate the original text. Other PEM blocks, including keys, are skipped.
+- **PKCS#7 and CMS** shows SignedData certificates, signer identifiers and
+  timestamps in binary or PEM containers, including detached signatures.
+- **PE Authenticode** reads embedded signatures from executable files, drivers
+  and EFI applications. It lists nested signatures and timestamp tokens separately.
+  A missing embedded table leaves catalog signing unknown.
+
+The report compares dates to the host clock. Issuer matches are suggestions.
+Signature values, claimed digests and timestamps are unverified. The inspector
+does not use system roots, contact certificate services, import keys or open
+PFX files. Files and PE certificate tables are limited to 16 MiB, individual
+certificates to 1 MiB. The PE limit applies only to the table.
 
 **EXIF Inspector** ships in `plugins\exif`. Enable it in step 2 and choose
 **Inspect → EXIF Inspector**. It reads JPEG APP1, classic TIFF, PNG eXIf and
@@ -2039,7 +2059,7 @@ and retry. If Windows cannot create the restricted process, the operation
 fails. No plugin is needed for the built-in viewers.
 
 **Running as administrator** still requires you to enable each plugin for
-the session. Eligible packages are the bundled Entropy, PE and EXIF
+the session. Eligible packages are the bundled Entropy, PE, EXIF and Certificate
 Inspectors, EPUB Viewer, Font Viewer, SMART and, on x64, PDF Viewer. SMART also
 requires a separate approval for direct disk access.
 FsRover checks the SHA-256 hashes of `plugin.json` and the DLL against

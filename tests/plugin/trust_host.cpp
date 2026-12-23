@@ -106,6 +106,7 @@ int wmain (int argc, wchar_t **argv)
 	std::wstring base = std::wstring (argv[1]) + L"\\";
 	check_rejected (base + L"foreign", "bundled plugin");
 	CHECK (!preview_allowed ());
+	check_rejected (base + L"changed-cert", "DLL SHA-256");
 	check_rejected (base + L"changed-font", "DLL SHA-256");
 	check_rejected (base + L"changed-pdf", "DLL SHA-256");
 	check_rejected (base + L"changed-epub", "manifest SHA-256");
@@ -140,7 +141,7 @@ int wmain (int argc, wchar_t **argv)
 	auto archive = narrow (base + L"sample.tar");
 	CHECK (backend_call ([&] { CHECK (!rover_winfile_add ("img0", archive.c_str (), 0)); }));
 	auto list = discover (base + L"plugins");
-	CHECK (list.size () == 6);
+	CHECK (list.size () == 7);
 	unsigned count = 0, viewers = 0;
 	for (auto &p : list)
 	{
@@ -166,6 +167,9 @@ int wmain (int argc, wchar_t **argv)
 			}
 			rp_job_impl job;
 			auto path = p.info.module == "exif.dll" ? "(img0)/test.tif" : "(img0)/test.exe";
+			if (p.info.module == "cert.dll")
+				path = h.id == "x509" ? "(img0)/test.cer" :
+					h.id == "pkcs7" ? "(img0)/test.p7b" : "(img0)/test.sys";
 			auto r = inspect (p, h, &job, path, generation ()).get ();
 			if (r.status)
 				fprintf (stderr, "%d %s %s\n", r.status, r.diagnostic.c_str (), job.error.c_str ());
@@ -174,7 +178,7 @@ int wmain (int argc, wchar_t **argv)
 			++count;
 		}
 	}
-	CHECK (count == 4 && viewers == 3);
+	CHECK (count == 7 && viewers == 3);
 	list.clear ();
 	CHECK (backend_call ([] { CHECK (!rover_winfile_del ("img0")); }));
 	CHECK (backend_stop ());

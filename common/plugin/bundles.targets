@@ -10,6 +10,12 @@
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <BundledPlugin>entropy</BundledPlugin>
     </ProjectReference>
+    <ProjectReference Include="..\plugins\cert\cert.vcxproj">
+      <Project>{36F3EC55-B4A2-4062-9E1A-66077E8E8E53}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <BundledPlugin>cert</BundledPlugin>
+    </ProjectReference>
     <ProjectReference Include="..\plugins\pe\pe.vcxproj">
       <Project>{768C60F5-07CF-4437-89D5-8E63FB2D8DE4}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "report.h"
 #include <charconv>
+#include <chrono>
+#include <cstdio>
 #include <cmath>
 #include <cstring>
 
@@ -29,6 +31,20 @@ std::string display (const cell &v)
 		return hex;
 	}
 	case RP_TIME:
+	{
+		using namespace std::chrono;
+		if (v.integer < -62135596800LL || v.integer > 253402300799LL)
+			return std::to_string (v.integer);
+		sys_seconds t { seconds { v.integer } };
+		auto date = floor<days> (t);
+		year_month_day d (date);
+		hh_mm_ss h (t - date);
+		char buf[32];
+		std::snprintf (buf, sizeof (buf), "%04d-%02u-%02u %02d:%02d:%02d UTC",
+			int (d.year ()), unsigned (d.month ()), unsigned (d.day ()),
+			int (h.hours ().count ()), int (h.minutes ().count ()), int (h.seconds ().count ()));
+		return buf;
+	}
 	case RP_I64:
 		return std::to_string (v.integer);
 	case RP_F64:
@@ -275,6 +291,8 @@ std::string rp_report_impl::json () const
 			if (v.type == RP_RANGE)
 				out += "{\"offset\":\"" + std::to_string (v.number)
 					+ "\",\"length\":\"" + std::to_string (v.length) + "\"}";
+			else if (v.type == RP_TIME)
+				quote (out, std::to_string (v.integer));
 			else if (v.type == RP_F64)
 				out += plugins::display (v);
 			else

@@ -17,12 +17,13 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
 - Open nested and compressed disk images as virtual disks.
 - Inspect files with built-in properties, hashes, text, image, hex, and storage-map views.
 - Run trusted Inspector DLLs in the Windows GUI with the [experimental plugin SDK](sdk/rover_plugin.h).
-  Enable [Entropy Inspector](plugins/entropy/entropy.c), [PE Inspector](plugins/pe/pe.c)
-  or [EXIF Inspector](plugins/exif/exif.c) for this session by checking its box
+  Enable [Entropy Inspector](plugins/entropy/entropy.c), [PE Inspector](plugins/pe/pe.c),
+  [EXIF Inspector](plugins/exif/exif.c) or [Certificate Inspector](plugins/cert/) for this session by checking its box
   under **Settings → Plugins**.
   Choose **Inspect** from a file’s context menu or properties to measure Shannon
   entropy, examine PE headers, sections and data directories, or read photo
-  metadata in JPEG, TIFF, PNG and WebP. Copy rows, export JSON or follow a
+  metadata in JPEG, TIFF, PNG and WebP. Inspect X.509 certificates, PKCS#7/CMS
+  containers and PE embedded signatures offline. Copy rows, export JSON or follow a
   file range to the hex viewer. When running as administrator, only bundled
   Inspectors, Web Viewers, Font Viewer and SMART are eligible. Their manifests and DLLs must match the
   SHA-256 hashes built into `FsRover.exe`. Start with `--no-plugins` to skip discovery.
@@ -95,7 +96,10 @@ LinuxRover -f archive.tar -p '(img0)/disk.iso' --inspect org.fsrover.entropy/fil
 ```
 
 Use `org.fsrover.pe/directories` for PE data directories or
-`org.fsrover.exif/metadata` for EXIF. Each invocation selects one handler.
+`org.fsrover.exif/metadata` for EXIF. Certificate handlers are `org.fsrover.cert/x509`,
+`org.fsrover.cert/pkcs7` and `org.fsrover.cert/authenticode`. They show metadata
+without verifying signatures, consulting trust stores or fetching revocation data.
+Each invocation selects one handler.
 The default report is text. With `--json`, success writes one object containing
 ordered `records`. Integer values, offsets and lengths are decimal strings.
 Offsets start at byte zero of the logical file. Failure returns nonzero and

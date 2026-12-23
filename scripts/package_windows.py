@@ -29,7 +29,7 @@ def machine(data):
 
 def layout(arch, admin, smart, cdi):
     files = ["FsRover.exe", "CliRover.exe", "LICENSE", "THIRD_PARTY_NOTICES.txt"]
-    plugins = ["entropy", "pe", "exif", "epub", "font"]
+    plugins = ["entropy", "pe", "exif", "cert", "epub", "font"]
     files.extend(["licenses/freetype/LICENSE.TXT", "licenses/freetype/GPLv2.TXT"])
     if arch == "x64":
         plugins.append("pdf")

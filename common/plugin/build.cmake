@@ -3,10 +3,15 @@
 option(ROVER_BUNDLE_SMART "Build the Linux x64 SMART DeviceTool (requires submodule)" OFF)
 option(ROVER_BUNDLE_FLASHID "Build the Linux x64 SSD Flash ID DeviceTool" OFF)
 set(ROVER_PLUGIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/plugins")
+find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 set(packages)
 set(modules)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
-	set(file_plugins entropy pe exif)
+	set(file_plugins entropy pe exif cert)
+	add_library(cert MODULE plugins/cert/cert.cpp plugins/cert/x509.cpp
+		plugins/cert/signed.cpp plugins/cert/openssl.cpp)
+	target_link_libraries(cert PRIVATE OpenSSL::Crypto)
+	set_target_properties(cert PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
 	if(TARGET GtkRover)
 		set(ft plugins/font/third_party/freetype)
 		set(font_default OFF)
@@ -83,7 +88,6 @@ add_custom_command(OUTPUT "${hashes}"
 	COMMAND "${CMAKE_COMMAND}" "-Dpackages=${packages}" "-Droot=${ROVER_PLUGIN_DIR}"
 		"-Doutput=${hashes}" -P "${CMAKE_CURRENT_LIST_DIR}/hash.cmake"
 	DEPENDS ${modules} ${inputs} "${CMAKE_CURRENT_LIST_DIR}/hash.cmake" VERBATIM)
-find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 add_library(rover-plugins STATIC common/plugin/inspect.cpp common/plugin/linux_block.cpp
 	common/plugin/isolation.cpp common/plugin/parser.cpp
 	common/plugin/manifest.cpp common/plugin/report.cpp "${hashes}")

@@ -10,6 +10,7 @@ import tarfile
 import tempfile
 import zipfile
 
+from cert import fixtures as certificate_fixtures
 from run import BUILD, ROOT, compile_host
 
 OUT = ROOT / "build/plugin-trust"
@@ -18,7 +19,7 @@ OUT.mkdir(exist_ok=True)
 
 def fixtures(base):
     exe = (BUILD / "FsRover.exe").read_bytes()
-    for name in ("entropy", "pe", "exif", "pdf", "epub", "font"):
+    for name in ("entropy", "pe", "exif", "cert", "pdf", "epub", "font"):
         package = base / "plugins" / name
         package.mkdir(parents=True)
         for file in (name + ".dll", "plugin.json"):
@@ -32,7 +33,7 @@ def fixtures(base):
         with (base / file).open("ab") as out:
             out.write(b" ")
     shutil.copyfile(base / "plugins/entropy/entropy.dll", base / "extra/entropy/private.dll")
-    for name, file in (("font", "font.dll"), ("pdf", "pdf.dll"), ("epub", "plugin.json")):
+    for name, file in (("cert", "cert.dll"), ("font", "font.dll"), ("pdf", "pdf.dll"), ("epub", "plugin.json")):
         package = base / ("changed-" + name) / name
         shutil.copytree(base / "plugins" / name, package)
         with (package / file).open("ab") as out:
@@ -52,7 +53,9 @@ def fixtures(base):
         archive.add(BUILD / "CliRover.exe", arcname="test.exe")
         archive.add(Path(os.environ["WINDIR"]) / "Fonts/arial.ttf", arcname="arial.ttf")
         data = struct.pack("<2sHIHHHIII", b"II", 42, 8, 1, 0x112, 3, 1, 6, 0)
-        for name, content in (("test.tif", data), ("test.pdf", b"%PDF-1.7\n"), ("test.epub", book.getvalue())):
+        driver, signed, leaf, _ = certificate_fixtures()
+        for name, content in (("test.sys", driver), ("test.p7b", signed), ("test.cer", leaf),
+                              ("test.tif", data), ("test.pdf", b"%PDF-1.7\n"), ("test.epub", book.getvalue())):
             entry = tarfile.TarInfo(name)
             entry.size = len(content)
             archive.addfile(entry, io.BytesIO(content))

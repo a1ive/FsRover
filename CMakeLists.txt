@@ -295,6 +295,10 @@ if(BUILD_TESTING)
 		target_link_libraries(parser_check PRIVATE rover-plugins pthread)
 		add_test(NAME plugin-isolation COMMAND parser_check $<TARGET_FILE:parser_fixture>)
 		set_tests_properties(plugin-isolation PROPERTIES TIMEOUT 60)
+		add_test(NAME plugin-cert
+			COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/cert.py"
+				$<TARGET_FILE:LinuxRover>)
+		set_tests_properties(plugin-cert PROPERTIES TIMEOUT 90)
 		add_test(NAME plugin-inspection
 			COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/inspect_cli.py"
 				$<TARGET_FILE:LinuxRover>)

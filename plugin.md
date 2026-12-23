@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux x64 产品与独立设备宿主支持 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。[P5.6](tests/plugin/flashid/README.md) 已接入独立诊断包、同盘互斥和标准 Identify，尚无确认内嵌布局的实盘型号。[P6](common/plugin/inspect.cpp) 已接入两个 CLI 和 GTK 结构化报告，设备跨系统实盘对照待补。[P7](common/plugin/isolation.cpp) 已为文件 Inspector 和 Web Viewer 引入受限子进程。[P8.0～P8.5](plugins/font/README.md) 已接入 Windows 和 Linux x64 GtkRover 分页位图窗口和字体预览，ABI 仍为实验性。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux x64 产品与独立设备宿主支持 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。[P5.6](tests/plugin/flashid/README.md) 已接入独立诊断包、同盘互斥和标准 Identify，尚无确认内嵌布局的实盘型号。[P6](common/plugin/inspect.cpp) 已接入两个 CLI 和 GTK 结构化报告，设备跨系统实盘对照待补。[P7](common/plugin/isolation.cpp) 已为文件 Inspector 和 Web Viewer 引入受限子进程。[P8.0～P8.5](plugins/font/README.md) 已接入 Windows 和 Linux x64 GtkRover 分页位图窗口和字体预览，ABI 仍为实验性。[P9.0～P9.3](plugins/cert/) 已提供离线证书、签名容器和 PE 内嵌签名检查。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -1027,6 +1027,25 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 - [会话](common/plugin/inspect.cpp)核对清单和模块摘要，将密封的模块交给 P7 子进程。每个窗口由单独的工作线程串行驱动，读流通过 [GTK 后端](GtkRover/backend.cpp)的普通队列执行。关窗后取消并关闭流，应用退出时先等待会话结束再停后端。无 SDK 或 IPC 格式变更。
 - [窗口](GtkRover/bitmapview.cpp)按 GTK 缩放系数和页面尺寸计算 DPI，按需请求可见的 512 × 512 像素块，使用 Cairo 显示。每个会话同时最多请求一块，翻页和变更 DPI 时丢弃过期结果。支持页码、前后页、Home、End、适应页面或宽度、原始大小、拖动、滚轮和 Ctrl+滚轮。Ctrl+C 按当前 DPI 重新拼接完整页面，最多 32 MiB，完成后再写入 GDK 剪贴板。
 - [验证步骤](tests/plugin/README.md#p85-gtkrover)包含无需桌面的 CTest、Windows 与 Linux 像素对比和实际窗口检查。本地在 WSL2 Linux x64 的 X11 虚拟显示器上验证，未覆盖原生 Wayland。P8.6 的字体格式、塑形和交互扩展另行评估。
+
+### P9　Certificate Inspector
+
+在 Windows 的“设置 → 插件”中按会话启用 `org.fsrover.cert`，或在 GtkRover 的“检查”中选择处理器。例如在 CLI 中执行：
+
+```sh
+CliRover -f sample.tar --inspect org.fsrover.cert/x509 '(img0)/leaf.der' --json
+LinuxRover -f sample.tar --inspect org.fsrover.cert/pkcs7 '(img0)/signed.p7b'
+CliRover -f sample.tar --inspect org.fsrover.cert/authenticode '(img0)/x64.sys'
+```
+
+- **P9.0 平台解码与隔离**　[插件入口](plugins/cert/cert.cpp)使用 ABI 1.0 的 Inspector、Stream 与 Report，按 P7 在受限子进程中执行。Windows 使用 [Crypt32 和 BCrypt](plugins/cert/wincrypt.cpp)，Linux x64 使用已有的 [OpenSSL 3 libcrypto](plugins/cert/openssl.cpp)。先按 PKCS#7 解码以兼容传统 Authenticode，再尝试 CMS。平台库校验对象能否解码，[共享代码](plugins/cert/cert.h)按有界长度遍历原始编码，统一字段与文件范围。未扩展 SDK、IPC、权限或系统依赖搜索范围。
+- **P9.1 X.509**　`x509` 读取单张 DER 或一个及以上 PEM `CERTIFICATE` 块。按编码顺序保留名称属性、序列号、有效期、公钥与签名信息，计算原始证书 DER 的 SHA-256 和 SHA-1 指纹。[扩展](plugins/cert/x509.cpp)支持基本约束、KU、EKU、SAN、SKI、AKI、CRL 分发点和 AIA。未知扩展保留 OID、关键标志与前 256 字节，未知关键扩展给出警告。时间在界面及文本中显示 UTC，在 JSON 中保留 Unix 秒的十进制字符串。DER 可跳转到证书、公钥、签名和扩展。PEM 只定位原文块，跳过私钥等其他块，不输出其内容。
+- **P9.2 PKCS#7 / CMS**　`pkcs7` 支持二进制和 PEM `PKCS7` / `CMS` 中的 [SignedData](plugins/cert/signed.cpp)，包括仅带证书的集合、分离签名与 CAT 中的签名信息。分组展示嵌入证书、SignerInfo、声明的签名时间、传统副签和时间戳令牌。不把证书集合顺序当作证书链。签名者按编码完全匹配的签发者和序列号或 SKI 定位，缺失和歧义单列。候选签发者关系仅按名称及可用的密钥标识推断。
+- **P9.3 PE 内嵌签名**　`authenticode` 与原有 PE 插件[共享 PE32 / PE32+ 头解析](plugins/common/pe_image.h)。Security Directory 使用文件偏移。验证证书表边界、与节数据的重叠、记录长度和 8 字节对齐，支持多条 WIN_CERTIFICATE、嵌套签名、声明的文件摘要及时间戳。未知版本或类型仅报告记录及警告。无内嵌表时不判断是否另有目录签名。除探测前缀外，只读取必要的头、节表及证书表。
+
+**边界**　仅查看元数据。有效期以宿主时钟比较，不验证文件摘要、签名、时间戳或信任链。不使用系统根证书，不执行 OCSP 或 CRL 联网查询。证书中的地址只作文本显示。仅支持确定长度编码，不展开流式不定长 BER、PFX/P12、CSR 或独立 CRL。单个输入或 PE 证书表最多 16 MiB，单张证书最多 1 MiB，每次最多 256 张证书、256 个签名消息、256 个签名者、32 条 PE 记录，嵌套最多 4 层，每张证书最多 256 个扩展。仍受 P3 报告和 P7 会话限制。解析失败、取消、来源移除或超限时丢弃本次报告。
+
+[验证步骤](tests/plugin/README.md#p90p93-certificate-inspector)使用仓库三种架构的 Dokan 驱动及独立生成的证书，核对真实 CLI、隔离进程、错误路径与 HEX 范围。
 
 ## 8. 发布与 ABI 冻结条件
 

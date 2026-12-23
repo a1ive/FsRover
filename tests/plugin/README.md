@@ -1,5 +1,47 @@
 # Plugin tests
 
+## P9.0–P9.3 Certificate Inspector
+
+After building Release, exercise the deployed executables in an ordinary shell.
+The built-in Python test uses only the standard library and the three checked-in
+Dokan drivers. The Linux CTest name is `plugin-cert`.
+
+```sh
+python tests/plugin/cert.py build/x64/CliRover.exe --out build/p9/win
+python3 tests/plugin/cert.py build/linux/LinuxRover --out build/p9/linux
+cmp build/p9/win/reports.json build/p9/linux/reports.json
+```
+
+The pinned x64 driver offsets identify a certificate independently of the
+inspector. Update them and the expected timestamps and fingerprints together
+when replacing that driver. The TAR includes malformed and oversized inputs,
+multiple PE records and mixed PEM blocks. Verify failures produce no JSON.
+For independent EC/RSA fixtures install Python cryptography 43 or newer in
+the test environment. Use the same generated archive on both platforms.
+
+```sh
+python tests/plugin/cert_generated.py build/x64/CliRover.exe build/p9/generated.tar
+python3 tests/plugin/cert_generated.py build/linux/LinuxRover build/p9/generated.tar
+cmp build/p9/generated.CliRover.json build/p9/generated.LinuxRover.json
+```
+
+In an x64 VS developer PowerShell, after the first test above, inject short
+reads, cancellation, source removal, I/O and report failures into the DLL.
+Run the package pinning simulation and the original PE regression as well.
+
+```powershell
+python -c "import sys; sys.path.insert(0,'tests/plugin'); import run; run.compile_host('cert_host',run.ROOT/'build/p9')"
+build/p9/cert_host.exe (Resolve-Path build/x64/plugins/cert) (Resolve-Path build/p9/win/leaf.der)
+python tests/plugin/trust.py
+python tests/plugin/pe.py
+```
+
+In FsRover open `build/p9/win/cert.tar`, enable Certificate Inspector, and
+inspect `leaf.der` as X.509. Check the validity dates in UTC. Double-click
+the Subject Alternative Name extension range. The HEX viewer should highlight
+71 bytes starting at 753. Inspect `x64.sys` with PE Authenticode and compare
+the primary and timestamp signer groups with the CLI output.
+
 ## P8 Font Viewer
 
 Build the Windows Release solution with the [pinned FreeType checkout](../../plugins/font/README.md).
@@ -185,12 +227,12 @@ The test-only DLL receives its test case in the locale field. Do not ship it.
 ## Bundled plugins and elevation
 
 Run `python tests/plugin/trust.py` from the same non-elevated developer
-prompt. It checks the twelve packaged digests in the Release executable, creates
+prompt. It checks the fourteen packaged digests in the Release executable, creates
 isolated fixtures under `build/plugin-trust/` and builds two probes. The
 simulation compiles the loader with a test token query. It exercises token
 failure, changed manifest and DLL bytes, a renamed package, changes between
 discovery and approval, directory and DLL pinning, and an extra DLL before
-discovery or first use. All four Inspector handlers must produce reports.
+discovery or first use. All seven Inspector handlers must produce reports.
 The Font Viewer rejects a modified DLL and opens a local test font in a child process.
 Both Web Viewers must reject a token query failure or changed token policy,
 then open their respective fixtures and resolve the entry resource. The PDF
@@ -445,7 +487,7 @@ isolated GUI copy under `build/p42/gui`. The release contains no test provider.
    `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` to a nonexistent path for one child
    process. Enable Web and verify the submenu is disabled.
 4. For each Windows release ZIP verify both executables, applicable libcdi,
-   the three Inspector packages, EPUB, the x64-only PDF package, LICENSE and
+   the four Inspector packages, EPUB, the x64-only PDF package, LICENSE and
    THIRD_PARTY_NOTICES.txt.
    Check PE machine types, manifests, normal and delay imports. Neither
    WebView2Loader.dll nor a Runtime should be required in the package.
