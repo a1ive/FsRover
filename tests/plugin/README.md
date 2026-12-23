@@ -219,7 +219,9 @@ The CLI regression checks text and typed JSON, a multi-block distribution,
 nested TIFF, bad and missing files, duplicate options, conflicting modes,
 unavailable handlers and unauthorized targets. It copies the executable to
 a temporary directory to test missing and changed packages. It never issues
-an authorized physical drive query.
+an authorized physical drive query. On Linux it also compares the PE and
+certificate manifests with their source templates. Only `target` and `module`
+may differ. Both PE handlers and Authenticode must retain the `.dll` extension.
 
 For cross-platform comparison, put a copy of UEFI-Shell-2.2-25H1-RELEASE.iso
 at `build/p6/shell.iso` (SHA-256

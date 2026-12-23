@@ -38,7 +38,19 @@ def run(cli, *args, success=True):
     return result.returncode
 
 
+def check_linux_manifests(cli):
+    # Explicit --inspect requests bypass extension matching.
+    for name in ("pe", "cert"):
+        template = Path(__file__).resolve().parents[2] / "plugins" / name / "plugin.json.in"
+        expected = json.loads(template.read_text(encoding="utf-8"))
+        expected.update(target="linux-x64", module=f"{name}.so")
+        manifest = cli.parent / "plugins" / name / "plugin.json"
+        assert json.loads(manifest.read_text(encoding="utf-8")) == expected, manifest
+
+
 def check(cli, work):
+    if cli.suffix != ".exe":
+        check_linux_manifests(cli)
     sample = work / "sample.tar"
     tiff = struct.pack("<2sHIHHHIII", b"II", 42, 8, 1, 0x112, 3, 1, 6, 0)
     sample.write_bytes(archive({"inner.tar": archive({"one.tif": tiff}),
