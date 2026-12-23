@@ -219,7 +219,7 @@ struct window
 		auto tw = unsigned (std::min (edge, w - tx)), th = unsigned (std::min (edge, h - ty));
 		rendering->region = { sizeof (rp_tile), RP_ABI_1_0, index, dpi, unsigned (tx), unsigned (ty),
 			tw, th, tw * 4, 0, nullptr };
-		rendering->data.resize (tw * th * 4);
+		rendering->data.resize (size_t (tw) * th * 4);
 		work = doc.render (rendering);
 	}
 

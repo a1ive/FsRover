@@ -28,7 +28,7 @@ struct block
 	{
 		if (!w)
 			return parser.page (job, index, count, page);
-		pixels.resize (w * h * 4);
+		pixels.resize (size_t (w) * h * 4);
 		rp_tile t { sizeof (t), RP_ABI_1_0, index, dpi, unsigned (x), unsigned (y),
 			unsigned (w), unsigned (h), unsigned (w * 4), pixels.size (), pixels.data () };
 		return parser.render (job, t);
