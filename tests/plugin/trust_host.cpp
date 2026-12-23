@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "../../common/plugin/isolation.h"
 #include "backend.h"
 #include "pluginhost.h"
 #include "webview.h"
@@ -89,6 +90,8 @@ static void check_viewer (package &p, const handler &h)
 
 int wmain (int argc, wchar_t **argv)
 {
+	if (argc == 2 && !wcscmp (argv[1], L"--rover-parser"))
+		return plugins::parser_main ();
 	CHECK (argc == 2);
 #ifndef TEST_TOKEN
 	HANDLE token;

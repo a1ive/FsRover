@@ -25,6 +25,7 @@
  * share mainwnd.h.
  */
 
+#include "../common/plugin/isolation.h"
 #include <windows.h>
 #include <commctrl.h>
 #include <shellapi.h>
@@ -663,8 +664,10 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 } // namespace mainwnd
 
 int WINAPI
-wWinMain (HINSTANCE instance, HINSTANCE, PWSTR, int show)
+wWinMain (HINSTANCE instance, HINSTANCE, PWSTR arguments, int show)
 {
+	if (!wcscmp (arguments, L"--rover-parser"))
+		return plugins::parser_main ();
 	using namespace mainwnd;
 
 	CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);

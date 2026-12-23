@@ -16,6 +16,7 @@ struct viewer_hooks
 	std::function<rp_status (rp_job, uint64_t resource, uint64_t offset,
 		void *buffer, uint32_t length, uint32_t *got)> read;
 	std::function<void ()> close;
+	std::function<bool ()> failed;
 };
 
 struct viewer_resource
@@ -52,6 +53,7 @@ public:
 	void cancel_current ();
 	std::shared_future<rp_status> close ();
 	viewer_stats stats () const;
+	bool disconnected () const;
 
 	/* A resource view is bounded by the provider's decoded length.
 	   Without a provider the only allowed view is the source itself. */

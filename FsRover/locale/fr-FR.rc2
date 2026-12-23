@@ -171,7 +171,7 @@ BEGIN
 	IDS_PLUGIN_EMPTY	"Aucun module trouvé."
 	IDS_PLUGIN_LOCATION	"Pour utiliser les extensions, lancez FsRover depuis un disque fixe local hors du dossier temporaire."
 	IDS_PLUGIN_ADMIN	"En mode administrateur, seuls les modules fournis avec cette version et validés par SHA-256 sont autorisés."
-	IDS_PLUGIN_TRUST	"Activez uniquement les extensions fiables. Le code natif dispose de vos droits et peut accéder aux fichiers hors image."
+	IDS_PLUGIN_TRUST	"Activez uniquement les extensions fiables. Les analyseurs de fichiers utilisent un processus restreint. Les outils de périphérique disposent de vos droits."
 	IDS_MENU_SETTINGS	"&Paramètres"
 	IDS_MENU_FS_ENCODING	"&Encodage des noms de fichiers"
 	IDS_MENU_DOKAN		"&Montage"

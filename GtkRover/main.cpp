@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "../common/plugin/isolation.h"
 #include <locale.h>
 #include <string.h>
 
@@ -86,6 +87,9 @@ setup_i18n ()
 int
 main (int argc, char **argv)
 {
+	if (argc == 2 && std::string_view (argv[1]) == "--rover-parser")
+		return plugins::parser_main ();
+
 	GtkApplication *app;
 	int status;
 

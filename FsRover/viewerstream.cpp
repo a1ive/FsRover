@@ -158,11 +158,16 @@ struct viewer_state : std::enable_shared_from_this<viewer_state>
 			status = RP_E_CANCELLED;
 		if (status && SUCCEEDED (totals.failure))
 			totals.failure = translate (status);
-		if (opening && status && !revoked)
+		// Roll back failed opens and disconnected providers even if the
+		// COM client keeps the stream. Posted operations observe revoked.
+		if (!revoked && ((opening && status) || (hooks.failed && hooks.failed ())))
 		{
-			/* Failed or cancelled opens are terminal. Roll back before
-			   reporting completion, even if the COM client never arrives. */
 			revoked = true;
+			if (!status)
+				status = RP_E_GONE;
+			for (auto &pending : queued)
+				pending->result.set_value (RP_E_GONE);
+			queued.clear ();
 			hold.unlock ();
 			finish ();
 		}
@@ -243,6 +248,15 @@ std::shared_future<rp_status> viewer_session::close ()
 {
 	state->revoke ();
 	return state->closing;
+}
+
+bool viewer_session::disconnected () const
+{
+	// The provider is only touched without the lock by an active request
+	// or after revocation. Never wait for an IPC operation on the GUI.
+	std::lock_guard hold (state->lock);
+	return state->ready && (state->revoked
+		|| (!state->active && state->hooks.failed && state->hooks.failed ()));
 }
 
 viewer_stats viewer_session::stats () const

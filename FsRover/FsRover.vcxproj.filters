@@ -43,6 +43,12 @@
     <ClCompile Include="..\common\plugin\manifest.cpp">
       <Filter>common</Filter>
     </ClCompile>
+    <ClCompile Include="..\common\plugin\isolation.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\plugin\parser.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
     <ClCompile Include="..\common\plugin\report.cpp">
       <Filter>common</Filter>
     </ClCompile>

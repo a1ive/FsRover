@@ -101,9 +101,16 @@ writes diagnostics to stderr. Listing, extraction and FUSE skip plugins.
 
 The CLIs and GtkRover accept only the manifests and native modules pinned
 by SHA-256 at build time in `plugins/<name>/` beside the executable. Keep
-the executable and packages together. Native code runs with the caller's
-privileges. On Linux x64, loading requires /proc and a kernel that permits
-executable sealed memory files. Browsing remains available without packages.
+the executable and packages together.
+
+Each file inspection and Windows Web Viewer document starts a separate
+[parser process](common/plugin/isolation.cpp). Windows uses an AppContainer
+without network capabilities. Linux x64 requires `/proc`, executable sealed
+memory files, Landlock and seccomp. An unavailable restriction, crash or
+timeout fails the current operation. The host never retries the parser in
+process. Browsing remains available without packages. Continue to use
+trusted packages and preview only non-sensitive documents. Device tools
+still run with the caller's privileges.
 
 ## Experimental SMART diagnostics
 

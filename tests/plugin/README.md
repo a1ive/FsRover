@@ -1,5 +1,47 @@
 # Plugin tests
 
+## P7 parser isolation
+
+On Linux x64, build with testing enabled and run
+`ctest --test-dir build/linux -R 'plugin-(isolation|inspection)' -V`.
+The isolation test requires Landlock and seccomp. In an x64 VS developer
+PowerShell, build and run the same independent fixture and host with
+
+```powershell
+New-Item -ItemType Directory -Force build/p7 | Out-Null
+Push-Location build/p7
+cl /nologo /std:c++20 /utf-8 /W4 /WX /MT /EHsc /LD ../../tests/plugin/parser_fixture.cpp /Feparser_fixture.dll
+cl /nologo /std:c++20 /utf-8 /W4 /WX /MT /EHsc ../../tests/plugin/parser_check.cpp ../../common/plugin/isolation.cpp ../../common/plugin/parser.cpp ../../common/plugin/manifest.cpp ../../common/plugin/report.cpp /Feparser_check.exe
+./parser_check.exe parser_fixture.dll
+Pop-Location
+```
+
+The fixture uses the locale to choose a case and receives the name of a
+private test file in place of the stream basename. No test controls or test
+packages are installed. It checks that file opens for reading and writing
+fail. Linux must reject socket creation. On Windows the parent first connects
+to its own loopback listener, then checks that no worker connection arrived.
+A blocked loopback attempt is evidence for this endpoint only.
+
+Expect eight rejected frames (length, version, request, generation, type,
+object, overflow and read budget), no backend calls for those frames and
+no partial output. Crash, early exit, an unresponsive parser, cancellation
+and exit during shutdown must each be followed by a successful multi-block
+report. A two-page test provider exercises a shared BGRA tile, rejected
+geometry, padding preservation, termination during render and retry. This
+does not add a page viewer to either GUI.
+
+Repeat the P6 file tests below. Run `web.py`, `pdf.py` and `epub.py` as
+described in the P4 sections. The Web test also checks that losing a
+provider during lookup revokes the session and closes its backend stream.
+In the Windows GUI open a test PDF, identify the direct child of that
+instance with the argument `--rover-parser` and terminate only that child.
+The preview should close and report a failure even when idle. Reopen the
+PDF in the same main window. In GTK repeat during a large entropy scan and
+then inspect a different PE file. Close during the next scan and check for
+remaining children. Check the private DLL directory and AppContainer
+profile after the parent has finished closing.
+
 ## P6 reports in the CLI and GTK
 
 Build the Windows solution in Release or configure Linux with
@@ -71,7 +113,7 @@ modes, checks the exported entry point and links [host.cpp](host.cpp) with
 the Release GUI objects. It exercises the real loader and backend. The C++
 fixture simulates support for a newer ABI minor. The unknown-size case masks
 the size hint of an open file. Python tarfile supplies the reference bytes.
-The test-only DLL reads `P1_CASE` for fault injection. Do not ship it.
+The test-only DLL receives its test case in the locale field. Do not ship it.
 
 ## Bundled plugins and elevation
 
@@ -134,7 +176,7 @@ Copy-Item tests/plugin/plugin.json,build/p1/sample.c.dll "$demo/plugins/sample"
 3. For a real ZIP, use the restored `YY.NuGet.Import.Helper.1.0.2.nupkg`
    and inspect its root `.nuspec`. Compare the reported length and first
    32 bytes to an independent extraction.
-4. Start a test process with `P1_CASE=wait` in its environment. Cancel a
+4. Use Entropy on a multi-GiB member for the cancellation check. Cancel a
    running inspection, then repeat and exit the main window via the tray.
    The dialog should drain outstanding reads before the process exits.
 
@@ -324,9 +366,9 @@ isolated GUI copy under `build/p42/gui`. The release contains no test provider.
    Expect a green background and a large white heading. The external image
    and frame should remain empty. Resize and try right-click, Ctrl+S and
    Ctrl+P. No browser menu, print or save dialog should appear.
-2. Optionally set `P42_LOG` to a test log path and `P42_CASE=slow` for
-   this process. Close during the first CSS lookup. Expect cancellation,
-   one close, then shutdown on exit. In a separate normal run, terminating
+2. Close during a CSS lookup. The test provider checks the callback thread
+   and the automated test verifies that pending deferrals complete once.
+   In a separate normal run, terminating
    only this test instance's WebView2 browser child should report an error
    and return to the file list. Check the dedicated profile directory under
    `%LOCALAPPDATA%/FsRover-WebView2` after browser exit.

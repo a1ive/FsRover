@@ -171,7 +171,7 @@ BEGIN
 	IDS_PLUGIN_EMPTY	"未找到插件。"
 	IDS_PLUGIN_LOCATION	"要使用插件，请从本地固定磁盘上的非临时目录运行 FsRover。"
 	IDS_PLUGIN_ADMIN	"管理员模式仅允许使用本版本随附且通过 SHA-256 校验的插件。"
-	IDS_PLUGIN_TRUST	"请仅启用可信插件。原生代码拥有与你相同的权限，可以访问镜像外的文件。"
+	IDS_PLUGIN_TRUST	"请仅启用可信插件。文件解析器在受限进程中运行，设备工具使用你的权限。"
 	IDS_MENU_SETTINGS	"设置(&T)"
 	IDS_MENU_FS_ENCODING	"文件名编码(&E)"
 	IDS_MENU_DOKAN		"挂载(&M)"

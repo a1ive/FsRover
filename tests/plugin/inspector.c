@@ -140,7 +140,8 @@ rover_plugin_init (uint32_t abi, const rp_host_api *h, rp_plugin_api *out)
 	owner = GetCurrentThreadId ();
 	host = h;
 	mode[0] = 0;
-	GetEnvironmentVariableA ("P1_CASE", mode, sizeof (mode));
+	if (h->locale)
+		strncpy_s (mode, sizeof (mode), h->locale, _TRUNCATE);
 	if (!strcmp (mode, "init"))
 		return RP_E_INTERNAL;
 	++live;

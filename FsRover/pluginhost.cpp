@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <windows.h>
 #include "pluginhost.h"
+#include "../common/plugin/isolation.h"
 #include "gui.h"
 #include "webview.h"
 #include "webprotocol.h"
@@ -203,9 +204,15 @@ class module
 		return RP_OK;
 	}
 
-	rp_status probe (const handler &entry, const rp_handler *h, rp_job job, rp_stream_impl &stream)
+	parser_package parser ()
 	{
-		return probe_stream (entry, h, job, stream, api, jobs, streams);
+		verify ();
+		parser_package package { json, dir, {} };
+		if (restricted)
+			package.libraries.push_back (widen (info.module));
+		else
+			package.libraries.assign (dlls.begin (), dlls.end ());
+		return package;
 	}
 
 	rp_status run (const handler &entry, rp_job job, const std::string &file,
@@ -215,12 +222,15 @@ class module
 			return RP_E_CANCELLED;
 		if (source != generation ())
 			return RP_E_GONE;
-		const rp_handler *h = nullptr;
-		auto status = prepare (entry, h);
-		if (status)
-			return status;
+		parser_package package;
+		try { package = parser (); }
+		catch (const std::exception &e)
+		{
+			job->error = e.what ();
+			return RP_E_ABI;
+		}
 		rp_stream_impl stream;
-		status = plugins::open (&stream, job, file, source);
+		auto status = plugins::open (&stream, job, file, source);
 		if (status)
 			return status;
 		struct scope
@@ -228,11 +238,8 @@ class module
 			rp_stream s;
 			~scope () { plugins::close (s); }
 		} guard { &stream };
-		report->size = stream.size;
-		status = probe (entry, h, job, stream);
-		if (status)
-			return status;
-		status = h->inspector->inspect (api.module, h->id, job, &stream, report);
+		parser_session session;
+		status = session.start (package, entry, host, job, &stream, report);
 		if (job->cancelled)
 			return RP_E_CANCELLED;
 		if (source != generation ())
@@ -318,12 +325,13 @@ public:
 			try { r.status = run (h, job, file, source, &r.report); }
 			catch (...)
 			{
-				failure = "Exception during inspection";
+				r.diagnostic = "Exception during inspection";
 				r.status = RP_E_INTERNAL;
 			}
 			if (r.status)
 				r.report = {};
-			r.diagnostic = failure;
+			if (r.status == RP_E_ABI)
+				r.diagnostic = job->error;
 			return r;
 		});
 	}
@@ -331,8 +339,7 @@ public:
 
 struct web_provider
 {
-	const rp_web_viewer_api *api = nullptr;
-	rp_view view = nullptr;
+	parser_session parser;
 };
 
 bool preview_allowed () noexcept
@@ -371,21 +378,14 @@ web_document::web_document (const package &p, const handler &entry, const std::s
 	{
 		[m = owner.get (), w = provider, entry] (rp_job job, rp_stream stream) -> rp_status
 		{
-			const rp_handler *h = nullptr;
-			auto status = m->prepare (entry, h);
-			if (!status)
-				status = m->probe (entry, h, job, *stream);
-			if (status)
-				return status;
-			w->api = h->web_viewer;
-			status = w->api->open (m->api.module, h->id, job, stream, &w->view);
-			return !status && !w->view ? RP_E_INVALID : status;
+			return w->parser.start (m->parser (), entry, m->host, job, stream);
 		},
 		[w = provider] (rp_job job, uint64_t id, uint64_t offset, void *data, uint32_t size, uint32_t *got)
 		{
-			return w->api->read_resource (w->view, job, id, offset, data, size, got);
+			return w->parser.read (job, id, offset, data, size, got);
 		},
-		[w = provider] { w->api->close (w->view); }
+		[w = provider] { if (w->parser.close ()) throw std::runtime_error ("Parser close failed"); },
+		[w = provider] { return w->parser.failed (); }
 	})
 {
 }
@@ -394,16 +394,10 @@ std::future<rp_status> web_document::entry (std::shared_ptr<web_info> out)
 {
 	return session.request ([w = provider, out] (rp_job job, rp_stream) -> rp_status
 	{
-		rp_web_entry e { sizeof (e), RP_ABI_1_1 };
-		auto status = w->api->get_entry (w->view, job, &e);
+		auto status = w->parser.entry (job, out->path);
 		if (status)
 			return status;
-		if (e.struct_size < RP_END (rp_web_entry, path) || e.struct_size > sizeof (e)
-			|| e.abi_version != RP_ABI_1_1 || !e.path || strnlen (e.path, 2049) > 2048
-			|| web::encode (e.path).empty ())
-			return RP_E_INVALID;
-		out->path = e.path;
-		return RP_OK;
+		return web::encode (out->path).empty () ? RP_E_INVALID : RP_OK;
 	});
 }
 
@@ -411,15 +405,12 @@ std::future<rp_status> web_document::lookup (std::shared_ptr<web_info> out)
 {
 	return session.request ([w = provider, out] (rp_job job, rp_stream) -> rp_status
 	{
-		rp_web_resource r { sizeof (r), RP_ABI_1_1 };
-		auto status = w->api->get_resource (w->view, job, out->path.c_str (), &r);
+		auto &r = out->resource;
+		std::string mime;
+		auto status = w->parser.lookup (job, out->path, mime, r.id, r.size, r.flags);
 		if (status)
 			return status;
-		if (r.struct_size < RP_END (rp_web_resource, flags) || r.struct_size > sizeof (r)
-			|| r.abi_version != RP_ABI_1_1 || !r.mime || strnlen (r.mime, 65) > 64
-			|| r.size == RP_UNKNOWN || !(r.flags & RP_STREAM_RANDOM))
-			return RP_E_INVALID;
-		out->mime = web::mime_type (r.mime);
+		out->mime = web::mime_type (mime);
 		if (out->mime.empty ())
 			return RP_E_UNSUPPORTED;
 		if (out->mime == "application/pdf")
@@ -430,7 +421,6 @@ std::future<rp_status> web_document::lookup (std::shared_ptr<web_info> out)
 			if (r.size > 16 * 1024 * 1024)
 				return RP_E_LIMIT;
 		}
-		out->resource = { r.id, r.size, r.flags };
 		return RP_OK;
 	});
 }

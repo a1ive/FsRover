@@ -55,6 +55,7 @@ add_custom_command(OUTPUT "${hashes}"
 	DEPENDS ${modules} ${inputs} "${CMAKE_CURRENT_LIST_DIR}/hash.cmake" VERBATIM)
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 add_library(rover-plugins STATIC common/plugin/inspect.cpp common/plugin/linux_block.cpp
+	common/plugin/isolation.cpp common/plugin/parser.cpp
 	common/plugin/manifest.cpp common/plugin/report.cpp "${hashes}")
 target_include_directories(rover-plugins PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_options(rover-plugins PRIVATE -Wall -Wextra -Werror)

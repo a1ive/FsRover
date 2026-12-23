@@ -176,6 +176,8 @@
   <ItemGroup>
     <ClCompile Include="..\common\plugin\inspect.cpp" />
     <ClCompile Include="..\common\plugin\manifest.cpp" />
+    <ClCompile Include="..\common\plugin\isolation.cpp" />
+    <ClCompile Include="..\common\plugin\parser.cpp" />
     <ClCompile Include="..\common\plugin\report.cpp" />
     <ClCompile Include="..\FsRover\plugindevice.cpp" />
   </ItemGroup>

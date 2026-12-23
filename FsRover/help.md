@@ -1992,11 +1992,19 @@ A section links to its raw data. A directory links to its 8-byte header entry.
 Empty ranges and files of unknown length have no active links. Removing a
 source invalidates open reports and their linked hex views.
 
-**Trust the entire package before enabling it.** Native code runs inside
-FsRover with your account's access, including access to files outside the
-image. The read-only stream is not a sandbox. A faulty plugin can hang or
-crash the application. Start FsRover from a fixed local drive outside the
-temporary folder to use this feature.
+**Trust the entire package before enabling it.** Start FsRover from a fixed
+local drive outside the temporary folder. Each inspection and Web Viewer
+document runs its parser in a separate Windows AppContainer without network
+capabilities. FsRover stages copies of the approved plugin DLLs for this
+session and supplies file bytes through a read-only stream. Windows may
+allow access to shared system files and the container's own storage.
+WebView2 maintains its own browser data. Only preview trusted, non-sensitive
+files. Device diagnostics still run with your account's privileges.
+
+If the parser stops responding, FsRover ends the session. A pending disk
+read must still finish. You can close the error message, continue browsing
+and retry. If Windows cannot create the restricted process, the operation
+fails. No plugin is needed for the built-in viewers.
 
 **Running as administrator** still requires you to enable each plugin for
 the session. Eligible packages are the bundled Entropy, PE and EXIF

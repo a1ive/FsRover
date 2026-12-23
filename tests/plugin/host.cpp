@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* Links the Release FsRover objects, including the real queue and WinFsp. */
+#include "../../common/plugin/isolation.h"
 #include "backend.h"
 #include "dokanfs.h"
 #include "pluginhost.h"
@@ -115,18 +116,16 @@ static void verify_module (package &p)
 	int (*balance) ();
 	memcpy (&balance, &symbol, sizeof (balance));
 	CHECK (balance);
-	SetEnvironmentVariableA ("P1_CASE", nullptr);
 	abi (dll, p.info.id == "sample.cpp");
 	for (auto mode : { "init", "enum", "null", "short", "future", "mismatch", "probe", "bad-report", "ok" })
 	{
-		SetEnvironmentVariableA ("P1_CASE", mode);
-		CHECK (enable (p, "en-US"));
+		CHECK (enable (p, mode));
 		CHECK (balance () == 0);
 		rp_job_impl job;
 		auto r = inspect (p, p.info.handlers.front (), &job, path, generation ()).get ();
 		if (!strcmp (mode, "ok"))
 		{
-			CHECK (!r.status && balance () == 1);
+			CHECK (!r.status && !balance ());
 			CHECK (r.report.records.size () == 4);
 			CHECK (r.report.records[1].values[0].number == reference.size ());
 			CHECK (r.report.records[3].values[0].data == reference.substr (0, 32));
@@ -135,7 +134,7 @@ static void verify_module (package &p)
 		{
 			bool runtime = !strcmp (mode, "probe") || !strcmp (mode, "bad-report");
 			CHECK (r.status == (runtime ? RP_E_INVALID : RP_E_ABI));
-			CHECK (r.report.records.empty () && balance () == (runtime ? 1 : 0));
+			CHECK (r.report.records.empty () && !balance ());
 		}
 		p.worker.reset ();
 		CHECK (!balance ());
@@ -158,8 +157,7 @@ static void mounted (package &p)
 	if (!mount)
 		fprintf (stderr, "%s\n", narrow (why).c_str ());
 	CHECK (mount);
-	SetEnvironmentVariableA ("P1_CASE", "wait");
-	CHECK (enable (p, "en-US"));
+	CHECK (enable (p, "wait"));
 	rp_job_impl job;
 	auto pending = inspect (p, p.info.handlers.front (), &job, path, generation ());
 	while (!job.done)
@@ -227,6 +225,8 @@ static void stop_during_read ()
 
 int wmain (int argc, wchar_t **argv)
 {
+	if (argc == 2 && !wcscmp (argv[1], L"--rover-parser"))
+		return plugins::parser_main ();
 	CHECK (argc >= 6);
 	setvbuf (stdout, nullptr, _IONBF, 0);
 	std::ifstream input (argv[4], std::ios::binary);

@@ -189,6 +189,8 @@
     <ClCompile Include="..\common\optparse.c" />
     <ClCompile Include="..\common\rover_game.cpp" />
     <ClCompile Include="..\common\plugin\manifest.cpp" />
+    <ClCompile Include="..\common\plugin\isolation.cpp" />
+    <ClCompile Include="..\common\plugin\parser.cpp" />
     <ClCompile Include="..\common\plugin\report.cpp" />
     <ClCompile Include="plugindlg.cpp" />
     <ClCompile Include="pluginreport.cpp" />

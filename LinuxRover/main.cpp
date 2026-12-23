@@ -17,6 +17,7 @@
  */
 
 #define FUSE_USE_VERSION 31
+#include "../common/plugin/isolation.h"
 #include <fuse3/fuse.h>
 
 #include <errno.h>
@@ -570,6 +571,9 @@ int run_extract (const options &command)
 int
 main (int argc, char **argv)
 {
+	if (argc == 2 && std::string_view (argv[1]) == "--rover-parser")
+		return plugins::parser_main ();
+
 	options command;
 	mounted_device device;
 	fusefs core;

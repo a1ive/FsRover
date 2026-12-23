@@ -171,7 +171,7 @@ BEGIN
 	IDS_PLUGIN_EMPTY	"プラグインが見つかりません。"
 	IDS_PLUGIN_LOCATION	"プラグインを使うには、ローカル固定ディスクの一時フォルダー以外から FsRover を起動してください。"
 	IDS_PLUGIN_ADMIN	"管理者モードでは、このビルドに同梱され、SHA-256 検証に合格したプラグインのみ使用できます。"
-	IDS_PLUGIN_TRUST	"信頼できるプラグインのみ有効にしてください。ネイティブコードはユーザーと同じ権限でイメージ外のファイルにもアクセスできます。"
+	IDS_PLUGIN_TRUST	"信頼できるプラグインのみ有効にしてください。ファイル解析は制限付きプロセスで実行され、デバイスツールはユーザーの権限で動作します。"
 	IDS_MENU_SETTINGS	"設定(&T)"
 	IDS_MENU_FS_ENCODING	"ファイル名のエンコード(&E)"
 	IDS_MENU_DOKAN		"マウント(&M)"

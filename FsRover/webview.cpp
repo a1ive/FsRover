@@ -480,6 +480,8 @@ struct window : std::enable_shared_from_this<window>
 
 	void tick ()
 	{
+		if (!stop && source == generation () && doc.session.disconnected ())
+			provider_error (RP_E_GONE);
 		if (stop || source != generation ())
 		{
 			stop = true;

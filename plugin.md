@@ -1,10 +1,10 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux x64 产品与独立设备宿主支持 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。[P5.6](tests/plugin/flashid/README.md) 已接入独立诊断包、同盘互斥和标准 Identify，尚无确认内嵌布局的实盘型号。[P6](common/plugin/inspect.cpp) 已接入两个 CLI 和 GTK 结构化报告，设备跨系统实盘对照待补。分页位图 Viewer 和进程隔离仍在计划中。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux x64 产品与独立设备宿主支持 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。[P5.6](tests/plugin/flashid/README.md) 已接入独立诊断包、同盘互斥和标准 Identify，尚无确认内嵌布局的实盘型号。[P6](common/plugin/inspect.cpp) 已接入两个 CLI 和 GTK 结构化报告，设备跨系统实盘对照待补。[P7](common/plugin/isolation.cpp) 已为文件 Inspector 和 Web Viewer 引入受限子进程。分页位图已验证传输，尚无产品查看器。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
-**信任边界**　首版仅运行受信任的本机 DLL / SO。进程内插件与宿主共享权限、地址空间和崩溃风险。只读 API 约束合规插件，不能隔离任意原生代码。管理员会话尤其需要限制加载来源。
+**信任边界**　仅运行受信任的本机 DLL / SO。文件解析每个会话使用独立受限进程。设备诊断仍与宿主共享权限、地址空间和崩溃风险。只读 API 和当前进程限制均不构成任意原生代码安全保证。管理员会话尤其需要限制加载来源。
 
 **阅读指引**　接入新插件可从[清单示例](#31-安装包与清单)、[接口定义](#4-sdk-的-c-abi-定义)和[开发示例](#6-插件开发与验证示例)开始。实现宿主时重点核对[调度与退出](#5-调度取消与退出)和[分阶段验收](#7-分阶段实施与验收)。
 
@@ -538,7 +538,7 @@ GUI                         插件工作线程                 GRUB 属主线程
 1. 用户请求卸载来源时，将来源及依赖它的子镜像标记为关闭中，拒绝新引用。若仍有活动查看器，提示关闭相关会话或放弃卸载。物理移除直接使旧代次失效，后续读取返回 `GONE`。禁止用同名的 `loop0` 或 `hd0` 重新绑定旧流。
 2. 退出时先停止新命令、取消任务、唤醒排队等待者。GUI 异步等待，不在后端停机后等待仍依赖它的插件。执行完 `close`、释放所有流、等待后端关闭文件并回收来源引用，之后再卸载相应设备。
 3. 仍有流引用或插件调用未返回时不得强制释放代码或共享内存。正常路径按初始化逆序调用 `shutdown`，回收工作线程，再停止 Rover 后端并结束进程。首版不提供热重载。
-4. 普通错误仅影响当前处理器。进程内崩溃可能终止整个宿主。启动禁用选项用于恢复。独立进程阶段才引入超时终止和单插件崩溃恢复。
+4. 普通错误仅影响当前处理器。进程内崩溃可能终止整个宿主。启动禁用选项用于恢复。P7 在文件解析会话引入超时终止和单插件崩溃恢复。
 
 ### 5.4 P4 会话与只读 IStream
 
@@ -986,6 +986,16 @@ Linux 包声明最低 ABI 1.2。使用定位信息前须检查协商版本、`st
 - 为复杂解析器增加独立宿主。由子进程在本地实现同一 SDK 函数表，IPC 只传带长度、版本、请求 ID 和对象代次的消息。通过受限 ID 代理流与取消，分块传报告和 Web 资源，受限共享缓冲传像素。WebView2 和 Shell 的进程模型均不能替代此处对 Rover 插件的隔离。禁止序列化 C 指针、函数地址或整个本机结构体。
 - 父进程校验消息类型、长度、范围、对象归属和资源预算。另行配置低权限、文件及网络访问限制。子进程崩溃、超时、非法响应或提前退出应只终止本会话，释放流和共享缓冲，主窗口与其他插件仍能使用。单独验证限制是否实际生效。
 - 由 Rover 插件直接创建的原生 Win32/GTK 子窗口、配置服务和需要真实路径的 `materialize` 均另设可选扩展，不占用 1.0 必需字段。临时文件方案须明确用户授权、解密内容策略、配额、权限、正常及异常退出清理后再开放。
+
+#### P7 实现与本地验收
+
+- **范围**　FsRover、CliRover、LinuxRover 和 GtkRover 用本程序的 `--rover-parser` 内部入口启动独立宿主，子进程在进入正常 GUI、GRUB 或 CLI 路径之前接管专用通道。每次文件检查、每个 Windows Web 文档各用一个子进程。父进程保留审核、源文件和队列，子进程使用 [SDK](sdk/rover_plugin.h) 的本地函数表、清单注册和探测。没有进程内重试。DeviceTool 继续走 P5，Shell 仍是独立的系统预览路径。仅使用已信任的包。
+- **协议**　[wire.h](common/plugin/wire.h) 的 32 字节小端帧头按顺序为负载长度和版本（各 32 位）、请求号和会话代次（各 64 位）、消息类型和对象号（各 32 位）。同一会话串行调用，回调绑定当前请求。私有通道只有一个流，任务、报告和像素区分别使用固定对象号。借用引用只在子进程内计数。字符串和字节块使用 32 位长度，数值逐字段编码，禁止传递本机对象、指针及函数地址。子进程没有 GRUB 入口的授权。
+- **父进程核验**　单帧最多 1 MiB + 4 KiB，读取、报告分块和 Web 读取每块最多 1 MiB。单会话上限为 800 万个接收帧、1 TiB 源读取请求、32 MiB 报告编码、16,384 个资源 ID、单资源 512 MiB 和 1 GiB Web 读取请求。报告通过原有 16 MiB 接收器重建，复核列数、深度、UTF-8、浮点数和范围，正常退出后才提交。资源按会话核对 ID、长度、标志和 MIME，沿用路径、来源和 PDF 16 MiB 限制。位图仅在 Viewer 会话分配 16 MiB 匿名共享区，父侧只读映射，检查页码、尺寸、DPI、跨度和容量，成功才逐行复制可见像素。
+- **Windows**　[独立 AppContainer](common/plugin/windows_worker.h) 不授予网络能力。Job 限单进程、512 MiB 和关闭终止。仅继承两端管道和可选位图区。父进程锁定原包，将 DLL 复制到本次随机目录（总计 ≤64 MiB），对该容器授予读取和执行，锁定路径后与原件逐字节比较。结束时清理代码副本和容器配置。未将源文件导出到临时目录。系统允许访问部分共享文件和容器自有存储，强制终止父进程可能留下代码副本或配置。WebView2 缓存仍受 P4 限制。
+- **Linux x64**　[启动代码](common/plugin/linux_worker.h) 仅保留私有套接字、密封的模块和可选像素 memfd。禁止提权，root 启动时先清空附加组并切换到 UID/GID 65534。禁用 core，地址空间上限 512 MiB。Landlock 不授予文件访问，dlopen 前安装 seccomp 允许列表，加载后叠加收紧的过滤器。缺失限制时检查失败。需要 glibc 的 `posix_spawn_file_actions_addclosefrom_np`、内核 Landlock、seccomp 和可执行密封内存文件。
+- **回收**　请求内超过 10 秒无完整消息或单次调用超过 15 分钟终止解析器。取消后允许短暂协作退出。驱动内阻塞的单次读取仍需等其返回。异常时丢弃本次结果，撤销流授权、清理映射、收回子进程。Windows 浏览器缓存命中时也定期检查解析进程。没有开放原生子窗口、配置服务或 `materialize`，未改 SDK 布局。
+- **本地结果**　[复现步骤](tests/plugin/README.md#p7-parser-isolation)。Windows x64 与 Linux x64 分别通过 8 类错误帧、崩溃、提前退出、无响应、取消、关闭失败、跨块报告、位图边界和重试测试。私有文件读写被拒绝，Linux 创建套接字被拒绝，另用 root 启动 LinuxRover 读取 4 GiB 合成 TAR，确认子进程 UID/GID 均为 65534、无附加组且有效能力为零。Windows 父进程回环连接成功且监听端未收到容器连接。此结果仅覆盖测试端点。Windows PDF 空闲退出自动关闭预览，可在原主窗口重开。WebView2 测试覆盖查询时退出及释放后端流。GTK 在熵扫描中终止解析器后可继续查看 PE。三架构 Windows 构建及 ZIP 校验、x64/x86 和 Linux x64 的真实及嵌套 ISO 报告对照、Linux CTest 10/10 通过。ARM64 仅交叉构建和包检查。未验证真实 Windows 提权、任意第三方模块、全部网络环境或远程 CI。位图仅用测试模块验证，保留草案。
 
 ## 8. 发布与 ABI 冻结条件
 

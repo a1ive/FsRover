@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "../../common/plugin/isolation.h"
 #include "backend.h"
 #include "pluginhost.h"
 #include "strconv.h"
@@ -86,6 +87,8 @@ void inject (const std::wstring &dir)
 
 int wmain (int argc, wchar_t **argv)
 {
+	if (argc == 2 && !wcscmp (argv[1], L"--rover-parser"))
+		return plugins::parser_main ();
 	CHECK (argc >= 4);
 	auto registry = discover (argv[1]);
 	package *exif = nullptr;

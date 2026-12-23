@@ -60,6 +60,7 @@ struct native_package
 		/ "plugins").c_str (), directory) };
 	descriptor dir;
 	const bundle &item;
+	std::string json;
 	manifest info;
 	void *library = nullptr;
 
@@ -70,14 +71,14 @@ struct native_package
 	}
 
 	explicit native_package (const bundle &b) : dir (openat (root.fd, b.folder, directory)), item (b),
-		info (parse_manifest (verified (dir.fd, "plugin.json", 65536, b.json)))
+		json (verified (dir.fd, "plugin.json", 65536, b.json)), info (parse_manifest (json))
 	{
 		if (info.target != "linux-x64" || info.module != std::string (b.folder) + ".so"
 			|| info.id != std::string ("org.fsrover.") + b.folder)
 			throw std::runtime_error ("Wrong bundled plugin target or ID");
 	}
 
-	rp_init_fn load ()
+	descriptor seal ()
 	{
 		auto bytes = verified (dir.fd, info.module.c_str (), 16 << 20, item.image);
 		// dlopen reopens by name. Load an immutable copy of exactly the
@@ -86,6 +87,12 @@ struct native_package
 		if (write (image.fd, bytes.data (), bytes.size ()) != ssize_t (bytes.size ())
 			|| fcntl (image.fd, F_ADD_SEALS, F_SEAL_WRITE | F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_SEAL))
 			throw std::runtime_error ("Cannot seal plugin image");
+		return descriptor (fcntl (image.fd, F_DUPFD_CLOEXEC, 3));
+	}
+
+	rp_init_fn load ()
+	{
+		auto image = seal ();
 		library = dlopen (("/proc/self/fd/" + std::to_string (image.fd)).c_str (), RTLD_NOW | RTLD_LOCAL);
 		if (!library)
 			throw std::runtime_error ("Cannot load plugin or dependencies");

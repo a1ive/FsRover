@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "../common/plugin/isolation.h"
 #include <windows.h>
 
 #include <algorithm>
@@ -718,6 +719,9 @@ scan_progress (unsigned long long done, unsigned long long total)
 int
 wmain (int argc, wchar_t **argv)
 {
+	if (argc == 2 && !wcscmp (argv[1], L"--rover-parser"))
+		return plugins::parser_main ();
+
 	command_options options;
 	bool show_help;
 	std::string error;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "inspect.h"
+#include "isolation.h"
 #include "registration.h"
 #include "diagnostic.h"
 #include <rover.h>
@@ -31,13 +32,14 @@ namespace
 struct native_package
 {
 	std::deque<handle> pins;
-	std::wstring path;
+	std::wstring dir, path;
+	std::string json;
 	manifest info;
 	HMODULE library = nullptr;
 
 	explicit native_package (const std::wstring &folder)
 	{
-		std::wstring dir (32768, L'\0');
+		dir.resize (32768);
 		auto n = GetModuleFileNameW (nullptr, dir.data (), (DWORD) dir.size ());
 		if (!n || n >= dir.size ())
 			throw std::runtime_error ("Cannot locate plugin directory");
@@ -46,7 +48,7 @@ struct native_package
 		pin_parents (dir, pins);
 		pins.emplace_back (dir, true);
 		pins.emplace_back (dir + L"\\plugin.json");
-		auto json = read_json (dir);
+		json = read_json (dir);
 		verify_digest (dir, L"plugin.json", json);
 		info = parse_manifest (json);
 		auto name = widen (info.module);
@@ -320,6 +322,23 @@ rp_report_impl execute (const inspection &request, rp_job job)
 		throw rp_status (RP_E_CANCELLED);
 	rp_host_api host { sizeof (host), host_abi, request.locale.c_str (), device ? &disk_jobs : &file_jobs,
 		device ? nullptr : &file_api, &reports, device ? &devices : nullptr };
+	rp_report_impl report;
+	if (!device)
+	{
+#ifdef _WIN32
+		parser_package parser { package.json, package.dir, { widen (info.module) } };
+#else
+		auto image = package.seal ();
+		parser_package parser { package.json, image.fd };
+#endif
+		active = &input;
+		struct reset { ~reset () { active = nullptr; } } guard;
+		parser_session session;
+		check (session.start (parser, *entry, host, job, &input.stream, &report));
+		if (job->cancelled)
+			throw rp_status (RP_E_CANCELLED);
+		return report;
+	}
 	auto init = package.load ();
 	if (!init)
 		throw rp_status (RP_E_ABI);
@@ -337,25 +356,12 @@ rp_report_impl execute (const inspection &request, rp_job job)
 	std::vector<const rp_handler *> handlers;
 	register_module (init, host, info, api, handlers, package.library);
 	auto h = handlers[entry - info.handlers.begin ()];
-	rp_report_impl report;
-	if (device)
-	{
-		check (verify_disk (disk));
-		if (job->cancelled)
-			throw rp_status (RP_E_CANCELLED);
-		auto rc = run_device (*h, api.module, job, disk, RP_DIAG_OPEN, &report);
-		check (verify_disk (disk));
-		check (rc);
-	}
-	else
-	{
-		active = &input;
-		report.size = input.stream.size;
-		check (probe_stream (*entry, h, job, input.stream, api, file_jobs, file_api));
-		check (h->inspector->inspect (api.module, h->id, job, &input.stream, &report));
-		if (input.stream.references != 1)
-			throw rp_status (RP_E_INVALID);
-	}
+	check (verify_disk (disk));
+	if (job->cancelled)
+		throw rp_status (RP_E_CANCELLED);
+	auto rc = run_device (*h, api.module, job, disk, RP_DIAG_OPEN, &report);
+	check (verify_disk (disk));
+	check (rc);
 	if (job->cancelled)
 		throw rp_status (RP_E_CANCELLED);
 	check (report.finish ());

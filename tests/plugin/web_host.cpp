@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* Exercise the actual STA callbacks with the installed Runtime. Only
    synthetic request arguments below substitute for browser-originated I/O. */
+#include "../../common/plugin/isolation.h"
 #include "../../FsRover/webview.cpp"
 #include <rover.h>
 #include <cstdio>
@@ -45,11 +46,10 @@ static void abi (const std::wstring &root)
 	rp_plugin_api out { sizeof (out), RP_ABI_1_0 };
 	CHECK (init (RP_ABI_1_0, &host, &out) == RP_E_ABI && !out.shutdown);
 	FreeLibrary (dll);
-	for (auto mode : { "old", "short", "null", "caps", "downgrade", "escape", "header", "size", "large" })
+	for (auto mode : { "exit", "old", "short", "null", "caps", "downgrade", "escape", "header", "size", "large" })
 	{
-		SetEnvironmentVariableA ("P42_CASE", mode);
 		auto all = discover (root);
-		CHECK (all.size () == 1 && enable (all[0], "en"));
+		CHECK (all.size () == 1 && enable (all[0], mode));
 		auto &p = all[0];
 		auto json = p.json;
 		json.replace (json.find ("\"min_minor\": 1"), 14, "\"min_minor\": 0");
@@ -60,7 +60,15 @@ static void abi (const std::wstring &root)
 		web_document doc (p, p.info.handlers.front (), path, generation ());
 		auto info = std::make_shared<web_info> ();
 		auto status = doc.session.open ().get ();
-		if (!strcmp (mode, "escape"))
+		if (!strcmp (mode, "exit"))
+		{
+			CHECK (!status && !doc.entry (info).get ());
+			CHECK (doc.lookup (info).get () == RP_E_INTERNAL);
+			CHECK (doc.entry (info).get () == RP_E_GONE);
+			CHECK (backend_call ([] { CHECK (!stream_count ()); }));
+			puts ("PASS provider exit revoked the view and released the backend stream");
+		}
+		else if (!strcmp (mode, "escape"))
 			CHECK (!status && doc.entry (info).get () == RP_E_INVALID);
 		else if (!strcmp (mode, "header") || !strcmp (mode, "size") || !strcmp (mode, "large"))
 		{
@@ -72,7 +80,6 @@ static void abi (const std::wstring &root)
 			CHECK (status == RP_E_ABI);
 		CHECK (!doc.session.close ().get ());
 	}
-	SetEnvironmentVariableA ("P42_CASE", nullptr);
 	puts ("PASS old host, min_minor, downgrade, descriptor length/version/table/caps, entry, MIME and size");
 }
 
@@ -262,6 +269,8 @@ static void browser_test (const std::wstring &root, HWND hwnd)
 
 int wmain (int argc, wchar_t **argv)
 {
+	if (argc == 2 && !wcscmp (argv[1], L"--rover-parser"))
+		return plugins::parser_main ();
 	CHECK (argc == 3);
 	setvbuf (stdout, nullptr, _IONBF, 0);
 	check (CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED));

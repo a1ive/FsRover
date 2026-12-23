@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "../../common/plugin/isolation.h"
 #include "../../FsRover/webview.cpp"
 #include <rover.h>
 #include <cstdio>
@@ -261,6 +262,8 @@ static void desktop (package &pkg, HWND hwnd, bool real)
 
 int wmain (int argc, wchar_t **argv)
 {
+	if (argc == 2 && !wcscmp (argv[1], L"--rover-parser"))
+		return plugins::parser_main ();
 	CHECK (argc >= 3);
 	setvbuf (stdout, nullptr, _IONBF, 0);
 	check (CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED));

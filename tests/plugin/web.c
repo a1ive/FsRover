@@ -14,20 +14,10 @@ static const char css[] = "body{background:rgb(21, 113, 81);color:white}";
 static const char more[] = "h1{font-size:48px}";
 static const char next[] = "<h1>Next</h1>";
 
-static void trace (const char *s)
+static void check_thread (void)
 {
-	char file[MAX_PATH];
 	if (thread != GetCurrentThreadId ())
 		ExitProcess (83);
-	if (GetEnvironmentVariableA ("P42_LOG", file, sizeof (file)))
-	{
-		HANDLE h = CreateFileA (file, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
-			NULL, OPEN_ALWAYS, 0, NULL);
-		DWORD n;
-		WriteFile (h, s, (DWORD) strlen (s), &n, NULL);
-		WriteFile (h, "\n", 1, &n, NULL);
-		CloseHandle (h);
-	}
 }
 
 static rp_status RP_CALL open_view (rp_module m, const char *id, rp_job job, rp_stream stream, rp_view *out)
@@ -40,7 +30,7 @@ static rp_status RP_CALL open_view (rp_module m, const char *id, rp_job job, rp_
 	current.stream = stream;
 	current.size = info.size;
 	*out = &current;
-	trace ("open");
+	check_thread ();
 	return RP_OK;
 }
 
@@ -50,7 +40,7 @@ static rp_status RP_CALL entry (rp_view view, rp_job job, rp_web_entry *out)
 		|| out->abi_version != RP_ABI_1_1)
 		return RP_E_INVALID;
 	out->path = !strcmp (mode, "escape") ? "../bad" : "index.html";
-	trace ("entry");
+	check_thread ();
 	return RP_OK;
 }
 
@@ -58,7 +48,9 @@ static rp_status RP_CALL lookup (rp_view view, rp_job job, const char *path, rp_
 {
 	if (view != &current || out->struct_size < sizeof (*out) || out->abi_version != RP_ABI_1_1)
 		return RP_E_INVALID;
-	trace (path);
+	if (!strcmp (mode, "exit"))
+		ExitProcess (1);
+	check_thread ();
 	out->flags = RP_STREAM_RANDOM;
 	if (!strcmp (path, "index.html"))
 	{
@@ -85,7 +77,7 @@ static rp_status RP_CALL lookup (rp_view view, rp_job job, const char *path, rp_
 		{
 			if (host->jobs->cancelled (job))
 			{
-				trace ("cancelled");
+				check_thread ();
 				return RP_E_CANCELLED;
 			}
 			Sleep (5);
@@ -106,7 +98,7 @@ static rp_status RP_CALL read_data (rp_view view, rp_job job, uint64_t id,
 	uint64_t offset, void *buffer, uint32_t length, uint32_t *got)
 {
 	const char *data = id == 2 ? css : id == 3 ? more : next;
-	trace ("read");
+	check_thread ();
 	if (id == 1)
 		return host->streams->read_at (view->stream, job, offset, buffer, length, got);
 	if (id < 2 || id > 4 || offset > strlen (data) || length > strlen (data) - offset)
@@ -118,7 +110,7 @@ static rp_status RP_CALL read_data (rp_view view, rp_job job, uint64_t id,
 
 static void RP_CALL close_view (rp_view view)
 {
-	trace ("close");
+	check_thread ();
 	host->streams->release (view->stream);
 	view->stream = NULL;
 }
@@ -139,7 +131,7 @@ static rp_status RP_CALL handler (rp_module m, uint32_t index, const rp_handler 
 static void RP_CALL shutdown_web (rp_module m)
 {
 	(void) m;
-	trace ("shutdown");
+	check_thread ();
 }
 
 RP_EXPORT rp_status RP_CALL rover_plugin_init (uint32_t abi, const rp_host_api *h, rp_plugin_api *out)
@@ -150,7 +142,8 @@ RP_EXPORT rp_status RP_CALL rover_plugin_init (uint32_t abi, const rp_host_api *
 	host = h;
 	thread = GetCurrentThreadId ();
 	mode[0] = 0;
-	GetEnvironmentVariableA ("P42_CASE", mode, sizeof (mode));
+	if (h->locale)
+		strncpy_s (mode, sizeof (mode), h->locale, _TRUNCATE);
 	*out = (rp_plugin_api) { sizeof (*out), abi, "org.test.web", "Web", "1", NULL, NULL,
 		RP_CAP_WEB_VIEWER, NULL, 1, handler, shutdown_web };
 	page.struct_size = !strcmp (mode, "short") ? RP_END (rp_handler, device_tool) : sizeof (page);

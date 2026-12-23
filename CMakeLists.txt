@@ -277,6 +277,13 @@ if(BUILD_TESTING)
 			--output "${CMAKE_CURRENT_BINARY_DIR}/product-tests")
 	set_tests_properties(product-regression PROPERTIES TIMEOUT 300)
 	if(TARGET entropy)
+		add_library(parser_fixture MODULE tests/plugin/parser_fixture.cpp)
+		add_executable(parser_check tests/plugin/parser_check.cpp)
+		target_compile_options(parser_fixture PRIVATE -Wall -Wextra -Werror)
+		target_compile_options(parser_check PRIVATE -Wall -Wextra -Werror)
+		target_link_libraries(parser_check PRIVATE rover-plugins pthread)
+		add_test(NAME plugin-isolation COMMAND parser_check $<TARGET_FILE:parser_fixture>)
+		set_tests_properties(plugin-isolation PROPERTIES TIMEOUT 60)
 		add_test(NAME plugin-inspection
 			COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/inspect_cli.py"
 				$<TARGET_FILE:LinuxRover>)
