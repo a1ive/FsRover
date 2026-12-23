@@ -368,6 +368,8 @@ temporary disk space for fixture creation.
   tolerance is 1e-12 bits per byte. An empty input must return text.
 - The DLL is also called with injected short reads, unknown length, mid-read
   failure, cancellation, early EOF, excess data and a report quota failure.
+  A separate isolated scan of 32 MiB plus three bytes must finish within
+  76 received frames, using 33 reads and progress at 0, 16 MiB, 32 MiB and EOF.
   In the real host, three cancellations alternate with another backend read
   and an inspection of a different file.
 - Each measured file runs in a fresh host process. In

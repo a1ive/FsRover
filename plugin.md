@@ -608,9 +608,9 @@ STA 在确认后重新查询所选注册，成功取得流接口后才打开来�
 ```text
 init       校验版本、容量和服务，提供一个 Inspector 描述
 inspect    取得 max_read 和 size，清零 256 个 uint64 计数器
-循环        检查取消，以 min(max_read, 256 KiB) 调用 read_at
+循环        检查取消，以 min(max_read, 1 MiB) 调用 read_at
             失败则返回原始状态，成功且 got 为 0 则结束
-            累加实际字节，检查偏移溢出，按 got 推进并报告进度
+            累加实际字节，检查偏移溢出，按 got 推进，每累计 16 MiB 及完成时报告进度
 提交        发布总字节数与每字节 Shannon 熵，返回最后的报告状态
 shutdown   释放本模块资源
 ```
@@ -642,7 +642,7 @@ P1 已提供 Windows 实验性基础，P2 已验证连续读取和报告语义�
 `build/<平台>/plugins/entropy/`，从清单模板写出对应架构的 `plugin.json`。
 发行包包含 DLL 与清单。与 P1 相同，必须按会话确认启用，不根据包名自动授信。
 处理器 `org.fsrover.entropy/file` 不设置扩展名和探测回调，选择后从偏移 0 连续读取，
-按 `min(max_read, 256 KiB)` 分块，使用 256 个 64 位计数器。非空文件输出
+按 `min(max_read, 1 MiB)` 分块，使用 256 个 64 位计数器。非空文件输出
 `RP_SIZE` 和 `RP_F64`，空文件第二项为本地化的 `RP_TEXT`。长度不符返回
 `RP_E_IO` 并说明读取不完整，底层错误原样传递，不发布部分结果。
 

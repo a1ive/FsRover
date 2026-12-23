@@ -35,7 +35,7 @@ rp_status RP_CALL read_test (rp_stream s, rp_job job, uint64_t offset,
 	void *buffer, uint32_t length, uint32_t *got)
 {
 	auto &src = *static_cast<test_stream *> (s);
-	CHECK (src.offset == offset && length == 7 && job->done == offset && job->total == s->size);
+	CHECK (src.offset == offset && length == 7 && job->done == 0 && job->total == s->size);
 	++src.calls;
 	*got = 0;
 	if (src.fail && offset == 6)
@@ -82,7 +82,7 @@ void inject (const std::wstring &dir)
 		if (limit)
 			report.remaining = 0;
 		CHECK (h->inspector->inspect (api.module, "file", &job, &stream, &report) == expected);
-		CHECK (job.done == stream.offset);
+		CHECK (job.done == (expected == RP_OK || limit ? stream.offset : 0));
 		if (expected)
 		{
 			CHECK (report.records.empty ());
@@ -108,6 +108,47 @@ void inject (const std::wstring &dir)
 	api.shutdown (api.module);
 	FreeLibrary (dll);
 	puts ("PASS injected short reads, unknown size, removal, cancel, size mismatch, report limit");
+}
+
+void message_budget (const package &p)
+{
+	// Use the shipped module and real IPC. Only the logical file is synthetic.
+	constexpr uint32_t mib = 1u << 20;
+	rp_stream_impl file;
+	file.name = "budget.bin";
+	file.size = 32 * mib + 3;
+	auto io = streams;
+	io.read_at = [] (rp_stream, rp_job job, uint64_t offset, void *data, uint32_t n, uint32_t *got) -> rp_status
+	{
+		CHECK (offset == job->backend_bytes && n == (offset == 32 * mib ? 3u : mib));
+		++job->backend_reads;
+		job->backend_bytes += n;
+		memset (data, 0, n);
+		*got = n;
+		return RP_OK;
+	};
+	struct scan_job : rp_job_impl { unsigned updates = 0; };
+	auto callbacks = jobs;
+	callbacks.progress = [] (rp_job job, uint64_t done, uint64_t total)
+	{
+		CHECK (total == 32 * mib + 3 && job->backend_bytes == done);
+		auto index = static_cast<scan_job *> (job)->updates++;
+		CHECK (index < 4 && done == (index == 3 ? total : index * 16 * mib));
+		job->done = done;
+	};
+	rp_host_api host { sizeof (host), RP_ABI_1_0, "en-US", &callbacks, &io, &reports, nullptr };
+	parser_limits limits;
+	// One poll and read per block, three extra polls, four progress updates,
+	// one report frame, result and close acknowledgement.
+	limits.messages = 2 * 33 + 3 + 4 + 3;
+	parser_session session;
+	scan_job job;
+	rp_report_impl output;
+	CHECK (!session.start ({ p.json, p.directory, { L"entropy.dll" } }, p.info.handlers.front (),
+		host, &job, &file, &output, limits));
+	CHECK (job.updates == 4 && job.backend_reads == 33 && job.done == file.size && output.records.size () == 3);
+	CHECK (output.records[1].values[0].number == file.size && output.records[2].values[0].real == 0);
+	puts ("PASS 32 MiB + 3 bytes, 33 reads, throttled progress and 76-frame budget");
 }
 
 void cancel_scans (package &p, const std::string &path, HWND notify)
@@ -178,6 +219,7 @@ int wmain (int argc, wchar_t **argv)
 	if (!wcscmp (argv[3], L"--inject"))
 	{
 		inject (entropy->directory);
+		message_budget (*entropy);
 		return 0;
 	}
 	HWND wnd = CreateWindowW (L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr);

@@ -58,7 +58,7 @@ def check(plugins, archive, name, source):
         [OUT / "entropy_host.exe", plugins, archive, name], timeout=60))
     size, bits, digest = expected(source)
     assert result["bytes"] == size, (name, result)
-    assert result["reads"] == (size + 262143) // 262144, (name, result)
+    assert result["reads"] == (size + 1048575) // 1048576, (name, result)
     if bits is None:
         assert result["entropy"] is None
     else:

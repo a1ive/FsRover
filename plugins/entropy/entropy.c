@@ -6,7 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CHUNK (256u * 1024u)
+#define CHUNK (1024u * 1024u)
+#define PROGRESS_STEP (16u * CHUNK)
 #define NAME "Entropy Inspector"
 #define VERSION "1.0.0"
 
@@ -63,7 +64,7 @@ inspect (rp_module module, const char *id, rp_job job, rp_stream stream, rp_repo
 	rp_stream_info info = { .struct_size = sizeof (info), .abi_version = RP_ABI_1_0 };
 	rp_value value = { .struct_size = sizeof (value), .abi_version = RP_ABI_1_0 };
 	uint64_t counts[256] = { 0 };
-	uint64_t total = 0;
+	uint64_t total = 0, reported = 0;
 	uint8_t *buffer = NULL;
 	uint32_t block;
 	rp_status status = RP_E_UNSUPPORTED;
@@ -117,9 +118,13 @@ inspect (rp_module module, const char *id, rp_job job, rp_stream stream, rp_repo
 		for (uint32_t i = 0; i < got; ++i)
 			++counts[buffer[i]];
 		total += got;
-		jobs->progress (job, total, info.size);
 		if (total > info.size)
 			break;
+		if (total - reported >= PROGRESS_STEP)
+		{
+			jobs->progress (job, total, info.size);
+			reported = total;
+		}
 	}
 	if (jobs->cancelled (job))
 	{
@@ -132,6 +137,9 @@ inspect (rp_module module, const char *id, rp_job job, rp_stream stream, rp_repo
 		status = RP_E_IO;
 		goto fail;
 	}
+
+	if (reported != total)
+		jobs->progress (job, total, info.size);
 
 	/* Publish only after verifying the entire stream. */
 	status = r->begin_group (report, info.name);
