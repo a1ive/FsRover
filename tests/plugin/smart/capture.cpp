@@ -67,10 +67,19 @@ void capture (uint32_t n, uint64_t size, bool ata)
 
 int main (int argc, char **argv)
 {
-	if (argc != 5)
+	if (argc != 5 && argc != 4)
 		return 2;
 	try
 	{
+		if (argc == 4)
+		{
+			std::string_view bus = argv[1];
+			auto n = number<uint32_t> (argv[2]);
+			auto size = number<uint64_t> (argv[3]);
+			require ((bus == "sata" || bus == "nvme") && n != UINT32_MAX && size);
+			capture (n, size, bus == "sata");
+			return 0;
+		}
 		auto a = number<uint32_t> (argv[1]), b = number<uint32_t> (argv[3]);
 		auto x = number<uint64_t> (argv[2]), y = number<uint64_t> (argv[4]);
 		require (x && y && a != b && a != UINT32_MAX && b != UINT32_MAX);

@@ -4,10 +4,11 @@ import hashlib
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-OUT = ROOT / "build/p54/legacy"
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) == 2 else ROOT / "build/p54/legacy"
 SOURCE = OUT / "src"
 REF = ROOT / "ref/libcdi"
 

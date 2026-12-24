@@ -5,6 +5,7 @@
 #include <rover.h>
 #include <cstdio>
 #include <chrono>
+#include <charconv>
 #include <filesystem>
 #include <fstream>
 #include "../../../FsRover/plugindlg.cpp"
@@ -149,11 +150,25 @@ static bool run_disk (int number, uint64_t size, const char *expected)
 	return ok && step == 2 && !active;
 }
 
+template<typename T> static bool parse_number (std::string_view text, T &out)
+{
+	auto end = text.data () + text.size ();
+	auto r = std::from_chars (text.data (), end, out);
+	return r.ec == std::errc () && r.ptr == end;
+}
+
 int main (int argc, char **argv)
 {
-	// The operator must pass two explicit decimal disk numbers and capacities
-	// (SATA, then NVMe). Without arguments exercise the extraction only.
-	if (argc != 1 && argc != 5)
+	// One named bus/number/size or the original SATA + NVMe pair.
+	bool single = argc == 4 && (std::string_view (argv[1]) == "sata" || std::string_view (argv[1]) == "nvme");
+	if (argc != 1 && argc != 5 && !single)
+		return 2;
+	int a = 0, b = 0;
+	uint64_t x = 0, y = 0;
+	if (argc != 1 && (!parse_number (argv[single ? 2 : 1], a) || a < 0
+		|| !parse_number (argv[single ? 3 : 2], x) || !x))
+		return 2;
+	if (argc == 5 && (!parse_number (argv[3], b) || b < 0 || a == b || !parse_number (argv[4], y) || !y))
 		return 2;
 	setvbuf (stdout, nullptr, _IONBF, 0);
 	InitCommonControls ();
@@ -170,11 +185,11 @@ int main (int argc, char **argv)
 	bool mounted = false;
 	backend_call ([&] { mounted = !rover_winfile_add ("img0", file.c_str (), 0); });
 	bool enabled = false;
-	if (argc == 5 && plugins::devices_allowed ())
+	if (argc != 1 && plugins::devices_allowed ())
 	{
 		plugins_start ();
 		for (auto &p : packages)
-			if (plugins::direct_package (p.info))
+			if (plugins::direct_package (p.info) && p.info.id == "org.fsrover.smart")
 				enabled = plugins::enable (p, locale, true);
 	}
 	printf ("mounted=%d enabled=%d\n", mounted, enabled);
@@ -184,11 +199,12 @@ int main (int argc, char **argv)
 		g_extracting = true;
 		backend_post (extract_task { { "(img0)/sample" }, fs::absolute ("extracted").wstring (), false });
 		pump (progress_seen);
-		if (enabled)
+		if (enabled && single)
+			result = run_disk (a, x, argv[1]);
+		else if (enabled)
 		{
-			auto a = run_disk (std::stoi (argv[1]), std::stoull (argv[2]), "sata");
-			auto b = run_disk (std::stoi (argv[3]), std::stoull (argv[4]), "nvme");
-			result = a && b;
+			result = run_disk (a, x, "sata");
+			result &= run_disk (b, y, "nvme");
 		}
 		pump (done);
 	}

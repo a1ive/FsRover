@@ -236,6 +236,67 @@ contain identifiers.
    opens. Legacy timings measure cached replay and UI work only. Hardware
    coverage for other buses and a real legacy scan remain separate gates.
 
+### Windows x64 multi-disk comparison
+
+Use a fresh private directory on a trusted local fixed drive. The following
+steps use the Release x64 build, a separately built pinned smartctl
+pre-8.0-667 and the offline libcdi reference described above. Keep the
+staged directory and plan under your control until testing finishes.
+The tests need direct SATA and NVMe examples with 512-byte logical sectors.
+The reference ATA names support disk numbers 0 through 25.
+
+In a normal VS developer prompt set `$root` to the fresh directory,
+`$smartctl` to the reviewed executable and `$numbers` to an explicit array
+of verified whole disk numbers. Check the plan against Get-Disk before
+elevating. Do not reuse a previous machine's disk numbers.
+
+```powershell
+python tests/plugin/smart/live.py --comparison "$root/tools"
+python tests/plugin/smart/legacy.py "$root/legacy"
+Copy-Item -LiteralPath build/x64/CliRover.exe,$smartctl -Destination "$root/tools"
+.\tests\plugin\smart\matrix.ps1 -Root $root -Numbers $numbers
+```
+
+In an elevated Windows PowerShell prompt from the repository root, set
+`$root` to the same path and run only the following command.
+
+```powershell
+.\tests\plugin\smart\matrix.ps1 -Root $root -Run
+```
+
+The script checks staged hashes and rechecks number, hashed UniqueId,
+model, firmware, bus and size. It runs sequentially, bracketing a separate
+raw capture, product CliRover JSON and the Release GUI harness with two
+smartctl reads. Each GUI run uses a fresh TAR extraction and two displayed
+snapshots. Review `hardware.log` for errors and extraction overlap.
+The harness supplies the selected disk entry and session approval. It
+does not exercise manual selection in the main tree. Known serial fields
+are removed. All captures and the plan should still be kept private.
+
+Back in the normal prompt, run offline checks only.
+
+```powershell
+python tests/plugin/smart/replay.py $root build/x64/p50/smartdb.exe
+python tests/plugin/smart/compare.py $root --matrix --advisories
+foreach ($n in $numbers) { python tests/plugin/smart/live.py "$root/hd$n/extracted" }
+```
+
+The legacy dialog requires pairs. The replay helper cycles the smaller
+set of saved pages to cover each disk, with no extra hardware reads.
+`smartdb --save-replay` writes both decoded reports alongside the input
+pages. The comparator checks each distinct disk once. It validates the
+six ATA raw bytes separately from the SkyHawk 7-byte composite values
+and compares the extra byte to the saved page. Stable values must match.
+For active disks it checks the interval between the two reference reads
+for NVMe counters, SkyHawk composite attributes and ATA 193, 241 and 242.
+For changing ATA temperature rows 190 and 194, one whole reference row
+must match. Temperatures outside the sampled range still fail. The
+`--advisories` option also checks HDD counts, row states, JSON severity
+and supported SSD estimates against the snapshots. Omit it for archived
+captures predating these fields. The libcdi comparison reports the HDD
+caution separately from the normalized thresholds. The comparator targets passing
+SMART status and complete vendor pages. It does not classify disk health.
+
 ## Evidence
 
 - `smartcheck` includes only the public SDK and platform headers. It loads the

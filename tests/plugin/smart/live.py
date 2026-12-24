@@ -10,8 +10,9 @@ import tarfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 BUILD = ROOT / "build/x64"
-COMPARE = sys.argv[1:] == ["--comparison"]
-OUT = ROOT / ("build/p54/live" if COMPARE else "build/p52/live")
+COMPARE = sys.argv[1:2] == ["--comparison"]
+OUT = (Path(sys.argv[2]).resolve() if COMPARE and len(sys.argv) == 3 else
+       ROOT / ("build/p54/live" if COMPARE else "build/p52/live"))
 SDK = ROOT / "packages/Microsoft.Web.WebView2.1.0.3650.58/build/native"
 OUT.mkdir(exist_ok=True, parents=True)
 

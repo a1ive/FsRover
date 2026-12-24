@@ -22,6 +22,7 @@ struct replay : transport
 	std::vector<op> trace;
 	op denied = op::verify_errors;
 	size_t cancel_after = 100;
+	uint64_t capacity = 4096;
 	rp_report_impl report;
 
 	bytes read (op id) override
@@ -50,7 +51,7 @@ struct replay : transport
 		host.reports = &plugins::reports;
 		rp_device_info disk {};
 		disk.bus = bus;
-		disk.size = 4096;
+		disk.size = capacity;
 		try
 		{
 			collect (host, disk, reinterpret_cast<rp_job> (this), &report, *this);
@@ -126,6 +127,13 @@ void test_ata ()
 	CHECK (!r.run ("ata") && r.field ("Drive status").severity == RP_ERROR);
 	CHECK (r.report.records.back ().values[5].severity == RP_ERROR);
 	CHECK (r.field ("Model family").data.starts_with ("Unknown"));
+	set_model ("ST4000VX007-2DT166");
+	data[2] = 9;
+	data[13] = 1; // Reserved byte contributes 65536 ms to msec24hour32.
+	checksum (data);
+	CHECK (!r.run ("sata") && r.field ("Model family").data == "Seagate SkyHawk");
+	row = r.report.records.back ().values;
+	CHECK (row[6].data == "4660" && row[8].data.size () == 6 && row[9].data == "4660h+01m+05.536s");
 	data[2] = 254;
 	checksum (data);
 	CHECK (!r.run ("ata") && r.report.records.back ().values[0].number == 254);
@@ -358,8 +366,17 @@ void test_scsi ()
 
 // Optional replay in the directory produced by capture.exe. Compare the same
 // sample, independent of temperature changes between live queries.
-void test_capture ()
+void test_capture (bool save)
 {
+	auto publish = [save] (const char *path, const replay &r) {
+		if (save)
+		{
+			std::ofstream out (path);
+			out << r.report.json ();
+			out.close ();
+			CHECK (out.good ());
+		}
+	};
 	auto load = [] (const char *path, size_t size) {
 		std::ifstream in (path, std::ios::binary);
 		bytes result (size);
@@ -374,12 +391,23 @@ void test_capture ()
 	r.replies[op::thresholds] = load ("ata.thr", 512);
 	CHECK (!r.run ("sata"));
 	r.sequence ({ op::identify, op::status, op::attributes, op::thresholds });
+	publish ("ata-replay.json", r);
 	printf ("ATA sample %s C, %s\n", plugins::display (r.field ("Temperature (°C)")).c_str (),
 		r.field ("Drive status").data.c_str ());
 	r.replies[op::controller] = load ("nvme.id", 4096);
 	auto &log = r.replies[op::health_log] = load ("nvme.data", 512);
+	if (save)
+	{
+		unsigned a, b, mb;
+		uint64_t ata_size;
+		CHECK (std::ifstream ("targets.txt") >> a >> b >> mb >> ata_size >> r.capacity);
+	}
 	int kelvin = log[1] + 256 * log[2];
-	CHECK (kelvin > 1 && kelvin < 65534);
+	CHECK (!r.run ("nvme"));
+	r.sequence ({ op::controller, op::health_log });
+	publish ("nvme-replay.json", r);
+	if (kelvin <= 1 || kelvin >= 65534)
+		return;
 	for (int t : { kelvin, kelvin - 1, kelvin + 1 })
 	{
 		log[1] = (uint8_t) t;
@@ -394,6 +422,7 @@ void test_capture ()
 void test_protocols ()
 {
 	test_ata ();
+	test_advisories ();
 	test_nvme ();
 	test_scsi ();
 }

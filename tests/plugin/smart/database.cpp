@@ -58,12 +58,13 @@ lookup (const char *model, bool known)
 
 void test_protocols ();
 void test_bridges ();
-void test_capture ();
+void test_capture (bool save);
 
 int
 main (int argc, char **argv)
 {
-	if (argc != 1 && (argc != 2 || std::strcmp (argv[1], "--capture")))
+	bool save = argc == 2 && !std::strcmp (argv[1], "--save-replay");
+	if (argc != 1 && !save && (argc != 2 || std::strcmp (argv[1], "--capture")))
 		return 2;
 	quiet_hook hook;
 	smartmon::lib_global_hook::set (hook);
@@ -76,7 +77,7 @@ main (int argc, char **argv)
 		test_protocols ();
 		test_bridges ();
 		if (argc == 2)
-			test_capture ();
+			test_capture (save);
 	}
 	smartmon::lib_global_hook::reset ();
 	std::puts (ok ? "PASS built-in presets" : "FAIL built-in presets");
