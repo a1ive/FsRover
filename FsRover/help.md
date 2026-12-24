@@ -1737,6 +1737,11 @@ current call to return.
   individual attribute thresholds. Blank thresholds are unavailable. The
   **Decoded** column uses the built-in drive database. Some attributes have
   vendor-specific units. Disabled SMART stays disabled.
+  On a confirmed rotating disk, check **HDD caution** even if **Drive status**
+  says **Passed**. A nonzero low 16-bit count for reallocated (05), pending
+  (C5) or offline uncorrectable (C6) sectors raises a separate warning.
+  An all-FF first four bytes is ignored. A normalized threshold failure
+  keeps its own status. The table uses decimal IDs 5, 197 and 198.
 - **NVMe** shows the controller health log, including critical warnings,
   temperature, available spare, percentage used and full-width counters.
   Capacity refers to the selected disk. A data unit represents 512,000

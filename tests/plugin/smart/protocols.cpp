@@ -143,6 +143,124 @@ void test_ata ()
 	puts ("PASS ATA identify/status/data/thresholds, disabled, presets, unknown, checksum and short data");
 }
 
+void test_advisories ()
+{
+	replay r;
+	auto &id = r.replies[op::identify] = bytes (512);
+	id[0] = 0x40;
+	id[164] = id[170] = 1;
+	id[167] = id[175] = 0x40;
+	auto identity = [&] (std::string model, std::string fw, unsigned rpm) {
+		fw.resize (8, ' ');
+		model.resize (40, ' ');
+		auto fields = fw + model;
+		for (size_t i = 0; i < fields.size (); ++i)
+			id[46 + (i ^ 1)] = fields[i];
+		id[434] = (uint8_t) rpm;
+		id[435] = (uint8_t) (rpm >> 8);
+	};
+	r.replies[op::status] = { 0x4f, 0xc2 };
+	auto &data = r.replies[op::attributes] = bytes (512);
+	data[0] = 1;
+	auto run = [&] {
+		checksum (data);
+		CHECK (!r.run ("sata"));
+		r.sequence ({ op::identify, op::status, op::attributes, op::thresholds });
+	};
+	constexpr auto life = "Estimated life remaining (%)";
+	auto absent = [&] (const char *label) { CHECK (r.report.json ().find (label) == std::string::npos); };
+	identity ("ST9500325AS", "0001SDM1", 5400);
+	data[2] = 5;
+	data[5] = data[6] = 95;
+	data[7] = 112;
+	data[14] = 0xc5;
+	data[20] = 1;
+	data[26] = 0xc6;
+	data[31] = 1;
+	run ();
+	CHECK (r.field ("Drive status").data == "Passed");
+	CHECK (r.field ("HDD caution 05 (reallocated sectors)").number == 112);
+	CHECK (r.field ("HDD caution C5 (pending sectors)").number == 256);
+	CHECK (r.field ("HDD caution C6 (offline uncorrectable sectors)").severity == RP_WARN);
+	CHECK (r.report.records.back ().values[5].data == "Caution (threshold unknown)");
+	auto &thr = r.replies[op::thresholds] = bytes (512);
+	thr[0] = 1;
+	thr[26] = 0xc6;
+	thr[27] = 36;
+	checksum (thr);
+	data[29] = data[30] = 95;
+	run ();
+	CHECK (r.report.records.back ().values[5].data == "Caution (threshold OK)");
+	data[30] = 35;
+	run ();
+	CHECK (r.report.records.back ().values[5].data == "Failed before");
+	data[29] = 35;
+	r.replies[op::status] = { 0xf4, 0x2c };
+	run ();
+	CHECK (r.report.records.back ().values[5].severity == RP_ERROR && r.field ("Drive status").severity == RP_ERROR);
+	r.replies[op::status] = { 0x4f, 0xc2 };
+	for (unsigned rpm : { 0u, 1u, 1024u, 65535u })
+	{
+		identity ("Unclassified", "", rpm);
+		run ();
+		absent ("HDD caution");
+	}
+	identity ("ST9500325AS", "0001SDM1", 5400);
+	data[7] = data[20] = 0;
+	data[9] = 1;
+	std::fill_n (data.begin () + 31, 4, 255);
+	run ();
+	absent ("HDD caution");
+
+	data.assign (512, 0);
+	data[0] = 1;
+	data[2] = 0xb1;
+	data[5] = 10;
+	data[7] = 37;
+	identity ("Samsung SSD 870 EVO 1TB", "SVT01B6Q", 1);
+	run ();
+	CHECK (r.field (life).number == 10 && r.field (life).severity == RP_WARN);
+	identity ("CT500MX500SSD1", "M3CR010", 1);
+	data[2] = 0xca;
+	data[5] = 63;
+	run ();
+	CHECK (r.field (life).number == 63 && r.field (life).severity == RP_NORMAL);
+	identity ("Unknown SSD", "", 1);
+	run ();
+	absent (life);
+	constexpr uint8_t layout[] = { 1, 5, 9, 12, 160, 161, 163, 164, 165, 166,
+		167, 168, 169, 175, 176, 177, 178, 181, 182, 192 };
+	for (size_t i = 0; i < std::size (layout); ++i)
+		data[2 + 12 * i] = layout[i];
+	data[19] = 33; // Nonzero 05 on SSD.
+	data[149] = 100;
+	data[151] = 11;
+	data[152] = 1;
+	identity ("Netac SSD 512GB", "U0330A0", 1);
+	run ();
+	absent ("HDD caution");
+	CHECK (r.field (life).number == 11 && r.field (life).severity == RP_NORMAL);
+	data[151] = 0;
+	run ();
+	CHECK (!r.field (life).number && r.field (life).severity == RP_WARN);
+	data[151] = 101;
+	run ();
+	absent (life);
+	data[151] = 80;
+	data[242] = 169;
+	run ();
+	absent (life);
+	data[242] = 0;
+	data[2] = 7;
+	run ();
+	absent (life);
+	data[2] = 1;
+	identity ("Netac SSD 512GB", "U0330A1", 1);
+	run ();
+	absent (life);
+	puts ("PASS HDD 05/C5/C6, sentinel and threshold precedence, SSD A9/B1/CA source and scope");
+}
+
 void test_nvme ()
 {
 	replay r;

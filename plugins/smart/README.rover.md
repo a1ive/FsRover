@@ -78,6 +78,40 @@ lists the firmware and protocol evidence, offline command traces and
 rejections. No USB bridge or RAID tunnel is enabled. Access denial stops
 the query even when it occurs while reading optional fields.
 
+## Health interpretation
+
+The policy follows the default thresholds in hiyohiyo's CrystalDiskInfo
+9.9.5 (MIT), commit `cabe686f0b09a8d0a777a24b410c0041630010ad`.
+See [DiskInfoDlgInit.cpp](https://github.com/hiyohiyo/CrystalDiskInfo/blob/cabe686f0b09a8d0a777a24b410c0041630010ad/DiskInfoDlgInit.cpp#L441-L444)
+and [AtaSmart.cpp](https://github.com/hiyohiyo/CrystalDiskInfo/blob/cabe686f0b09a8d0a777a24b410c0041630010ad/AtaSmart.cpp#L12522).
+Rover implements these interpretations from its existing snapshots. It
+does not load CrystalDiskInfo, read its settings or reproduce its overall
+disk rating.
+
+* **HDD** requires a valid nominal RPM from ATA Identify word 217.
+  Unknown, reserved and non-rotating values do not qualify. Reallocated
+  (05), pending (C5) and offline uncorrectable (C6) counts use the first
+  two raw bytes in little-endian order. The minimum warning count is one.
+  Ignore a low DWORD of all ones. Keep all six bytes visible. The SMART
+  summary reports each warning independently of the return status and
+  threshold page. A failed normalized threshold takes priority in the row.
+* **SSD** requires word 217 equal to one for ATA. A missing or duplicated
+  source attribute, an unrecognized layout or a percentage above 100
+  suppresses the ATA estimate. Values from 0 through 10 percent raise a
+  wear warning. This estimate cannot establish device health or predict
+  a failure date. A zero estimate is shown explicitly and does not set
+  the device's failure bit.
+
+| Evidence | Remaining endurance estimate |
+|---|---|
+| Netac SSD 512GB, U0330A0 and the first 20 IDs of the [Silicon Motion layout](https://github.com/hiyohiyo/CrystalDiskInfo/blob/cabe686f0b09a8d0a777a24b410c0041630010ad/AtaSmart.cpp#L5933) | A9 raw byte 0. The layout does not prove controller identity. |
+| drivedb `Samsung based SSDs` and model beginning with `Samsung SSD ` | B1 normalized current |
+| drivedb `Crucial/Micron Client SSDs` | CA normalized current |
+
+The model restrictions are deliberately narrower than CrystalDiskInfo's
+vendor detection. The original attribute names and raw/decoded columns
+continue to follow the pinned smartmontools database.
+
 ## Refreshing the pin
 
 1. Evaluate the new upstream revision in a **separate** full Git clone named
