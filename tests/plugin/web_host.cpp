@@ -55,12 +55,13 @@ static void abi (const std::wstring &root)
 		rp_stream_impl file;
 		file.name = "sample.web";
 		file.size = 10;
-		rp_host_api services { sizeof (services), RP_ABI_1_1, "en", &jobs, &streams, &reports, nullptr };
+		rp_host_api services { sizeof (services), RP_ABI_1_2, "abi12", &jobs, &streams, &reports, nullptr };
 		parser_limits limits;
 		limits.web = 4;
 		CHECK (!session.start ({ p.json, p.directory, { L"web.dll" } }, p.info.handlers.front (),
 			services, &job, &file, nullptr, limits));
-		std::string mime;
+		std::string mime, path_key;
+		CHECK (!session.entry (&job, path_key) && path_key == "index.html");
 		uint64_t id, size;
 		uint32_t flags, got;
 		char bytes[4];

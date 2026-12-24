@@ -156,9 +156,24 @@ static void cancellation (const fs::path &root)
 	plugin_worker worker;
 	viewer_session session (worker, "(img0)/cache.epub", generation (), "document", {
 		[&] (rp_job job, rp_stream stream) { return viewer->open (api.module, h->id, job, stream, &view); },
-		{}, [&] { viewer->close (view); view = nullptr; }
+		{}, [&] (rp_job) { viewer->close (view); view = nullptr; return RP_OK; }
 	});
 	CHECK (!session.open ().get ());
+	// The resource prefix ends four bytes before sizeof on all supported targets.
+	CHECK (!session.request ([&] (rp_job job, rp_stream)
+	{
+		rp_web_resource item { RP_WEB_RESOURCE_V1_1_SIZE - 1, RP_ABI_1_1 };
+		auto bytes = reinterpret_cast<unsigned char *> (&item);
+		memset (bytes + RP_WEB_RESOURCE_V1_1_SIZE, 0xa5, sizeof (item) - RP_WEB_RESOURCE_V1_1_SIZE);
+		CHECK (viewer->get_resource (view, job, "OPS/text/z.xhtml", &item) == RP_E_ABI);
+		item.struct_size = RP_WEB_RESOURCE_V1_1_SIZE;
+		CHECK (!viewer->get_resource (view, job, "OPS/text/z.xhtml", &item));
+		CHECK (item.struct_size == RP_WEB_RESOURCE_V1_1_SIZE && item.abi_version == RP_ABI_1_1);
+		for (size_t i = item.struct_size; i < sizeof (item); ++i)
+			CHECK (bytes[i] == 0xa5);
+		return RP_OK;
+	}).get ());
+	puts ("PASS Web resource prefix and caller tail");
 	hooks.cancelled = controlled;
 	auto result = session.request ([&] (rp_job job, rp_stream)
 	{

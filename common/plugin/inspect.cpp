@@ -158,9 +158,14 @@ rp_status RP_CALL stream_info (rp_stream s, rp_stream_info *out)
 {
 	if (!active || s != &active->stream || !out)
 		return RP_E_INVALID;
-	if (out->struct_size < RP_END (rp_stream_info, max_read) || (out->abi_version >> 16) != 1)
+	if (!RP_HAS (out, rp_stream_info, max_read, RP_ABI_1_0))
 		return RP_E_ABI;
-	*out = { sizeof (*out), RP_ABI_1_0, s->name.c_str (), s->size, s->flags, max_read };
+	out->struct_size = RP_STREAM_INFO_V1_0_SIZE;
+	out->abi_version = RP_ABI_1_0;
+	out->name = s->name.c_str ();
+	out->size = s->size;
+	out->flags = s->flags;
+	out->max_read = max_read;
 	return RP_OK;
 }
 

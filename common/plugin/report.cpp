@@ -101,7 +101,7 @@ std::string copy (rp_report r, const char *text)
 
 cell convert (rp_report r, const rp_value *v)
 {
-	check (v && v->struct_size >= RP_END (rp_value, as) && v->abi_version == RP_ABI_1_0, RP_E_ABI);
+	check (RP_HAS (v, rp_value, as, RP_ABI_1_0), RP_E_ABI);
 	check (v->severity <= RP_ERROR);
 	check (++r->count <= 100000, RP_E_LIMIT);
 	charge (r, sizeof (cell));

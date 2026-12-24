@@ -74,9 +74,20 @@ int main (int argc, char **argv)
 		&& !fcntl (pkg.image, F_ADD_SEALS, F_SEAL_WRITE | F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_SEAL));
 #endif
 	pkg.json = R"({"schema":1,"id":"org.test.parser","name":"Test","version":"1","target":"test","module":")"
-		+ file.filename ().string () + R"(","abi":{"major":1,"min_minor":0},"handlers":[
+		+ file.filename ().string () + R"(","abi":{"major":1,"min_minor":2},"handlers":[
 		{"id":"test","name":"Test","kind":"inspector"},{"id":"page","name":"Page","kind":"viewer"}]})";
 	auto info = parse_manifest (pkg.json);
+	CHECK (info.minimum == RP_ABI_1_2);
+	for (auto version : { RP_ABI_1_0, RP_ABI_1_1, RP_ABI_1_2, RP_ABI (1, 3), RP_ABI (2, 0) })
+	{
+		rp_report_impl output;
+		rp_value value {};
+		value.struct_size = sizeof (value);
+		value.abi_version = version;
+		value.type = RP_U64;
+		CHECK (reports.field (&output, "value", &value) == (version == RP_ABI (2, 0) ? RP_E_ABI : RP_OK));
+	}
+	puts ("PASS ABI 1.2 manifest and compatible report prefixes");
 	rp_stream_impl stream;
 	stream.name = (file.parent_path () / "private-check.txt").string ();
 	// This file is accessible to the parent. Only the test harness sends
@@ -176,6 +187,18 @@ int main (int argc, char **argv)
 	puts ("PASS parent loopback control, no worker connection accepted");
 #endif
 	puts ("PASS malformed frames, crash, early exit, timeout, cancellation, file/network denial, multi-block report and retry");
+	for (auto invalid : { "page-short", "page-long", "page-future" })
+	{
+		parser_session parser;
+		rp_job_impl job;
+		host.locale = invalid;
+		CHECK (!parser.start (pkg, info.handlers.back (), host, &job, &stream));
+		rp_page page {};
+		uint32_t count;
+		CHECK (parser.page (&job, 1, count, page) == RP_E_ABI);
+		CHECK (!parser.close ());
+	}
+	puts ("PASS page output capacity and version limits");
 	for (bool fail : { false, true, false })
 	{
 		parser_session parser;

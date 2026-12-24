@@ -108,6 +108,11 @@ writes diagnostics to stderr. Listing, extraction and FUSE skip plugins.
 `--no-plugins` rejects inspection. In GtkRover right-click one file and choose
 **Inspect…**. See [verification steps](tests/plugin/README.md).
 
+Windows and Linux x64 hosts offer experimental plugin ABI 1.2. A plugin
+can negotiate an earlier 1.x version. Check the relevant service table for
+platform capabilities. See the [SDK](sdk/rover_plugin.h) and
+[version rules](plugin.md#47-版本与结构体大小协商).
+
 The CLIs and GtkRover accept only the manifests and native modules pinned
 by SHA-256 at build time in `plugins/<name>/` beside the executable. Keep
 the executable and packages together.

@@ -695,7 +695,7 @@ inspect (rp_module module, const char *id, rp_job job, rp_stream stream, rp_repo
 	r.info.abi_version = RP_ABI_1_0;
 	TRY (host->streams->get_info (stream, &r.info));
 	status = RP_E_ABI;
-	if (r.info.struct_size < RP_END (rp_stream_info, max_read) || r.info.abi_version != RP_ABI_1_0
+	if (!RP_VALID_OUTPUT (r.info, RP_STREAM_INFO_V1_0_SIZE, RP_ABI_1_0, RP_ABI_1_0)
 		|| !r.info.name || !r.info.max_read)
 		goto fail;
 	TRY (parse (&r));
@@ -731,25 +731,22 @@ shutdown_plugin (rp_module module)
 	free (module);
 }
 
-#define COMPATIBLE(p, type, last) ((p) && (p)->struct_size >= RP_END (type, last) \
-	&& ((p)->abi_version >> 16) == 1)
-
 RP_EXPORT rp_status RP_CALL
 rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 {
 	rp_module module;
 	rp_status status = RP_E_ABI;
 
-	if ((abi >> 16) != 1 || !COMPATIBLE (host, rp_host_api, devices)
-		|| !COMPATIBLE (out, rp_plugin_api, shutdown)
-		|| !COMPATIBLE (host->jobs, rp_job_api, error)
+	if (!RP_SUPPORTS (abi, RP_ABI_1_0) || !RP_HAS (host, rp_host_api, devices, RP_ABI_1_0)
+		|| !RP_HAS (out, rp_plugin_api, shutdown, RP_ABI_1_0)
+		|| !RP_HAS (host->jobs, rp_job_api, error, RP_ABI_1_0)
 		|| !host->jobs->cancelled || !host->jobs->progress || !host->jobs->error)
 		goto fail;
 	/* Optional tables can be absent during descriptor enumeration. */
-	if (host->streams && (!COMPATIBLE (host->streams, rp_stream_api, release)
+	if (host->streams && (!RP_HAS (host->streams, rp_stream_api, release, RP_ABI_1_0)
 		|| !host->streams->get_info || !host->streams->read_at))
 		goto fail;
-	if (host->reports && (!COMPATIBLE (host->reports, rp_report_api, end_table)
+	if (host->reports && (!RP_HAS (host->reports, rp_report_api, end_table, RP_ABI_1_0)
 		|| !host->reports->begin_group || !host->reports->field || !host->reports->end_group
 		|| !host->reports->begin_table || !host->reports->row || !host->reports->end_table))
 		goto fail;
@@ -761,7 +758,7 @@ rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 		goto fail;
 	}
 	module->host = host;
-	out->struct_size = RP_END (rp_plugin_api, shutdown);
+	out->struct_size = RP_PLUGIN_API_V1_0_SIZE;
 	out->abi_version = RP_ABI_1_0;
 	out->id = "org.fsrover.exif";
 	out->name = "EXIF Inspector";

@@ -81,9 +81,9 @@ under `strace -e trace=%file,ioctl` from the build directory. Check that
 neither looks up external drive tables or accesses disk device nodes.
 Set `BUILD_TESTING=OFF` at configure time for just the library and module.
 
-The Linux manifest requires ABI 1.2. The Windows host remains at 1.1 and
-SMART uses the 1.0 prefix there. `device_host` checks version and buffer
-boundaries, the Linux locator, simulated node reuse and NVMe controller
+Both hosts offer ABI 1.2. The Linux manifest requires 1.2 for device
+location. On Windows SMART uses the 1.0 prefix. `device_host` checks version
+and buffer boundaries, the Linux locator, simulated node reuse and NVMe controller
 mapping using temporary sysfs fixtures. To load an original P5.0 Linux
 module as well, run `./device_host /absolute/path/to/old/smart.so` from the
 build directory with the trusted old build. No GTK or CLI host is involved.

@@ -109,7 +109,7 @@ def fixtures(root):
     package("duplicate").write_text('{"id":1,"\\u0069d":2}', encoding="utf-8")
     package("escape", module="../test.dll")
     package("absolute", module="C:\\test.dll")
-    package("new", abi=dict(major=1, min_minor=2))
+    package("new", abi=dict(major=1, min_minor=3))
     package("oversize").write_bytes(b"x" * 65537)
     package("invalid").write_bytes(b"\xff")
     package("viewer", handlers=[dict(id="pages", name="Pages", kind="viewer")])

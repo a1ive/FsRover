@@ -74,8 +74,6 @@ template<class F> rp_status invoke (F fn) noexcept
 	catch (...) { return RP_E_INTERNAL; }
 }
 
-#define COMPATIBLE(p, type, field) ((p) && (p)->struct_size >= RP_END (type, field) && ((p)->abi_version >> 16) == 1)
-
 rp_status RP_CALL open_font (rp_module module, const char *id, rp_job job, rp_stream stream, rp_view *out)
 {
 	if (!out)
@@ -90,7 +88,7 @@ rp_status RP_CALL open_font (rp_module module, const char *id, rp_job job, rp_st
 	auto status = io->get_info (stream, &info);
 	if (status)
 		return status;
-	if (!COMPATIBLE (&info, rp_stream_info, max_read) || !info.max_read)
+	if (!RP_VALID_OUTPUT (info, RP_STREAM_INFO_V1_0_SIZE, RP_ABI_1_0, RP_ABI_1_0) || !info.max_read)
 		return RP_E_ABI;
 	if (info.size == RP_UNKNOWN || !(info.flags & RP_STREAM_RANDOM))
 		return RP_E_UNSUPPORTED;
@@ -158,15 +156,18 @@ rp_status RP_CALL info (rp_view view, rp_job job, uint32_t index, rp_page *out)
 {
 	if (!view || !job || index >= view->pages.size ())
 		return RP_E_INVALID;
-	if (!COMPATIBLE (out, rp_page, height_pt))
+	if (!RP_HAS (out, rp_page, height_pt, RP_ABI_1_0))
 		return RP_E_ABI;
-	*out = { sizeof (*out), RP_ABI_1_0, font::width, font::height };
+	out->struct_size = RP_PAGE_V1_0_SIZE;
+	out->abi_version = RP_ABI_1_0;
+	out->width_pt = font::width;
+	out->height_pt = font::height;
 	return RP_OK;
 }
 
 rp_status RP_CALL render (rp_view view, rp_job job, const rp_tile *t)
 {
-	if (!COMPATIBLE (t, rp_tile, pixels))
+	if (!RP_HAS (t, rp_tile, pixels, RP_ABI_1_0))
 		return RP_E_ABI;
 	if (!view || !job || t->page >= view->pages.size () || !t->pixels || !t->dpi || t->dpi > 9600
 		|| !t->width || !t->height || t->width > 2048 || t->height > 2048 || t->stride < t->width * 4
@@ -196,17 +197,18 @@ void RP_CALL shutdown (rp_module module) { delete module; }
 
 RP_EXPORT rp_status RP_CALL rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 {
-	if ((abi >> 16) != 1 || !COMPATIBLE (host, rp_host_api, streams)
-		|| !COMPATIBLE (out, rp_plugin_api, shutdown)
-		|| !COMPATIBLE (host->jobs, rp_job_api, cancelled) || !host->jobs->cancelled)
+	if (!RP_SUPPORTS (abi, RP_ABI_1_0) || !RP_HAS (host, rp_host_api, streams, RP_ABI_1_0)
+		|| !RP_HAS (out, rp_plugin_api, shutdown, RP_ABI_1_0)
+		|| !RP_HAS (host->jobs, rp_job_api, cancelled, RP_ABI_1_0) || !host->jobs->cancelled)
 		return RP_E_ABI;
 	auto io = host->streams;
-	if (io && (!COMPATIBLE (io, rp_stream_api, read_at) || !io->get_info || !io->read_at))
+	if (io && (!RP_HAS (io, rp_stream_api, read_at, RP_ABI_1_0) || !io->get_info || !io->read_at))
 		return RP_E_ABI;
 	auto module = new (std::nothrow) rp_module_impl { host };
 	if (!module)
 		return RP_E_NOMEM;
-	*out = { sizeof (*out), RP_ABI_1_0, "org.fsrover.font", "Font", "0.1.0", "FsRover",
+	const rp_plugin_api result { RP_PLUGIN_API_V1_0_SIZE, RP_ABI_1_0, "org.fsrover.font", "Font", "0.1.0", "FsRover",
 		"Font specimens and glyphs", RP_CAP_VIEWER, module, 1, handler, shutdown };
+	std::memcpy (out, &result, result.struct_size);
 	return RP_OK;
 }

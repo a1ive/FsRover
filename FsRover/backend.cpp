@@ -1574,12 +1574,11 @@ get_info (rp_stream stream, rp_stream_info *info)
 {
 	if (!stream || !info || (stream->viewer && stream != binding.stream))
 		return RP_E_INVALID;
-	if (info->struct_size < RP_END (rp_stream_info, max_read)
-		|| (info->abi_version >> 16) != 1)
+	if (!RP_HAS (info, rp_stream_info, max_read, RP_ABI_1_0))
 		return RP_E_ABI;
 	if (stream->generation != generation ())
 		return RP_E_GONE;
-	info->struct_size = RP_END (rp_stream_info, max_read);
+	info->struct_size = RP_STREAM_INFO_V1_0_SIZE;
 	info->abi_version = RP_ABI_1_0;
 	info->name = stream->name.c_str ();
 	info->size = stream->size;

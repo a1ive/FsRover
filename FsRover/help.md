@@ -1859,7 +1859,8 @@ outlines. WOFF, WOFF2 and bitmap-only fonts are unsupported.
 
 ### Web Viewer plugins
 
-The Windows GUI supports experimental ABI 1.1 Web Viewer packages.
+The Windows GUI offers experimental plugin ABI 1.2. Web Viewer packages
+require ABI 1.1 or later.
 The x64 build includes **PDF** in `plugins\pdf`. Enable it for this session
 under **Settings → Plugins**. Right-click one file in an image or archive,
 choose **Open with → PDF Viewer** and confirm it is trusted and non-sensitive.
@@ -1968,7 +1969,7 @@ GUI features.
 
 The Windows GUI can run a native Inspector against one file, including a file
 inside a virtual disk or archive. This experimental release includes no
-pre-enabled plugins. For ABI 1.1 previews, see Web Viewer plugins above.
+pre-enabled plugins. For web previews, see Web Viewer plugins above.
 
 **Entropy Inspector** ships in `plugins\entropy`. To use it, skip to step 2.
 Select **Inspect → Entropy Inspector** to scan all logical bytes of the

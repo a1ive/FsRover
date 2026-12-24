@@ -43,7 +43,7 @@ rp_status RP_CALL info (rp_device token, rp_device_info *out)
 {
 	if (!borrowed || token != reinterpret_cast<rp_device> (binding.token) || !out)
 		return RP_E_INVALID;
-	if (out->struct_size < RP_END (rp_device_info, physical_number) || (out->abi_version >> 16) != 1)
+	if (!RP_HAS (out, rp_device_info, physical_number, RP_ABI_1_0))
 		return RP_E_ABI;
 	auto &d = *borrowed;
 	if (device_cancelled (binding.token))
@@ -61,7 +61,7 @@ rp_status RP_CALL info (rp_device token, rp_device_info *out)
 		catch (...) { return RP_E_NOMEM; }
 	}
 	described = true;
-	rp_device_info v { RP_END (rp_device_info, physical_number), RP_ABI_1_0,
+	rp_device_info v { RP_DEVICE_INFO_V1_0_SIZE, RP_ABI_1_0,
 		RP_DEVICE_PHYSICAL, 0, d.bus.c_str (), d.model.c_str (), d.identity.c_str (), d.size, d.number };
 	memcpy (out, &v, v.struct_size);
 	return RP_OK;

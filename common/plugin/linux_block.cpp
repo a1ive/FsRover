@@ -63,8 +63,8 @@ rp_status resolve_block (dev_t number, linux_block &out, const fs::path &sys)
 
 rp_status locate_block (const rp_device_info &info, linux_block &out, const fs::path &sys)
 {
-	if (info.abi_version < RP_ABI_1_2 || (info.abi_version >> 16) != 1
-		|| info.struct_size < RP_END (rp_device_info, disk_sequence)
+	if (!RP_SUPPORTS (info.abi_version, RP_ABI_1_2)
+		|| info.struct_size < RP_DEVICE_INFO_V1_2_SIZE
 		|| info.kind != RP_DEVICE_PHYSICAL || !(info.locator_flags & RP_LOC_BLOCK)
 		|| !info.disk_sequence)
 		return RP_E_UNSUPPORTED;

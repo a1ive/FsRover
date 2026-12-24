@@ -271,7 +271,7 @@ public:
 		verify ();
 		bool direct = direct_package (info);
 		static const rp_job_api device_jobs { sizeof (rp_job_api), RP_ABI_1_0, device_cancelled, progress, error };
-		host = { sizeof (host), RP_ABI_1_1, locale.c_str (), direct ? &device_jobs : &jobs, direct ? nullptr : &streams,
+		host = { sizeof (host), host_abi, locale.c_str (), direct ? &device_jobs : &jobs, direct ? nullptr : &streams,
 			&reports, direct ? &devices : nullptr };
 	}
 

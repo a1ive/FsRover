@@ -70,12 +70,14 @@ struct worker
 		{
 			args.end ();
 			require (web && view);
-			rp_web_entry e { sizeof (e), RP_ABI_1_1, nullptr };
+			auto maximum = std::min<uint32_t> (api.abi_version, web->abi_version);
+			rp_web_entry e { sizeof (e), maximum, nullptr };
 			auto rc = web->get_entry (view, token, &e);
 			if (rc)
 				return rc;
-			require (e.struct_size >= RP_END (rp_web_entry, path) && e.struct_size <= sizeof (e)
-				&& e.abi_version == RP_ABI_1_1 && e.path && strnlen (e.path, 2049) <= 2048);
+			if (!RP_VALID_OUTPUT (e, RP_WEB_ENTRY_V1_1_SIZE, RP_ABI_1_1, maximum))
+				return RP_E_ABI;
+			require (e.path && strnlen (e.path, 2049) <= 2048);
 			out.text (e.path);
 			break;
 		}
@@ -84,14 +86,16 @@ struct worker
 			auto path = args.take (2048);
 			args.end ();
 			require (web && view);
+			auto maximum = std::min<uint32_t> (api.abi_version, web->abi_version);
 			rp_web_resource r {};
 			r.struct_size = sizeof (r);
-			r.abi_version = RP_ABI_1_1;
+			r.abi_version = maximum;
 			auto rc = web->get_resource (view, token, path.c_str (), &r);
 			if (rc)
 				return rc;
-			require (r.struct_size >= RP_END (rp_web_resource, flags) && r.struct_size <= sizeof (r)
-				&& r.abi_version == RP_ABI_1_1 && r.mime && strnlen (r.mime, 65) <= 64);
+			if (!RP_VALID_OUTPUT (r, RP_WEB_RESOURCE_V1_1_SIZE, RP_ABI_1_1, maximum))
+				return RP_E_ABI;
+			require (r.mime && strnlen (r.mime, 65) <= 64);
 			if (r.size == RP_UNKNOWN || !(r.flags & RP_STREAM_RANDOM))
 				return RP_E_INVALID;
 			out.text (r.mime);
@@ -129,11 +133,13 @@ struct worker
 			}
 			if (index >= pages)
 				return RP_E_INVALID;
-			rp_page info { sizeof (info), RP_ABI_1_0, 0, 0 };
+			auto maximum = std::min<uint32_t> (api.abi_version, viewer->abi_version);
+			rp_page info { sizeof (info), maximum, 0, 0 };
 			auto rc = viewer->page_info (view, token, index, &info);
 			if (rc)
 				return rc;
-			require (info.struct_size == sizeof (info) && info.abi_version == RP_ABI_1_0);
+			if (!RP_VALID_OUTPUT (info, RP_PAGE_V1_0_SIZE, RP_ABI_1_0, maximum))
+				return RP_E_ABI;
 			current = index;
 			dimensions = info;
 			out.put (pages);
@@ -217,9 +223,9 @@ rp_status RP_CALL metadata (rp_stream s, rp_stream_info *out)
 {
 	if (!active || s != &active->file || !out)
 		return RP_E_INVALID;
-	if (out->struct_size < RP_END (rp_stream_info, max_read) || (out->abi_version >> 16) != 1)
+	if (!RP_HAS (out, rp_stream_info, max_read, RP_ABI_1_0))
 		return RP_E_ABI;
-	out->struct_size = RP_END (rp_stream_info, max_read);
+	out->struct_size = RP_STREAM_INFO_V1_0_SIZE;
 	out->abi_version = RP_ABI_1_0;
 	out->name = s->name.c_str ();
 	out->size = s->size;

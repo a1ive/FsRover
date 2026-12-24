@@ -2,6 +2,7 @@
 #define RP_BUILD_PLUGIN
 #include "cert.h"
 #include "../common/pe_image.h"
+#include <cstring>
 #include <new>
 
 struct rp_module_impl
@@ -193,8 +194,8 @@ static rp_status RP_CALL inspect (rp_module mod, const char *id, rp_job job, rp_
 		im.info.struct_size = sizeof (im.info);
 		im.info.abi_version = RP_ABI_1_0;
 		check (host->streams->get_info (stream, &im.info));
-		require (im.info.struct_size >= RP_END (rp_stream_info, max_read) && im.info.max_read
-			&& im.info.abi_version == RP_ABI_1_0, RP_E_ABI);
+		require (RP_VALID_OUTPUT (im.info, RP_STREAM_INFO_V1_0_SIZE, RP_ABI_1_0, RP_ABI_1_0)
+			&& im.info.max_read, RP_E_ABI);
 		report r { host, job, out };
 		r.group ("Certificate Inspector");
 		r.text ("Verification", "Not performed");
@@ -226,7 +227,7 @@ static rp_status RP_CALL inspect (rp_module mod, const char *id, rp_job job, rp_
 
 static rp_status RP_CALL probe (rp_module, const char *id, const rp_probe_input *in, uint32_t *score)
 {
-	if (!in || in->struct_size < RP_END (rp_probe_input, prefix_size) || !score)
+	if (!RP_HAS (in, rp_probe_input, prefix_size, RP_ABI_1_0) || !score)
 		return RP_E_INVALID;
 	*score = 0;
 	if (!in->prefix_size)
@@ -270,28 +271,26 @@ static rp_status RP_CALL get_handler (rp_module, uint32_t i, const rp_handler **
 static void RP_CALL shutdown_plugin (rp_module m) { delete m; }
 }
 
-#define COMPATIBLE(p, type, last) ((p) && (p)->struct_size >= RP_END (type, last) \
-	&& ((p)->abi_version >> 16) == 1)
-
 RP_EXPORT rp_status RP_CALL
 rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 {
-	if ((abi >> 16) != 1 || !COMPATIBLE (host, rp_host_api, devices)
-		|| !COMPATIBLE (out, rp_plugin_api, shutdown)
-		|| !COMPATIBLE (host->jobs, rp_job_api, error)
+	if (!RP_SUPPORTS (abi, RP_ABI_1_0) || !RP_HAS (host, rp_host_api, devices, RP_ABI_1_0)
+		|| !RP_HAS (out, rp_plugin_api, shutdown, RP_ABI_1_0)
+		|| !RP_HAS (host->jobs, rp_job_api, error, RP_ABI_1_0)
 		|| !host->jobs->cancelled || !host->jobs->error)
 		return RP_E_ABI;
-	if (host->streams && (!COMPATIBLE (host->streams, rp_stream_api, release)
+	if (host->streams && (!RP_HAS (host->streams, rp_stream_api, release, RP_ABI_1_0)
 		|| !host->streams->get_info || !host->streams->read_at))
 		return RP_E_ABI;
-	if (host->reports && (!COMPATIBLE (host->reports, rp_report_api, end_table)
+	if (host->reports && (!RP_HAS (host->reports, rp_report_api, end_table, RP_ABI_1_0)
 		|| !host->reports->begin_group || !host->reports->field || !host->reports->end_group))
 		return RP_E_ABI;
 	auto m = new (std::nothrow) rp_module_impl { host };
 	if (!m)
 		return RP_E_NOMEM;
-	*out = { sizeof (*out), RP_ABI_1_0, "org.fsrover.cert", "Certificate Inspector", "1.0.0",
+	const rp_plugin_api result { RP_PLUGIN_API_V1_0_SIZE, RP_ABI_1_0, "org.fsrover.cert", "Certificate Inspector", "1.0.0",
 		"FsRover", "Offline X.509, PKCS#7 and Authenticode metadata", RP_CAP_INSPECTOR,
 		m, uint32_t (std::size (cert::handlers)), cert::get_handler, cert::shutdown_plugin };
+	std::memcpy (out, &result, result.struct_size);
 	return RP_OK;
 }

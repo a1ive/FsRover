@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Test-only SDK client. No host code, paths or test modes in shipping modules.
 #define RP_BUILD_PLUGIN
+#pragma pack(push, 2)
 #include "../../sdk/rover_plugin.h"
+struct packing_check { uint64_t value; };
+#pragma pack(pop)
+static_assert (alignof (packing_check) == 2);
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -132,7 +136,7 @@ rp_status RP_CALL inspect (rp_module, const char *, rp_job job, rp_stream stream
 	std::string data (2 * 1024 * 1024 + 3, 'x');
 	rp_value v {};
 	v.struct_size = sizeof (v);
-	v.abi_version = RP_ABI_1_0;
+	v.abi_version = RP_ABI_1_2;
 	v.type = RP_BYTES;
 	v.as.bytes = { reinterpret_cast<const uint8_t *> (data.data ()), uint32_t (data.size ()) };
 	return host->reports->field (output, "multi-block", &v);
@@ -146,6 +150,16 @@ rp_status RP_CALL open_view (rp_module, const char *, rp_job, rp_stream s, rp_vi
 rp_status RP_CALL count (rp_view, rp_job, uint32_t *out) { *out = 2; return RP_OK; }
 rp_status RP_CALL page (rp_view, rp_job, uint32_t, rp_page *out)
 {
+	if (out->abi_version != RP_ABI_1_2)
+		return RP_E_ABI;
+	if (!strcmp (mode, "page-future"))
+		out->abi_version = RP_ABI (1, 3);
+	else if (!strcmp (mode, "page-short"))
+		out->struct_size = RP_PAGE_V1_0_SIZE - 1;
+	else if (!strcmp (mode, "page-long"))
+		out->struct_size = sizeof (*out) + 1;
+	else if (!strcmp (mode, "tile-exit"))
+		out->abi_version = RP_ABI_1_0;
 	out->width_pt = 72;
 	out->height_pt = 36;
 	return RP_OK;
@@ -167,10 +181,10 @@ void RP_CALL close_view (rp_view v)
 rp_status RP_CALL handler (rp_module, uint32_t index, const rp_handler **out)
 {
 	static const rp_inspector_api inspector { sizeof (inspector), RP_ABI_1_0, inspect };
-	static const rp_viewer_api viewer { sizeof (viewer), RP_ABI_1_0, open_view, count, page, render, close_view };
+	static const rp_viewer_api viewer { sizeof (viewer), RP_ABI_1_2, open_view, count, page, render, close_view };
 	static const rp_handler list[] = {
 		{ sizeof (rp_handler), RP_ABI_1_0, "test", "Test", RP_INSPECTOR, nullptr, nullptr, &inspector, nullptr, nullptr },
-		{ sizeof (rp_handler), RP_ABI_1_0, "page", "Page", RP_VIEWER, nullptr, &viewer, nullptr, nullptr, nullptr }
+		{ sizeof (rp_handler), RP_ABI_1_2, "page", "Page", RP_VIEWER, nullptr, &viewer, nullptr, nullptr, nullptr }
 	};
 	if (index >= 2)
 		return RP_E_INVALID;
@@ -185,11 +199,13 @@ void RP_CALL stop (rp_module)
 }
 }
 
-RP_EXPORT rp_status RP_CALL rover_plugin_init (uint32_t, const rp_host_api *h, rp_plugin_api *api)
+RP_EXPORT rp_status RP_CALL rover_plugin_init (uint32_t abi, const rp_host_api *h, rp_plugin_api *api)
 {
+	if (abi != RP_ABI_1_2 || h->abi_version != abi || api->abi_version != abi)
+		return RP_E_ABI;
 	host = h;
 	mode = h->locale;
-	*api = { sizeof (*api), RP_ABI_1_0, "org.test.parser", "Test", "1", nullptr, nullptr,
+	*api = { sizeof (*api), RP_ABI_1_2, "org.test.parser", "Test", "1", nullptr, nullptr,
 		RP_CAP_INSPECTOR | RP_CAP_VIEWER, nullptr, 2, handler, stop };
 	return RP_OK;
 }

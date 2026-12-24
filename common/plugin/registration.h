@@ -6,42 +6,31 @@
 
 namespace plugins
 {
-#ifdef _WIN32
-constexpr uint32_t host_abi = RP_ABI_1_1;
-#else
-constexpr uint32_t host_abi = RP_ABI_1_2;
-#endif
-
-template<class T>
-bool valid (const T *p, size_t end)
-{
-	return p && p->struct_size >= end && p->abi_version >= RP_ABI_1_0 && p->abi_version <= host_abi;
-}
+constexpr uint32_t host_abi = RP_ABI_CURRENT;
 
 inline bool valid_handler (const rp_handler *h, uint32_t negotiated)
 {
-	if (!valid (h, RP_END (rp_handler, device_tool)) || !h->id || !h->name || !*h->name)
+	if (!RP_HAS (h, rp_handler, device_tool, RP_ABI_1_0) || !h->id || !h->name || !*h->name)
 		return false;
 	auto v = h->viewer;
 	auto i = h->inspector;
 	auto d = h->device_tool;
-	auto w = negotiated >= RP_ABI_1_1 && h->abi_version >= RP_ABI_1_1
-		&& h->struct_size >= RP_END (rp_handler, web_viewer) ? h->web_viewer : nullptr;
+	auto w = negotiated >= RP_ABI_1_1 && RP_HAS (h, rp_handler, web_viewer, RP_ABI_1_1)
+		? h->web_viewer : nullptr;
 	if (h->kind == RP_WEB_VIEWER)
-		return !v && !i && !d && valid (w, RP_END (rp_web_viewer_api, close))
-			&& w->abi_version == RP_ABI_1_1 && w->open && w->get_entry
-			&& w->get_resource && w->read_resource && w->close;
+		return !v && !i && !d && RP_HAS (w, rp_web_viewer_api, close, RP_ABI_1_1)
+			&& w->open && w->get_entry && w->get_resource && w->read_resource && w->close;
 	if (w)
 		return false;
 	switch (h->kind)
 	{
 	case RP_VIEWER:
-		return !i && !d && valid (v, RP_END (rp_viewer_api, close))
+		return !i && !d && RP_HAS (v, rp_viewer_api, close, RP_ABI_1_0)
 			&& v->open && v->page_count && v->page_info && v->render && v->close;
 	case RP_INSPECTOR:
-		return !v && !d && valid (i, RP_END (rp_inspector_api, inspect)) && i->inspect;
+		return !v && !d && RP_HAS (i, rp_inspector_api, inspect, RP_ABI_1_0) && i->inspect;
 	case RP_DEVICE_TOOL:
-		return !v && !i && !h->probe && valid (d, RP_END (rp_device_tool_api, run)) && d->run;
+		return !v && !i && !h->probe && RP_HAS (d, rp_device_tool_api, run, RP_ABI_1_0) && d->run;
 	default:
 		return false;
 	}
@@ -64,8 +53,7 @@ void register_module (rp_init_fn init, const rp_host_api &host, const manifest &
 	auto status = init (host.abi_version, &host, &out);
 	if (status)
 		throw init_error (status);
-	if (!valid (&out, RP_END (rp_plugin_api, shutdown))
-		|| out.struct_size > sizeof (out) || !out.shutdown)
+	if (!RP_VALID_OUTPUT (out, RP_PLUGIN_API_V1_0_SIZE, RP_ABI_1_0, host.abi_version) || !out.shutdown)
 	{
 		/* No verified shutdown entry. Keep the image mapped until exit. */
 		library = nullptr;

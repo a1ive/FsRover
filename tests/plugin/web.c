@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* Test-only ABI 1.1 provider. No WebView2 or host headers. */
+/* Test-only ABI 1.1/1.2 provider. No WebView2 or host headers. */
 #define RP_BUILD_PLUGIN
 #include "rover_plugin.h"
 #include <windows.h>
@@ -7,6 +7,7 @@
 
 struct rp_view_impl { rp_stream stream; uint64_t size; };
 static const rp_host_api *host;
+static uint32_t selected;
 static struct rp_view_impl current;
 static DWORD thread;
 static char mode[32];
@@ -37,7 +38,7 @@ static rp_status RP_CALL open_view (rp_module m, const char *id, rp_job job, rp_
 static rp_status RP_CALL entry (rp_view view, rp_job job, rp_web_entry *out)
 {
 	if (view != &current || host->jobs->cancelled (job) || out->struct_size < sizeof (*out)
-		|| out->abi_version != RP_ABI_1_1)
+		|| out->abi_version != selected)
 		return RP_E_INVALID;
 	out->path = !strcmp (mode, "escape") ? "../bad" : "index.html";
 	check_thread ();
@@ -46,7 +47,7 @@ static rp_status RP_CALL entry (rp_view view, rp_job job, rp_web_entry *out)
 
 static rp_status RP_CALL lookup (rp_view view, rp_job job, const char *path, rp_web_resource *out)
 {
-	if (view != &current || out->struct_size < sizeof (*out) || out->abi_version != RP_ABI_1_1)
+	if (view != &current || out->struct_size < sizeof (*out) || out->abi_version != selected)
 		return RP_E_INVALID;
 	if (!strcmp (mode, "exit"))
 		ExitProcess (1);
@@ -136,7 +137,7 @@ static void RP_CALL shutdown_web (rp_module m)
 
 RP_EXPORT rp_status RP_CALL rover_plugin_init (uint32_t abi, const rp_host_api *h, rp_plugin_api *out)
 {
-	if (abi != RP_ABI_1_1 || h->abi_version != abi || h->struct_size < RP_END (rp_host_api, streams)
+	if (!RP_SUPPORTS (abi, RP_ABI_1_1) || h->abi_version != abi || h->struct_size < RP_END (rp_host_api, streams)
 		|| out->struct_size < sizeof (*out) || out->abi_version != abi)
 		return RP_E_ABI;
 	host = h;
@@ -144,10 +145,14 @@ RP_EXPORT rp_status RP_CALL rover_plugin_init (uint32_t abi, const rp_host_api *
 	mode[0] = 0;
 	if (h->locale)
 		strncpy_s (mode, sizeof (mode), h->locale, _TRUNCATE);
-	*out = (rp_plugin_api) { sizeof (*out), abi, "org.test.web", "Web", "1", NULL, NULL,
+	selected = !strcmp (mode, "abi12") ? RP_ABI_1_2 : RP_ABI_1_1;
+	if (selected > abi)
+		return RP_E_ABI;
+	web.abi_version = selected;
+	*out = (rp_plugin_api) { sizeof (*out), selected, "org.test.web", "Web", "1", NULL, NULL,
 		RP_CAP_WEB_VIEWER, NULL, 1, handler, shutdown_web };
 	page.struct_size = !strcmp (mode, "short") ? RP_END (rp_handler, device_tool) : sizeof (page);
-	page.abi_version = !strcmp (mode, "old") ? RP_ABI_1_0 : abi;
+	page.abi_version = !strcmp (mode, "old") ? RP_ABI_1_0 : selected;
 	web.read_resource = !strcmp (mode, "null") ? NULL : read_data;
 	if (!strcmp (mode, "caps"))
 		out->capabilities = RP_CAP_INSPECTOR;

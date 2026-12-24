@@ -41,9 +41,6 @@ template<class F> rp_status invoke (const input &in, F fn) noexcept
 	catch (...) { return RP_E_INTERNAL; }
 }
 
-#define COMPATIBLE(p, type, field) ((p) && (p)->struct_size >= RP_END (type, field) \
-	&& ((p)->abi_version >> 16) == 1)
-
 rp_status RP_CALL open_book (rp_module module, const char *id, rp_job job, rp_stream stream, rp_view *out)
 {
 	if (!id || strcmp (id, "document") || !job || !stream || !out)
@@ -56,7 +53,7 @@ rp_status RP_CALL open_book (rp_module module, const char *id, rp_job job, rp_st
 	auto status = io->get_info (stream, &info);
 	if (status)
 		return status;
-	if (info.struct_size < RP_END (rp_stream_info, max_read) || info.abi_version != RP_ABI_1_0 || !info.max_read)
+	if (!RP_VALID_OUTPUT (info, RP_STREAM_INFO_V1_0_SIZE, RP_ABI_1_0, RP_ABI_1_0) || !info.max_read)
 		return RP_E_ABI;
 	if (info.size == RP_UNKNOWN || !(info.flags & RP_STREAM_RANDOM))
 		return RP_E_UNSUPPORTED;
@@ -77,17 +74,19 @@ rp_status RP_CALL open_book (rp_module module, const char *id, rp_job job, rp_st
 
 rp_status RP_CALL entry (rp_view view, rp_job job, rp_web_entry *out)
 {
-	if (!COMPATIBLE (out, rp_web_entry, path) || out->abi_version < RP_ABI_1_1)
+	if (!RP_HAS (out, rp_web_entry, path, RP_ABI_1_1))
 		return RP_E_ABI;
 	if (view->host->jobs->cancelled (job))
 		return RP_E_CANCELLED;
-	*out = { sizeof (*out), RP_ABI_1_1, contents };
+	out->struct_size = RP_WEB_ENTRY_V1_1_SIZE;
+	out->abi_version = RP_ABI_1_1;
+	out->path = contents;
 	return RP_OK;
 }
 
 rp_status RP_CALL lookup (rp_view view, rp_job job, const char *path, rp_web_resource *out)
 {
-	if (!COMPATIBLE (out, rp_web_resource, flags) || out->abi_version < RP_ABI_1_1)
+	if (!RP_HAS (out, rp_web_resource, flags, RP_ABI_1_1))
 		return RP_E_ABI;
 	if (!path || !job)
 		return RP_E_INVALID;
@@ -100,7 +99,7 @@ rp_status RP_CALL lookup (rp_view view, rp_job job, const char *path, rp_web_res
 		auto index = it->second;
 		auto &data = book.load (in, index);
 		/* The caller may provide only the ABI prefix without tail padding. */
-		out->struct_size = RP_END (rp_web_resource, flags);
+		out->struct_size = RP_WEB_RESOURCE_V1_1_SIZE;
 		out->abi_version = RP_ABI_1_1;
 		out->id = index + 1;
 		out->mime = book.resources[index].mime.c_str ();
@@ -155,18 +154,19 @@ void RP_CALL shutdown (rp_module module)
 
 RP_EXPORT rp_status RP_CALL rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 {
-	if ((abi >> 16) != 1 || abi < RP_ABI_1_1
-		|| !COMPATIBLE (host, rp_host_api, streams) || host->abi_version < RP_ABI_1_1
-		|| !COMPATIBLE (out, rp_plugin_api, shutdown) || out->abi_version < RP_ABI_1_1
-		|| !COMPATIBLE (host->jobs, rp_job_api, cancelled) || !host->jobs->cancelled)
+	if (!RP_SUPPORTS (abi, RP_ABI_1_1)
+		|| !RP_HAS (host, rp_host_api, streams, RP_ABI_1_1)
+		|| !RP_HAS (out, rp_plugin_api, shutdown, RP_ABI_1_1)
+		|| !RP_HAS (host->jobs, rp_job_api, cancelled, RP_ABI_1_0) || !host->jobs->cancelled)
 		return RP_E_ABI;
 	auto io = host->streams;
-	if (io && (!COMPATIBLE (io, rp_stream_api, release) || !io->get_info || !io->read_at || !io->retain || !io->release))
+	if (io && (!RP_HAS (io, rp_stream_api, release, RP_ABI_1_0) || !io->get_info || !io->read_at || !io->retain || !io->release))
 		return RP_E_ABI;
 	auto module = new (std::nothrow) rp_module_impl { host };
 	if (!module)
 		return RP_E_NOMEM;
-	*out = { sizeof (*out), RP_ABI_1_1, "org.fsrover.epub", "EPUB", "0.1.0", "FsRover",
+	const rp_plugin_api result { RP_PLUGIN_API_V1_0_SIZE, RP_ABI_1_1, "org.fsrover.epub", "EPUB", "0.1.0", "FsRover",
 		"Read a static EPUB using the host's WebView2 viewer", RP_CAP_WEB_VIEWER, module, 1, get_handler, shutdown };
+	std::memcpy (out, &result, result.struct_size);
 	return RP_OK;
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #define RP_BUILD_PLUGIN
 #include "health.h"
+#include <cstring>
 #include <new>
 
 #ifdef _MSC_VER
@@ -49,7 +50,7 @@ run (rp_module, const char *id, rp_job job, rp_device device, uint32_t action, r
 
 const rp_device_tool_api tool = { sizeof (tool), required, run };
 const rp_handler handler = {
-	RP_END (rp_handler, device_tool), required, "health", "SMART",
+	RP_HANDLER_V1_0_SIZE, required, "health", "SMART",
 	RP_DEVICE_TOOL, nullptr, nullptr, nullptr, &tool, nullptr
 };
 
@@ -71,18 +72,12 @@ shutdown_plugin (rp_module)
 
 } // namespace
 
-#define COMPATIBLE(p, type, last) ((p) && (p)->struct_size >= RP_END (type, last) \
-	&& ((p)->abi_version >> 16) == 1)
-
-static_assert (sizeof (rp_plugin_api) == RP_END (rp_plugin_api, shutdown));
-
 RP_EXPORT rp_status RP_CALL
 rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 {
-	if ((abi >> 16) != 1 || !COMPATIBLE (host, rp_host_api, devices)
-		|| !COMPATIBLE (out, rp_plugin_api, shutdown)
-		|| abi < required || host->abi_version < required || out->abi_version < required
-		|| !COMPATIBLE (host->jobs, rp_job_api, error)
+	if (!RP_SUPPORTS (abi, required) || !RP_HAS (host, rp_host_api, devices, required)
+		|| !RP_HAS (out, rp_plugin_api, shutdown, required)
+		|| !RP_HAS (host->jobs, rp_job_api, error, RP_ABI_1_0)
 		|| !host->jobs->cancelled || !host->jobs->progress || !host->jobs->error)
 		return RP_E_ABI;
 
@@ -99,14 +94,15 @@ rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 		{
 			auto d = host->devices;
 			auto r = host->reports;
-			services = COMPATIBLE (d, rp_device_api, query) && d->abi_version >= required
-				&& d->get_info && COMPATIBLE (r, rp_report_api, end_table)
+			services = RP_HAS (d, rp_device_api, query, required)
+				&& d->get_info && RP_HAS (r, rp_report_api, end_table, RP_ABI_1_0)
 				&& r->begin_group && r->field && r->end_group && r->begin_table && r->row && r->end_table
 				? host : nullptr;
-			*out = { RP_END (rp_plugin_api, shutdown), required,
+			const rp_plugin_api result { RP_PLUGIN_API_V1_0_SIZE, required,
 				"org.fsrover.smart", "SMART", "0.1.0", "FsRover",
 				"Read-only SMART health report", RP_CAP_DEVICE_TOOL,
 				nullptr, 1, get_handler, shutdown_plugin };
+			std::memcpy (out, &result, result.struct_size);
 			return RP_OK;
 		}
 		status = RP_E_CORRUPT;

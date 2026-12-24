@@ -1,6 +1,6 @@
 # FsRover 插件机制设计与实施计划
 
-**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 宿主支持 ABI 1.1，Linux x64 产品与独立设备宿主支持 ABI 1.2，均未冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。[P5.6](tests/plugin/flashid/README.md) 已接入独立诊断包、同盘互斥和标准 Identify，尚无确认内嵌布局的实盘型号。[P6](common/plugin/inspect.cpp) 已接入两个 CLI 和 GTK 结构化报告，设备跨系统实盘对照待补。[P7](common/plugin/isolation.cpp) 已为文件 Inspector 和 Web Viewer 引入受限子进程。[P8.0～P8.5](plugins/font/README.md) 已接入 Windows 和 Linux x64 GtkRover 分页位图窗口和字体预览，ABI 仍为实验性。[P9.0～P9.3](plugins/cert/) 已提供离线证书、签名容器和 PE 内嵌签名检查。[P9.4](tests/plugin/README.md#p94-certificate-release-checks) 已接入发布包回归和 GTK 后端对照。冻结条件见第 8 节。
+**状态**　Windows P1～P3 已接入实验性 Inspector，随包提供 [Entropy](plugins/entropy/entropy.c)、[PE](plugins/pe/) 和 [EXIF](plugins/exif/)。[SDK 头文件](sdk/rover_plugin.h) 是当前编译依据，Windows 和 Linux x64 产品宿主均支持 ABI 1.2，尚未正式冻结。[P4.0 独立原型](tests/plugin/p4/README.md)已在 Windows x64 验证 WebView2 和 Shell Preview Handler。P4.1 已实现 Windows 宿主的[会话与只读流](FsRover/viewerstream.h)。P4.2 已接入 Windows [WebView2 宿主](FsRover/webview.cpp)与“打开方式”菜单。P4.3 已随 Windows x64 版提供 [PDF Viewer](plugins/pdf/pdf.c)，需兼容的 WebView2 Runtime，单文件上限 16 MiB。P4.5 已接入 [Shell 流式预览](FsRover/shellview.cpp)，普通权限下按会话单独启用。P4.4 已为三个 Windows 架构提供 [EPUB Viewer](plugins/epub/)，面向可信、非敏感的静态书籍。P4.6 已支持用户单独授权复用本实例的 [WinFsp 或 Dokan 只读挂载](FsRover/dokanfs.cpp)。[P5.0](tests/plugin/smart/README.md) 已验证独立 SMART 模块的注册和内置数据库。[P5.1](tests/plugin/smart/README.md) 已接入 Windows DeviceTool 宿主，并验证 Linux 设备定位。[P5.2](tests/plugin/smart/README.md) 已实现直连 ATA、NVMe、SCSI 查询，在 Windows x64 验证了 SATA 和 NVMe 实盘。[P5.3](plugins/smart/bridges.md) 已完成桥接离线审核和异常验证，尚未准入 USB 实盘。[P5.4](scripts/package_windows.py) 已接入 Windows 默认随包构建与发布检查，实盘和字段覆盖仍有缺口，保留 libcdi。[P5.5](plugins/flashid/README.rover.md) 已完成 SSD Flash ID 离线解码与差分验证。[P5.6](tests/plugin/flashid/README.md) 已接入独立诊断包、同盘互斥和标准 Identify，尚无确认内嵌布局的实盘型号。[P6](common/plugin/inspect.cpp) 已接入两个 CLI 和 GTK 结构化报告，设备跨系统实盘对照待补。[P7](common/plugin/isolation.cpp) 已为文件 Inspector 和 Web Viewer 引入受限子进程。[P8.0～P8.5](plugins/font/README.md) 已接入 Windows 和 Linux x64 GtkRover 分页位图窗口和字体预览，ABI 仍为实验性。[P9.0～P9.3](plugins/cert/) 已提供离线证书、签名容器和 PE 内嵌签名检查。[P9.4](tests/plugin/README.md#p94-certificate-release-checks) 已接入发布包回归和 GTK 后端对照。冻结条件见第 8 节。
 
 **试用**　构建 Windows Release 解决方案或解压完整发布包，启动 FsRover。在“设置 → 插件”中核对并启用 `org.fsrover.entropy`，右键选择“检查 → Entropy Inspector”。[测试说明](tests/plugin/README.md)包含独立验证步骤。用 `--no-plugins` 启动会跳过发现和加载。
 
@@ -141,8 +141,27 @@ extern "C" {
 #define RP_ABI_1_0 RP_ABI(1, 0)
 #define RP_ABI_1_1 RP_ABI(1, 1)
 #define RP_ABI_1_2 RP_ABI(1, 2)
+#define RP_ABI_CURRENT RP_ABI_1_2
+
+/* The host offers its maximum. The plugin selects a common version.
+   Input tables may have newer 1.x tails. Only use fields supported by
+   BOTH the selected version and the table. Use side-effect-free arguments. */
+#define RP_SUPPORTS(abi, minimum) \
+	(((uint32_t)(abi) >> 16) == ((uint32_t)(minimum) >> 16) && (uint32_t)(abi) >= (minimum))
+#define RP_HAS(p, type, field, minimum) \
+	((p) && (p)->struct_size >= RP_END(type, field) && RP_SUPPORTS((p)->abi_version, minimum))
+
+/* Inputs give available bytes. For output tables the caller initializes
+   capacity + maximum ABI. Return the selected ABI and actual bytes written.
+   Check RP_END before accessing a member, even on a matching major. */
 #define RP_HEADER uint32_t struct_size; uint32_t abi_version
 #define RP_END(type, field) (offsetof(type, field) + sizeof(((type *)0)->field))
+
+/* Validate an output after offering sizeof(object) bytes and maximum.
+   The returned prefix may omit tail padding. */
+#define RP_VALID_OUTPUT(object, prefix, minimum, maximum) \
+	(RP_SUPPORTS((object).abi_version, minimum) && (object).abi_version <= (maximum) \
+		&& (object).struct_size >= (prefix) && (object).struct_size <= sizeof(object))
 
 typedef int32_t rp_status;
 #define RP_OK              0
@@ -186,11 +205,12 @@ typedef struct rp_view_impl *rp_view;
 | `DENIED / LIMIT / NOMEM` | 宿主策略拒绝、配额超限或分配失败 |
 | `INTERNAL` 或未知非零值 | 本次调用失败，保留原始数值，丢弃未提交的输出 |
 
-状态简写均带 `RP_E_` 前缀。失败时输出默认无效，特殊情况由接口单独说明。异常在各自模块边界内转换为状态码。禁止跨 ABI 抛出异常、传递 STL、CRT 文件对象、编译器枚举、位域或依赖平台宽度的 `long`。使用目标平台默认 ABI、默认对齐和本机字节序，不使用 packed。Windows x86 必须核对最终无修饰导出名，必要时用 `.def` 文件指定。
+状态简写均带 `RP_E_` 前缀。失败时输出默认无效，特殊情况由接口单独说明。异常在各自模块边界内转换为状态码。禁止跨 ABI 抛出异常、传递 STL、CRT 文件对象、编译器枚举、位域或依赖平台宽度的 `long`。使用目标平台 ABI 和本机字节序。SDK 在公共结构定义期间用 `#pragma pack(push, 8)` 将成员对齐上限设为 8 字节，结束后恢复调用方设置。不要把 SDK 结构嵌入未对齐的存储区。Windows x86 必须核对最终无修饰导出名，必要时用 `.def` 文件指定。
 
 ### 4.2 任务与只读 Stream
 
 ```c
+#pragma pack(push, 8)
 typedef struct rp_job_api {
 	RP_HEADER;
 	uint32_t (RP_CALL *cancelled)(rp_job job);
@@ -467,6 +487,19 @@ typedef struct rp_plugin_api {
 		const rp_handler **out);
 	void (RP_CALL *shutdown)(rp_module module);
 } rp_plugin_api;
+#pragma pack(pop)
+
+/* Versioned prefixes end at the last field, not at sizeof(type). */
+#define RP_HOST_API_V1_0_SIZE RP_END(rp_host_api, devices)
+#define RP_PLUGIN_API_V1_0_SIZE RP_END(rp_plugin_api, shutdown)
+#define RP_HANDLER_V1_0_SIZE RP_END(rp_handler, device_tool)
+#define RP_HANDLER_V1_1_SIZE RP_END(rp_handler, web_viewer)
+#define RP_STREAM_INFO_V1_0_SIZE RP_END(rp_stream_info, max_read)
+#define RP_PAGE_V1_0_SIZE RP_END(rp_page, height_pt)
+#define RP_WEB_ENTRY_V1_1_SIZE RP_END(rp_web_entry, path)
+#define RP_WEB_RESOURCE_V1_1_SIZE RP_END(rp_web_resource, flags)
+#define RP_DEVICE_INFO_V1_0_SIZE RP_END(rp_device_info, physical_number)
+#define RP_DEVICE_INFO_V1_2_SIZE RP_END(rp_device_info, disk_sequence)
 
 typedef rp_status (RP_CALL *rp_init_fn)(uint32_t abi_version,
 	const rp_host_api *host, rp_plugin_api *plugin);
@@ -487,11 +520,11 @@ RP_EXPORT rp_status RP_CALL rover_plugin_init(uint32_t abi_version,
 
 ### 4.7 版本与结构体大小协商
 
-1. 版本高 16 位为主版本，低 16 位为次版本。清单主版本不符或最低次版本高于宿主时跳过加载。入口参数和 `host->abi_version` 均为宿主最高支持版本。初始化不得依赖完整新结构才能读取公共的两个 `uint32_t` 字段。
-2. 宿主清零自己分配的 `rp_plugin_api`，填入 `struct_size = sizeof(rp_plugin_api)` 和最高版本。插件先保存容量并验证双方必要前缀，再选择双方支持的最高共同次版本。无交集返回 `RP_E_ABI`。1.0 的 `rp_handler` 必要前缀到 `device_tool`，其余 1.0 结构到代码块列出的最后一个字段为止。可空字段也要占位。
-3. 输入表由提供者填写实际可读长度和版本。输出结构由调用者先清零并填容量、版本，被调用者逐字段写入完整可容纳的部分，返回实际有效字节数及选定版本。不得用本地 `sizeof` 覆盖较小的调用者缓冲。`get_info`、`page_info` 同样遵循此规则。输出对象指针和普通标量无需头部。
-4. 对公共头部之后的任何字段 `f`，先验证表指针、主版本、协商次版本是否支持该字段以及 `struct_size >= RP_END(T, f)`，再读取并检查函数指针。输入表可以比协商版本新，只读共同前缀。次版本只能尾部追加可选字段。不得移动、复用旧字段、扩大内嵌联合体或改变旧语义。新增必需行为升主版本。
-5. 以 Web 扩展为例，1.0 插件在 1.1 宿主上选择 1.0，宿主只检查 `rp_handler` 到 `device_tool` 的前缀。协商 1.1 且声明 `web_viewer` 的处理器必须包含有效的新字段。结构长度充足也不能绕过版本检查。
+1. 版本高 16 位为主版本，低 16 位为次版本。入口参数、`host->abi_version` 和初始化输出表的初始版本均为宿主上限。Windows 与 Linux x64 当前都提供 `RP_ABI_CURRENT`（1.2）。清单主版本不符或最低次版本高于宿主时跳过加载。功能还需要对应服务和权限，例如 Windows 不提供 Linux 块设备定位。
+2. 宿主清零 `rp_plugin_api`，填入容量和版本。插件检查双方必要前缀，选择双方支持的最高共同次版本，写入 `plugin->abi_version`。该版本须满足清单最低要求且不超过本次宿主上限，无交集返回 `RP_E_ABI`。1.0 的 `rp_handler` 必要前缀到 `device_tool`，可空字段也要占位。
+3. 输入表和数据各自标明可读长度及版本，允许低于协商版本或带有更新的同主版本尾部。使用字段前先确认协商结果支持该字段，再用 `RP_HAS(p, type, field, minimum)` 检查指针、长度与字段最低版本，并检查函数指针。只读共同前缀。例如 1.2 插件可返回 1.0 Inspector 表，1.x 的 `rp_value` 均可传递已知类型。宏参数应无副作用。
+4. 输出由调用者清零并给出容量与本次可接收的最高版本。被调用者按两者限制写入完整字段，返回有效字节数和实际采用的版本。用 `RP_END` 或版本前缀常量计算长度，尾部填充不算有效字段。只提供部分容量时不能用本地 `sizeof` 整体覆盖。提供了整个对象时可用 `RP_VALID_OUTPUT(object, prefix, minimum, maximum)` 核验结果。Web 和位图输出版本上限取协商版本与对应函数表版本的较小值。普通标量和对象句柄无需头部。
+5. 次版本仅可尾部追加可选字段，不得移动、复用旧字段、扩大内嵌联合体或改变旧语义。新增必需行为升主版本。1.0 插件在 1.2 宿主上仍可选择 1.0，宿主只检查 `rp_handler` 到 `device_tool`。使用 Web 表须协商至少 1.1，描述符和函数表也须支持 1.1。1.2 的 `locator_flags` 位于旧结构尾部填充处，定位必须检查完整的 `RP_DEVICE_INFO_V1_2_SIZE`、版本、标志和序列号。
 6. 初始化失败由插件自行回滚，宿主不调用 `shutdown`。初始化成功须返回完整、可用的销毁入口。后续枚举或清单核对失败时，通过已验证的 `shutdown` 清理一次。若成功返回的表本身损坏，禁止调用未验证指针，将模块停用并保留至进程退出。
 
 ## 5. 调度、取消与退出

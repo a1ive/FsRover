@@ -186,6 +186,12 @@ cl /nologo /std:c++20 /utf-8 /W4 /WX /MT /EHsc ../../tests/plugin/parser_check.c
 Pop-Location
 ```
 
+The fixture requires ABI 1.2 and includes the SDK under two-byte packing.
+The test checks that the SDK restores the surrounding packing, that 1.x
+report values retain their common prefix, and that the parser rejects
+short, oversized and too-new page results. It accepts both 1.0 and 1.2
+page results when the negotiated version and viewer table allow 1.2.
+
 The fixture uses the locale to choose a case and receives the name of a
 private test file in place of the stream basename. No test controls or test
 packages are installed. It checks that file opens for reading and writing
@@ -289,7 +295,7 @@ use a generated TAR and an NTFS sparse TAR with a logical size above 4 GiB.
 They do not enumerate physical disks. Artifacts go under `build/p1/`.
 
 The runner compiles [inspector.c](inspector.c) independently in C and C++
-modes, checks the exported entry point and links [host.cpp](host.cpp) with
+modes under one-byte packing, checks the exported entry point and links [host.cpp](host.cpp) with
 the Release GUI objects. It exercises the real loader and backend. The C++
 fixture simulates support for a newer ABI minor. The unknown-size case masks
 the size hint of an open file. Python tarfile supplies the reference bytes.
@@ -521,8 +527,9 @@ Keep them local.
 In the same non-elevated developer prompt, with the Evergreen Runtime installed,
 run `python tests/plugin/web.py`. Use a local checkout outside the temporary
 directory. The build restores Microsoft.Web.WebView2 1.0.3650.58 from NuGet.
-The test creates `build/p42/sample.tar`, a standalone C provider and an
-isolated GUI copy under `build/p42/gui`. The release contains no test provider.
+The test exercises both 1.1 and 1.2 Web Viewer tables. It creates
+`build/p42/sample.tar`, a standalone C provider and an isolated GUI copy
+under `build/p42/gui`. The release contains no test provider.
 
 * [web.c](web.c) uses only the public SDK and Win32. [web_host.cpp](web_host.cpp)
   compiles the STA implementation in its test translation unit to observe

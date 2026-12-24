@@ -235,13 +235,11 @@ manifest parse_manifest (const std::string &utf8)
 	root.get ("abi").get ("major").number (1, 1);
 	manifest m;
 #ifdef _WIN32
-	constexpr int max_minor = 1;
 	constexpr auto suffix = ".dll";
 #else
-	constexpr int max_minor = 2;
 	constexpr auto suffix = ".so";
 #endif
-	m.minimum = RP_ABI (1, root.get ("abi").get ("min_minor").number (0, max_minor));
+	m.minimum = RP_ABI (1, root.get ("abi").get ("min_minor").number (0, RP_ABI_CURRENT & 0xffff));
 	m.id = id (root);
 	m.name = root.get ("name").str ();
 	m.version = root.get ("version").str ();

@@ -26,11 +26,27 @@ extern "C" {
 #define RP_ABI_1_0 RP_ABI(1, 0)
 #define RP_ABI_1_1 RP_ABI(1, 1)
 #define RP_ABI_1_2 RP_ABI(1, 2)
+#define RP_ABI_CURRENT RP_ABI_1_2
+
+/* The host offers its maximum. The plugin selects a common version.
+   Input tables may have newer 1.x tails. Only use fields supported by
+   BOTH the selected version and the table. Use side-effect-free arguments. */
+#define RP_SUPPORTS(abi, minimum) \
+	(((uint32_t)(abi) >> 16) == ((uint32_t)(minimum) >> 16) && (uint32_t)(abi) >= (minimum))
+#define RP_HAS(p, type, field, minimum) \
+	((p) && (p)->struct_size >= RP_END(type, field) && RP_SUPPORTS((p)->abi_version, minimum))
+
 /* Inputs give available bytes. For output tables the caller initializes
    capacity + maximum ABI. Return the selected ABI and actual bytes written.
    Check RP_END before accessing a member, even on a matching major. */
 #define RP_HEADER uint32_t struct_size; uint32_t abi_version
 #define RP_END(type, field) (offsetof(type, field) + sizeof(((type *)0)->field))
+
+/* Validate an output after offering sizeof(object) bytes and maximum.
+   The returned prefix may omit tail padding. */
+#define RP_VALID_OUTPUT(object, prefix, minimum, maximum) \
+	(RP_SUPPORTS((object).abi_version, minimum) && (object).abi_version <= (maximum) \
+		&& (object).struct_size >= (prefix) && (object).struct_size <= sizeof(object))
 
 typedef int32_t rp_status;
 #define RP_OK              0
@@ -65,6 +81,7 @@ typedef struct rp_view_impl *rp_view;
 
 /* Jobs are borrowed only for the current call. Poll cancelled between
    blocks. RP_UNKNOWN denotes an unknown total or logical size. */
+#pragma pack(push, 8)
 typedef struct rp_job_api {
 	RP_HEADER;
 	uint32_t (RP_CALL *cancelled)(rp_job job);
@@ -287,6 +304,46 @@ typedef struct rp_plugin_api {
 		const rp_handler **out);
 	void (RP_CALL *shutdown)(rp_module module);
 } rp_plugin_api;
+
+#pragma pack(pop)
+
+/* Versioned prefixes end at the last field, not at sizeof(type). */
+#define RP_HOST_API_V1_0_SIZE RP_END(rp_host_api, devices)
+#define RP_PLUGIN_API_V1_0_SIZE RP_END(rp_plugin_api, shutdown)
+#define RP_HANDLER_V1_0_SIZE RP_END(rp_handler, device_tool)
+#define RP_HANDLER_V1_1_SIZE RP_END(rp_handler, web_viewer)
+#define RP_STREAM_INFO_V1_0_SIZE RP_END(rp_stream_info, max_read)
+#define RP_PAGE_V1_0_SIZE RP_END(rp_page, height_pt)
+#define RP_WEB_ENTRY_V1_1_SIZE RP_END(rp_web_entry, path)
+#define RP_WEB_RESOURCE_V1_1_SIZE RP_END(rp_web_resource, flags)
+#define RP_DEVICE_INFO_V1_0_SIZE RP_END(rp_device_info, physical_number)
+#define RP_DEVICE_INFO_V1_2_SIZE RP_END(rp_device_info, disk_sequence)
+
+#ifdef __cplusplus
+#define RP_LAYOUT_ASSERT(expr) static_assert(expr, #expr)
+#else
+#define RP_LAYOUT_ASSERT(expr) _Static_assert(expr, #expr)
+#endif
+#define RP_LAYOUT(x64, x86) (sizeof(void *) == 8 ? (x64) : (x86))
+RP_LAYOUT_ASSERT(sizeof(void *) == 4 || sizeof(void *) == 8);
+RP_LAYOUT_ASSERT(RP_HOST_API_V1_0_SIZE == RP_LAYOUT(48, 28));
+RP_LAYOUT_ASSERT(RP_PLUGIN_API_V1_0_SIZE == RP_LAYOUT(88, 56));
+RP_LAYOUT_ASSERT(offsetof(rp_plugin_api, shutdown) == RP_LAYOUT(80, 52));
+RP_LAYOUT_ASSERT(offsetof(rp_handler, probe) == RP_LAYOUT(32, 20));
+RP_LAYOUT_ASSERT(RP_HANDLER_V1_0_SIZE == RP_LAYOUT(64, 36));
+RP_LAYOUT_ASSERT(offsetof(rp_handler, web_viewer) == RP_HANDLER_V1_0_SIZE);
+RP_LAYOUT_ASSERT(RP_HANDLER_V1_1_SIZE == RP_LAYOUT(72, 40));
+RP_LAYOUT_ASSERT(RP_STREAM_INFO_V1_0_SIZE == 32);
+RP_LAYOUT_ASSERT(offsetof(rp_value, as) == 16 && sizeof(((rp_value *)0)->as) == 16);
+RP_LAYOUT_ASSERT(RP_PAGE_V1_0_SIZE == 24);
+RP_LAYOUT_ASSERT(offsetof(rp_tile, pixels) == 48);
+RP_LAYOUT_ASSERT(RP_WEB_ENTRY_V1_1_SIZE == RP_LAYOUT(16, 12));
+RP_LAYOUT_ASSERT(RP_WEB_RESOURCE_V1_1_SIZE == 36);
+RP_LAYOUT_ASSERT(RP_DEVICE_INFO_V1_0_SIZE == RP_LAYOUT(52, 44));
+RP_LAYOUT_ASSERT(offsetof(rp_device_info, locator_flags) == RP_DEVICE_INFO_V1_0_SIZE);
+RP_LAYOUT_ASSERT(RP_DEVICE_INFO_V1_2_SIZE == RP_LAYOUT(72, 64));
+#undef RP_LAYOUT
+#undef RP_LAYOUT_ASSERT
 
 typedef rp_status (RP_CALL *rp_init_fn)(uint32_t abi_version,
 	const rp_host_api *host, rp_plugin_api *plugin);

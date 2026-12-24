@@ -47,7 +47,7 @@ try
 {
 	if (!borrowed || token != reinterpret_cast<rp_device> (binding.token) || !out)
 		return RP_E_INVALID;
-	if (out->struct_size < RP_END (rp_device_info, physical_number) || (out->abi_version >> 16) != 1)
+	if (!RP_HAS (out, rp_device_info, physical_number, RP_ABI_1_0))
 		return RP_E_ABI;
 	if (device_cancelled (binding.token))
 		return RP_E_CANCELLED;
@@ -56,7 +56,7 @@ try
 	if (resolve_block (d.block.number, now) || now != d.block)
 		return RP_E_GONE;
 	rp_device_info v {};
-	v.struct_size = RP_END (rp_device_info, physical_number);
+	v.struct_size = RP_DEVICE_INFO_V1_0_SIZE;
 	v.abi_version = std::min (RP_ABI_1_2, out->abi_version);
 	v.kind = RP_DEVICE_PHYSICAL;
 	v.bus = d.bus;
@@ -64,9 +64,9 @@ try
 	v.identity = d.identity.c_str ();
 	v.size = d.size;
 	v.physical_number = UINT32_MAX;
-	if (v.abi_version >= RP_ABI_1_2 && out->struct_size >= RP_END (rp_device_info, disk_sequence))
+	if (v.abi_version >= RP_ABI_1_2 && out->struct_size >= RP_DEVICE_INFO_V1_2_SIZE)
 	{
-		v.struct_size = RP_END (rp_device_info, disk_sequence);
+		v.struct_size = RP_DEVICE_INFO_V1_2_SIZE;
 		v.locator_flags = RP_LOC_BLOCK;
 		v.block_major = major (d.block.number);
 		v.block_minor = minor (d.block.number);

@@ -7,9 +7,6 @@
 
 #define DOCUMENT "document.pdf"
 #define RESOURCE_ID 1
-#define COMPATIBLE(p, type, field) ((p) && (p)->struct_size >= RP_END (type, field) \
-	&& ((p)->abi_version >> 16) == 1)
-
 struct rp_module_impl
 {
 	const rp_host_api *host;
@@ -44,7 +41,7 @@ open_pdf (rp_module module, const char *id, rp_job job, rp_stream stream, rp_vie
 	status = io->get_info (stream, &info);
 	if (status)
 		goto fail;
-	if (info.struct_size < RP_END (rp_stream_info, max_read) || info.abi_version != RP_ABI_1_0
+	if (!RP_VALID_OUTPUT (info, RP_STREAM_INFO_V1_0_SIZE, RP_ABI_1_0, RP_ABI_1_0)
 		|| !info.max_read)
 	{
 		status = RP_E_ABI;
@@ -104,11 +101,11 @@ fail:
 static rp_status RP_CALL
 get_entry (rp_view view, rp_job job, rp_web_entry *out)
 {
-	if (!COMPATIBLE (out, rp_web_entry, path) || out->abi_version < RP_ABI_1_1)
+	if (!RP_HAS (out, rp_web_entry, path, RP_ABI_1_1))
 		return RP_E_ABI;
 	if (view->host->jobs->cancelled (job))
 		return RP_E_CANCELLED;
-	out->struct_size = RP_END (rp_web_entry, path);
+	out->struct_size = RP_WEB_ENTRY_V1_1_SIZE;
 	out->abi_version = RP_ABI_1_1;
 	out->path = DOCUMENT;
 	return RP_OK;
@@ -117,13 +114,13 @@ get_entry (rp_view view, rp_job job, rp_web_entry *out)
 static rp_status RP_CALL
 get_resource (rp_view view, rp_job job, const char *path, rp_web_resource *out)
 {
-	if (!COMPATIBLE (out, rp_web_resource, flags) || out->abi_version < RP_ABI_1_1)
+	if (!RP_HAS (out, rp_web_resource, flags, RP_ABI_1_1))
 		return RP_E_ABI;
 	if (view->host->jobs->cancelled (job))
 		return RP_E_CANCELLED;
 	if (strcmp (path, DOCUMENT))
 		return RP_E_UNSUPPORTED;
-	out->struct_size = RP_END (rp_web_resource, flags);
+	out->struct_size = RP_WEB_RESOURCE_V1_1_SIZE;
 	out->abi_version = RP_ABI_1_1;
 	out->id = RESOURCE_ID;
 	out->mime = "application/pdf";
@@ -179,12 +176,12 @@ rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 	rp_status status = RP_E_ABI;
 	rp_module module;
 
-	if ((abi >> 16) != 1 || abi < RP_ABI_1_1
-		|| !COMPATIBLE (host, rp_host_api, streams) || host->abi_version < RP_ABI_1_1
-		|| !COMPATIBLE (out, rp_plugin_api, shutdown) || out->abi_version < RP_ABI_1_1
-		|| !COMPATIBLE (host->jobs, rp_job_api, cancelled) || !host->jobs->cancelled)
+	if (!RP_SUPPORTS (abi, RP_ABI_1_1)
+		|| !RP_HAS (host, rp_host_api, streams, RP_ABI_1_1)
+		|| !RP_HAS (out, rp_plugin_api, shutdown, RP_ABI_1_1)
+		|| !RP_HAS (host->jobs, rp_job_api, cancelled, RP_ABI_1_0) || !host->jobs->cancelled)
 		goto fail;
-	if (host->streams && (!COMPATIBLE (host->streams, rp_stream_api, release)
+	if (host->streams && (!RP_HAS (host->streams, rp_stream_api, release, RP_ABI_1_0)
 		|| !host->streams->get_info || !host->streams->read_at
 		|| !host->streams->retain || !host->streams->release))
 		goto fail;
@@ -196,7 +193,7 @@ rover_plugin_init (uint32_t abi, const rp_host_api *host, rp_plugin_api *out)
 		goto fail;
 	}
 	module->host = host;
-	out->struct_size = RP_END (rp_plugin_api, shutdown);
+	out->struct_size = RP_PLUGIN_API_V1_0_SIZE;
 	out->abi_version = RP_ABI_1_1;
 	out->id = "org.fsrover.pdf";
 	out->name = "PDF";

@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* Test-only SDK consumer. Built separately as C and C++. */
 #define RP_BUILD_PLUGIN
+#pragma pack(push, 1)
 #include <rover_plugin.h>
+struct packing_check { uint64_t value; };
+#pragma pack(pop)
+#ifdef __cplusplus
+static_assert (alignof (packing_check) == 1);
+#else
+_Static_assert (_Alignof (struct packing_check) == 1, "SDK changed caller packing");
+#endif
 #include <string.h>
 #include <windows.h>
 

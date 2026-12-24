@@ -296,13 +296,14 @@ void diagnose (const rp_host_api &host, rp_job job, rp_device device, rp_report 
 		rp_device_info disk {};
 		disk.struct_size = sizeof (disk);
 #ifdef _WIN32
-		disk.abi_version = RP_ABI_1_0;
+		constexpr auto version = RP_ABI_1_0;
 #else
-		disk.abi_version = RP_ABI_1_2;
+		constexpr auto version = RP_ABI_1_2;
 #endif
+		disk.abi_version = version;
 		check (host.devices->get_info (device, &disk));
-		require (disk.struct_size >= RP_END (rp_device_info, physical_number) && disk.struct_size <= sizeof (disk)
-			&& (disk.abi_version >> 16) == 1 && disk.kind == RP_DEVICE_PHYSICAL && disk.bus
+		require (RP_VALID_OUTPUT (disk, RP_DEVICE_INFO_V1_0_SIZE, RP_ABI_1_0, version)
+			&& disk.kind == RP_DEVICE_PHYSICAL && disk.bus
 			&& disk.identity && *disk.identity, RP_E_UNSUPPORTED);
 		return disk;
 	};
