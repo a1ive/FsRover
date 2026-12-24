@@ -78,6 +78,16 @@ lists the firmware and protocol evidence, offline command traces and
 rejections. No USB bridge or RAID tunnel is enabled. Access denial stops
 the query even when it occurs while reading optional fields.
 
+The NVMe report decodes the same 512-byte log 02 on each open or refresh.
+The composite temperature and nonzero sensor slots retain the raw kelvin
+value. Zero composite temperature and 0xffff have no Celsius conversion.
+Sensor indices stay in their original 1–8 positions. Warning and critical
+durations use minutes. The two thermal management levels report transitions
+and cumulative seconds. Zero counters may also reflect unsupported features.
+The decimal GiB strings round the 128-bit data unit counts times 512,000
+bytes to two places, with ties rounded up. The original counters remain
+available in decimal, hexadecimal and little-endian bytes.
+
 ## Health interpretation
 
 The policy follows the default thresholds in hiyohiyo's CrystalDiskInfo
@@ -107,6 +117,7 @@ disk rating.
 | Netac SSD 512GB, U0330A0 and the first 20 IDs of the [Silicon Motion layout](https://github.com/hiyohiyo/CrystalDiskInfo/blob/cabe686f0b09a8d0a777a24b410c0041630010ad/AtaSmart.cpp#L5933) | A9 raw byte 0. The layout does not prove controller identity. |
 | drivedb `Samsung based SSDs` and model beginning with `Samsung SSD ` | B1 normalized current |
 | drivedb `Crucial/Micron Client SSDs` | CA normalized current |
+| NVMe log 02 | 100 minus Percentage Used, floored at zero. The original value can exceed 100. |
 
 The model restrictions are deliberately narrower than CrystalDiskInfo's
 vendor detection. The original attribute names and raw/decoded columns

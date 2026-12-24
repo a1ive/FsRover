@@ -162,7 +162,10 @@ with `/p:FSROVER_ENABLE_ADMIN_FEATURES=0`. The Dokan switch is independent.
 
 In an elevated session, enable SMART under **Settings → Plugins** and approve
 direct access for this session. [Diagnostics → SMART](FsRover/help.md#7-smart)
-queries only the selected direct ATA/SATA, NVMe or SCSI/SAS disk. It never
+queries only the selected direct ATA/SATA, NVMe or SCSI/SAS disk. NVMe reports
+include temperatures in kelvin and °C, thermal management counters, read and
+write totals in GiB and the original 128-bit counters. Rotating ATA disks
+show separate 05/C5/C6 sector warnings even when the device reports a pass.
 NVMe and [selected SATA SSDs](plugins/smart/README.rover.md#health-interpretation)
 show a remaining endurance estimate with its source. The plugin never
 starts smartctl. [USB bridges and RAID](plugins/smart/bridges.md) remain

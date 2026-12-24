@@ -1743,11 +1743,21 @@ current call to return.
   An all-FF first four bytes is ignored. A normalized threshold failure
   keeps its own status. The table uses decimal IDs 5, 197 and 198.
 - **NVMe** shows the controller health log, including critical warnings,
-  temperature, available spare, percentage used and full-width counters.
+  available spare, percentage used and full-width counters. The composite
+  temperature and up to eight numbered sensors show raw kelvin and °C.
+  Missing sensors are skipped. Warning and critical temperature times are
+  in minutes. Thermal management shows transitions and seconds at each
+  level. A zero counter alone does not establish feature support.
   Capacity refers to the selected disk. A data unit represents 512,000
-  bytes, rounded up. Percentage used is a wear estimate, not health remaining.
+  bytes, rounded up. Read and write totals in GiB are rounded to two
+  decimals. Percentage used is a wear estimate, not health remaining.
 - **SCSI/SAS** shows the supported exception, temperature and error pages.
   Hardware coverage for this path is still pending.
+
+**Estimated life remaining (%)** is an endurance estimate, not a prediction
+of time to failure. Check **Life estimate source** for the selected ATA
+attribute or NVMe calculation. Values at or below 10% are highlighted.
+Unrecognized ATA layouts do not produce an estimate.
 
 In counter tables, **HEX** switches the displayed numeric column without
 querying the disk. The bytes column retains protocol order. Exported JSON

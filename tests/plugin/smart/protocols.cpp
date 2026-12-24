@@ -275,12 +275,40 @@ void test_nvme ()
 	data[4] = 10;
 	data[5] = 101;
 	std::fill_n (data.begin () + 32, 16, 255);
+	data[48] = 0x00;
+	data[49] = 0x80; // 15.625 GiB
+	data[192] = 1;
+	data[199] = 0x80;
+	data[202] = 1;
+	data[203] = 1;
+	data[214] = data[215] = 0xff;
+	for (size_t i = 0; i < 4; ++i)
+		data[216 + i * 4] = (uint8_t) (i + 5);
 	CHECK (!r.run ("nvme"));
 	r.sequence ({ op::controller, op::health_log });
 	CHECK (r.field ("Critical Warning").severity == RP_ERROR && r.field ("Temperature (°C)").data == "27");
 	CHECK (r.field ("Available Spare (%)").severity == RP_WARN && r.field ("Percentage Used").number == 101);
+	CHECK (r.field ("Estimated life remaining (%)").number == 0
+		&& r.field ("Estimated life remaining (%)").severity == RP_WARN);
 	CHECK (r.report.json ().find ("340282366920938463463374607431768211455") != std::string::npos);
 	CHECK (r.report.json ().find ("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF") != std::string::npos);
+	CHECK (r.field ("Data read (GiB)").data == "162259276829213363391578010288128000.00");
+	CHECK (r.field ("Data written (GiB)").data == "15.63");
+	CHECK (r.field ("Temperature (raw K)").number == 300);
+	CHECK (r.field ("Warning temperature time (minutes)").number == 1);
+	CHECK (r.field ("Critical temperature time (minutes)").number == 2147483648u);
+	CHECK (r.report.json ().find ("Temperature sensor 1") == std::string::npos);
+	CHECK (r.field ("Temperature sensor 2 (°C)").data == "-16");
+	CHECK (r.field ("Temperature sensor 8 (°C)").data == "Unknown");
+	CHECK (r.field ("Thermal management 1 transitions").number == 5);
+	CHECK (r.field ("Thermal management 2 transitions").number == 6);
+	CHECK (r.field ("Thermal management 1 time (seconds)").number == 7);
+	CHECK (r.field ("Thermal management 2 time (seconds)").number == 8);
+	for (int fill : { 0, 255 })
+	{
+		data[1] = data[2] = (uint8_t) fill;
+		CHECK (!r.run ("nvme") && r.field ("Temperature").data == "Unknown");
+	}
 	CHECK (r.run ("nvme", 1) == RP_E_LIMIT);
 	r.cancel_after = 1;
 	CHECK (r.run ("nvme") == RP_E_CANCELLED);
