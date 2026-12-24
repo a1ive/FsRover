@@ -83,6 +83,14 @@ def check(cli, work, gtk=None):
              "bad.pem": one + b"\n" + two[:-1], "padding.pem": one.replace(b"MI", b"=I", 1),
              "limit.pem": (one + b"\n") * 257, "unknown.der": b"\x30\x80\x30\x00",
              "large.der": leaf + bytes(16 * 1024 * 1024), "plain.exe": b"plain"}
+    # Put the end of "-----BEGIN " on either side of the probe boundary,
+    # then place the entire marker beyond it. Keep real DER payloads.
+    offsets = (65525, 65526, 65536, 65537)
+    for offset in offsets:
+        comment = b"#" * (offset - 1) + b"\n"
+        cases[f"x509-{offset}.pem"] = comment + one
+        cases[f"pkcs7-{offset}.pem"] = comment + cases["block.pem"]
+    cases["plain.pem"] = b"# no certificate\n" * 4096
     for arch in ("x64", "x86", "ARM64"):
         cases[arch + ".sys"] = (DRIVERS / arch / "dokan2.sys").read_bytes()
 
@@ -140,6 +148,14 @@ def check(cli, work, gtk=None):
         assert fields(doc, "Timestamp (unverified)") == ["1759092393"]
         if name.endswith("pem"):
             assert not fields(doc, "Signature Bytes")
+    for handler, block in (("x509", one), ("pkcs7", cases["block.pem"])):
+        for offset in offsets:
+            doc = inspect(handler, f"{handler}-{offset}.pem")
+            assert fields(doc, "PEM Range") == [{"offset": str(offset), "length": str(len(block))}]
+            if handler == "x509":
+                assert fields(doc, "SHA-256") == fields(der, "SHA-256")
+            else:
+                assert fields(doc, "Matching Certificate") == fields(snapshots["block.pem"], "Matching Certificate")
     for name, offset in (("x64.sys", 388096), ("x86.sys", 344064), ("ARM64.sys", 397824)):
         doc = inspect("authenticode", name)
         assert fields(doc, "Certificate Table") == [{"offset": str(offset), "length": "10400"}]

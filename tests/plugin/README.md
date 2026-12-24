@@ -68,6 +68,11 @@ missing and changed manifest and module files. It also checks disabled
 plugins, successful listing after a failed inspection, and recovery after
 restoring the original bytes. No installed package is modified.
 
+X.509 and PKCS#7 samples place the PEM marker at offsets 65,525, 65,526,
+65,536 and 65,537. Check the original text ranges and decoded certificate
+or signer identity across the 64 KiB probe boundary. A long comment without
+a certificate must still fail without producing a report.
+
 On Linux x64 run CTest with GTK required, then repeat with
 `-DROVER_GTK=OFF` in a separate tree. When GtkRover is built, `plugin-cert`
 also runs `cert_gtk_check` with GtkRover's backend and the isolated parser.

@@ -250,6 +250,8 @@ static rp_status RP_CALL probe (rp_module, const char *id, const rp_probe_input 
 	}
 	else if (b.find ("-----BEGIN ") != view::npos)
 		*score = 50; // A key or comment can precede the first certificate.
+	else if (in->prefix_size < in->size && (in->size == RP_UNKNOWN || in->size <= max_input))
+		*score = 1; // A PEM marker may straddle or follow the probe prefix.
 	return RP_OK;
 }
 
