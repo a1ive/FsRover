@@ -43,7 +43,10 @@ template<class F> rp_status invoke (const input &in, F fn) noexcept
 
 rp_status RP_CALL open_book (rp_module module, const char *id, rp_job job, rp_stream stream, rp_view *out)
 {
-	if (!id || strcmp (id, "document") || !job || !stream || !out)
+	if (!out)
+		return RP_E_INVALID;
+	*out = nullptr;
+	if (!id || strcmp (id, "document") || !job || !stream)
 		return RP_E_INVALID;
 	auto host = module->host;
 	auto io = host->streams;
@@ -111,11 +114,16 @@ rp_status RP_CALL lookup (rp_view view, rp_job job, const char *path, rp_web_res
 rp_status RP_CALL read_resource (rp_view view, rp_job job, uint64_t id, uint64_t offset,
 	void *buffer, uint32_t length, uint32_t *got)
 {
-	if (!job || !id || id > view->book.resources.size () || !got || (!buffer && length))
+	if (!got)
 		return RP_E_INVALID;
 	*got = 0;
+	if (!job || !id || id > view->book.resources.size () || (!buffer && length)
+		|| offset > UINT64_MAX - length)
+		return RP_E_INVALID;
 	if (length > view->max_read)
 		return RP_E_LIMIT;
+	if (!length)
+		return RP_OK;
 	input in { view->host, view->stream, job, view->max_read };
 	return invoke (in, [&]
 	{

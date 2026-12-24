@@ -154,6 +154,15 @@ static void cancellation (const fs::path &root)
 	auto viewer = h->web_viewer;
 	rp_view view {};
 	plugin_worker worker;
+	// Exercise a real decode failure with a non-null output sentinel.
+	viewer_session broken (worker, "(img0)/broken.epub", generation (), "document", {
+		[&] (rp_job job, rp_stream stream) {
+			view = reinterpret_cast<rp_view> (stream);
+			return viewer->open (api.module, h->id, job, stream, &view);
+		}, {}, {}
+	});
+	CHECK (broken.open ().get () == RP_E_CORRUPT && !view);
+	broken.close ().get ();
 	viewer_session session (worker, "(img0)/cache.epub", generation (), "document", {
 		[&] (rp_job job, rp_stream stream) { return viewer->open (api.module, h->id, job, stream, &view); },
 		{}, [&] (rp_job) { viewer->close (view); view = nullptr; return RP_OK; }
@@ -171,9 +180,22 @@ static void cancellation (const fs::path &root)
 		CHECK (item.struct_size == RP_WEB_RESOURCE_V1_1_SIZE && item.abi_version == RP_ABI_1_1);
 		for (size_t i = item.struct_size; i < sizeof (item); ++i)
 			CHECK (bytes[i] == 0xa5);
+		char buf[4];
+		uint32_t got = 123;
+		CHECK (viewer->read_resource (view, job, UINT64_MAX, 0, buf, 4, &got) == RP_E_INVALID && !got);
+		got = 123;
+		CHECK (viewer->read_resource (view, job, item.id, UINT64_MAX - 1, buf, 4, &got) == RP_E_INVALID && !got);
+		got = 123;
+		CHECK (!viewer->read_resource (view, job, item.id, item.size, buf, 4, &got) && !got);
+		got = 123;
+		CHECK (!viewer->read_resource (view, job, item.id, 0, nullptr, 0, &got) && !got);
+		hooks.cancelled = [] (rp_job) -> uint32_t { return 1; };
+		got = 123;
+		CHECK (viewer->read_resource (view, job, item.id, 0, buf, 4, &got) == RP_E_CANCELLED && !got);
+		hooks.cancelled = jobs.cancelled;
 		return RP_OK;
 	}).get ());
-	puts ("PASS Web resource prefix and caller tail");
+	puts ("PASS EPUB failure outputs, EOF, Web resource prefix and caller tail");
 	hooks.cancelled = controlled;
 	auto result = session.request ([&] (rp_job job, rp_stream)
 	{

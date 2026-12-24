@@ -70,7 +70,7 @@ def main():
     for host in args.hosts:
         for label, modules in (("archived", archive), ("current", args.modules)):
             print(f"{host.name} / {label}", flush=True)
-            subprocess.run([host, *modules], check=True, timeout=15)
+            subprocess.run([host, label, *modules], check=True, timeout=15)
 
 
 if __name__ == "__main__":

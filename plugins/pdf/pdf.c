@@ -31,7 +31,10 @@ open_pdf (rp_module module, const char *id, rp_job job, rp_stream stream, rp_vie
 	rp_view view = NULL;
 	rp_status status = RP_E_INVALID;
 
-	if (!id || strcmp (id, "document") || !out || !stream || !job)
+	if (!out)
+		goto fail;
+	*out = NULL;
+	if (!id || strcmp (id, "document") || !stream || !job)
 		goto fail;
 	if (!io)
 	{
@@ -133,7 +136,10 @@ static rp_status RP_CALL
 read_resource (rp_view view, rp_job job, uint64_t id, uint64_t offset,
 	void *buffer, uint32_t length, uint32_t *got)
 {
-	if (id != RESOURCE_ID)
+	if (!got)
+		return RP_E_INVALID;
+	*got = 0;
+	if (id != RESOURCE_ID || !job || (!buffer && length) || offset > UINT64_MAX - length)
 		return RP_E_INVALID;
 	return view->host->streams->read_at (view->stream, job, offset, buffer, length, got);
 }

@@ -79,7 +79,9 @@ and 6 required refusals on each runnable target.
 
 The inspector reports 8 bits per byte on a uniform stream. The PDF provider
 retains the stream, returns an entry and resource, reads a byte range and
-releases the stream. This tests a portable provider with synthetic input.
+releases the stream. The current PDF build also checks that failed opens
+clear the view, bad IDs and offset overflow clear the read count, and EOF
+succeeds with zero bytes. Archived modules retain their original behavior.
 The device module checks a simulated locator with a 64-bit sequence above
 `UINT32_MAX` and rejects a short prefix. No hardware or browser is needed.
 The callers also check incompatible majors, small buffers and untouched

@@ -658,11 +658,12 @@ The script never downloads books. It writes to `build/p44/`.
 * [epub_host.cpp](epub_host.cpp) loads the Release DLL through the real
   backend and verifies directory and OPF failures, duplicate names,
   traversal, compression and size limits, DTDs, active content, CRCs,
-  resource ranges and two books with colliding keys. Two 13 MiB fixtures
-  force eviction. Backend byte counters distinguish a cache hit from a new
-  inflate. A controlled cancellation poll stops a real session mid-inflate
-  and checks close and stream release. The real-book option reads all 135
-  numbered XHTML chapters.
+  resource ranges and two books with colliding keys. Direct calls check
+  failed open and read outputs, offset overflow, EOF and zero-length reads.
+  Two 13 MiB fixtures force eviction. Backend byte counters distinguish
+  a cache hit from a new inflate. A controlled cancellation poll stops a
+  real session mid-inflate and checks close and stream release. The real-book
+  option reads all 135 numbered XHTML chapters.
 * The desktop run uses the production WebView2 window code. Test-only
   host automation checks chapter links and anchors, scrolling, computed
   style, loaded fonts, image dimensions, script removal, fresh origins

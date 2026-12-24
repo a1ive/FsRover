@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -97,7 +98,7 @@ static rp_status RP_CALL device_info (rp_device device, rp_device_info *out)
 }
 #endif
 
-static void exercise (const rp_plugin_api &api, const rp_handler *h, unsigned minor)
+static void exercise (const rp_plugin_api &api, const rp_handler *h, unsigned minor, [[maybe_unused]] bool current)
 {
 	CHECK (h && h->struct_size >= RP_END (rp_handler, device_tool));
 	rp_stream_impl stream {};
@@ -117,8 +118,15 @@ static void exercise (const rp_plugin_api &api, const rp_handler *h, unsigned mi
 		CHECK (h->kind == RP_WEB_VIEWER && h->struct_size >= RP_END (rp_handler, web_viewer));
 		auto web = h->web_viewer;
 		CHECK (web && web->struct_size >= RP_END (rp_web_viewer_api, close));
-		std::memcpy (stream.data, "%PDF-1.7", 8);
 		rp_view view = nullptr;
+		// Pre-freeze binaries did not always clear failed outputs.
+		if (current)
+		{
+			view = reinterpret_cast<rp_view> (&stream);
+			CHECK (web->open (api.module, h->id, job, &stream, &view) == RP_E_UNSUPPORTED);
+			CHECK (!view && stream.refs == 1);
+		}
+		std::memcpy (stream.data, "%PDF-1.7", 8);
 		CHECK (!web->open (api.module, h->id, job, &stream, &view) && view && stream.refs == 2);
 		rp_web_entry entry { sizeof (entry), RP_ABI_1_1, nullptr };
 		CHECK (!web->get_entry (view, job, &entry) && !std::strcmp (entry.path, "document.pdf"));
@@ -138,6 +146,16 @@ static void exercise (const rp_plugin_api &api, const rp_handler *h, unsigned mi
 		uint32_t got = 0;
 		CHECK (!web->read_resource (view, job, resource.id, 4, buffer, sizeof (buffer), &got));
 		CHECK (got == 4 && !std::memcmp (buffer, "-1.7", 4));
+		if (current)
+		{
+			CHECK (web->read_resource (view, job, UINT64_MAX, 0, buffer, 4, &got) == RP_E_INVALID && !got);
+			got = 123;
+			CHECK (web->read_resource (view, job, resource.id, UINT64_MAX - 1, buffer, 4, &got) == RP_E_INVALID && !got);
+			got = 123;
+			CHECK (!web->read_resource (view, job, resource.id, resource.size, buffer, 4, &got) && !got);
+			got = 123;
+			CHECK (!web->read_resource (view, job, resource.id, 0, buffer, 0, &got) && !got);
+		}
 		web->close (view);
 	}
 #endif
@@ -241,7 +259,7 @@ using path_char = wchar_t;
 using path_char = char;
 #endif
 
-static void check_module (const path_char *path, unsigned minor)
+static void check_module (const path_char *path, unsigned minor, bool current)
 {
 #ifdef _WIN32
 	auto library = LoadLibraryExW (path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -331,7 +349,7 @@ static void check_module (const path_char *path, unsigned minor)
 	if (offered >= minimum)
 	{
 		CHECK (api.abi_version == minimum && api.handler_count == 1 && api.shutdown);
-		exercise (api, handler, minor);
+		exercise (api, handler, minor, current);
 		api.shutdown (api.module);
 	}
 #ifdef _WIN32
@@ -349,10 +367,17 @@ int wmain (int argc, wchar_t **argv)
 int main (int argc, char **argv)
 #endif
 {
-	CHECK (argc == 4);
+	CHECK (argc == 5);
+#ifdef _WIN32
+	const bool current = std::wstring_view (argv[1]) == L"current";
+	CHECK (current || std::wstring_view (argv[1]) == L"archived");
+#else
+	const bool current = std::string_view (argv[1]) == "current";
+	CHECK (current || std::string_view (argv[1]) == "archived");
+#endif
 #ifdef ABI_CURRENT_HOST
 	rejection ();
 #endif
-	for (int i = 1; i < argc; ++i)
-		check_module (argv[i], unsigned (i - 1));
+	for (int i = 2; i < argc; ++i)
+		check_module (argv[i], unsigned (i - 2), current);
 }
