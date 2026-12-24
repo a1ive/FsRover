@@ -67,6 +67,19 @@ jobs:
             throw "MSBuild failed with exit code $LASTEXITCODE."
           }
 
+      - name: Check plugin ABI and archived modules
+        shell: pwsh
+        run: |
+          $platform = '${{ matrix.output_directory }}'
+          $out = "build/plugin-abi/$platform"
+          $staticOnly = if ($platform -eq 'ARM64') { 'ON' } else { 'OFF' }
+          cmake -S tests/plugin/abi -B $out -G "Visual Studio 18 2026" -A $platform "-DABI_STATIC_ONLY=$staticOnly"
+          if ($LASTEXITCODE) { throw "ABI configure failed on $platform" }
+          cmake --build $out --config Release --parallel
+          if ($LASTEXITCODE) { throw "ABI build failed on $platform" }
+          ctest --test-dir $out -C Release --verbose --no-tests=error
+          if ($LASTEXITCODE) { throw "ABI check failed on $platform" }
+
       - name: Check standalone SMART plugin
         shell: pwsh
         run: |

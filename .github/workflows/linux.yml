@@ -67,8 +67,11 @@ jobs:
           build/linux/LinuxRover --help
           build/linux/GtkRover --help
 
+      - name: Check plugin ABI and archived modules
+        run: ctest --test-dir build/linux --verbose --no-tests=error -R '^plugin-abi$'
+
       - name: Product regression
-        run: ctest --test-dir build/linux --verbose
+        run: ctest --test-dir build/linux --verbose --no-tests=error -E '^plugin-abi$'
 
       - name: Build AppImage
         env:

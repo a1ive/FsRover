@@ -1,5 +1,10 @@
 # Plugin tests
 
+## ABI compatibility
+
+See the [ABI regression suite](abi/README.md) for Windows and Linux build
+commands, layout checks, archived modules and the cross-loading matrix.
+
 ## P9.0–P9.3 Certificate Inspector
 
 After building Release, exercise the deployed executables in an ordinary shell.

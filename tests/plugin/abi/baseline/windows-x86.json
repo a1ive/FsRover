@@ -1,0 +1,258 @@
+{
+  "target": "windows-x86",
+  "exports": [
+    "rover_plugin_init"
+  ],
+  "structures": {
+    "rp_job_api": {
+      "size": 20,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "cancelled": [8, 4],
+        "progress": [12, 4],
+        "error": [16, 4]
+      }
+    },
+    "rp_stream_info": {
+      "size": 32,
+      "align": 8,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "name": [8, 4],
+        "size": [16, 8],
+        "flags": [24, 4],
+        "max_read": [28, 4]
+      }
+    },
+    "rp_stream_api": {
+      "size": 24,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "get_info": [8, 4],
+        "read_at": [12, 4],
+        "retain": [16, 4],
+        "release": [20, 4]
+      }
+    },
+    "rp_probe_input": {
+      "size": 32,
+      "align": 8,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "name": [8, 4],
+        "size": [16, 8],
+        "prefix": [24, 4],
+        "prefix_size": [28, 4]
+      }
+    },
+    "rp_value": {
+      "size": 32,
+      "align": 8,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "type": [8, 4],
+        "severity": [12, 4],
+        "as": [16, 16],
+        "as.text": [16, 4],
+        "as.u64": [16, 8],
+        "as.i64": [16, 8],
+        "as.f64": [16, 8],
+        "as.bytes": [16, 8],
+        "as.bytes.data": [16, 4],
+        "as.bytes.length": [20, 4],
+        "as.range": [16, 16],
+        "as.range.offset": [16, 8],
+        "as.range.length": [24, 8]
+      }
+    },
+    "rp_report_api": {
+      "size": 32,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "begin_group": [8, 4],
+        "field": [12, 4],
+        "end_group": [16, 4],
+        "begin_table": [20, 4],
+        "row": [24, 4],
+        "end_table": [28, 4]
+      }
+    },
+    "rp_inspector_api": {
+      "size": 12,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "inspect": [8, 4]
+      }
+    },
+    "rp_page": {
+      "size": 24,
+      "align": 8,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "width_pt": [8, 8],
+        "height_pt": [16, 8]
+      }
+    },
+    "rp_tile": {
+      "size": 56,
+      "align": 8,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "page": [8, 4],
+        "dpi": [12, 4],
+        "x": [16, 4],
+        "y": [20, 4],
+        "width": [24, 4],
+        "height": [28, 4],
+        "stride": [32, 4],
+        "capacity": [40, 8],
+        "pixels": [48, 4]
+      }
+    },
+    "rp_viewer_api": {
+      "size": 28,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "open": [8, 4],
+        "page_count": [12, 4],
+        "page_info": [16, 4],
+        "render": [20, 4],
+        "close": [24, 4]
+      }
+    },
+    "rp_web_entry": {
+      "size": 12,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "path": [8, 4]
+      }
+    },
+    "rp_web_resource": {
+      "size": 40,
+      "align": 8,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "id": [8, 8],
+        "mime": [16, 4],
+        "size": [24, 8],
+        "flags": [32, 4]
+      }
+    },
+    "rp_web_viewer_api": {
+      "size": 28,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "open": [8, 4],
+        "get_entry": [12, 4],
+        "get_resource": [16, 4],
+        "read_resource": [20, 4],
+        "close": [24, 4]
+      }
+    },
+    "rp_device_info": {
+      "size": 64,
+      "align": 8,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "kind": [8, 4],
+        "services": [12, 4],
+        "bus": [16, 4],
+        "model": [20, 4],
+        "identity": [24, 4],
+        "size": [32, 8],
+        "physical_number": [40, 4],
+        "locator_flags": [44, 4],
+        "block_major": [48, 4],
+        "block_minor": [52, 4],
+        "disk_sequence": [56, 8]
+      }
+    },
+    "rp_device_api": {
+      "size": 16,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "get_info": [8, 4],
+        "query": [12, 4]
+      }
+    },
+    "rp_device_tool_api": {
+      "size": 12,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "run": [8, 4]
+      }
+    },
+    "rp_handler": {
+      "size": 40,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "id": [8, 4],
+        "name": [12, 4],
+        "kind": [16, 4],
+        "probe": [20, 4],
+        "viewer": [24, 4],
+        "inspector": [28, 4],
+        "device_tool": [32, 4],
+        "web_viewer": [36, 4]
+      }
+    },
+    "rp_host_api": {
+      "size": 28,
+      "align": 4,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "locale": [8, 4],
+        "jobs": [12, 4],
+        "streams": [16, 4],
+        "reports": [20, 4],
+        "devices": [24, 4]
+      }
+    },
+    "rp_plugin_api": {
+      "size": 56,
+      "align": 8,
+      "fields": {
+        "struct_size": [0, 4],
+        "abi_version": [4, 4],
+        "id": [8, 4],
+        "name": [12, 4],
+        "version": [16, 4],
+        "author": [20, 4],
+        "description": [24, 4],
+        "capabilities": [32, 8],
+        "module": [40, 4],
+        "handler_count": [44, 4],
+        "get_handler": [48, 4],
+        "shutdown": [52, 4]
+      }
+    }
+  }
+}

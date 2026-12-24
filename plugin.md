@@ -1090,6 +1090,8 @@ CliRover -f sample.tar --inspect org.fsrover.cert/authenticode '(img0)/x64.sys'
 
 ## 8. 发布与 ABI 冻结条件
 
+[ABI 回归测试](tests/plugin/abi/README.md)已接入 Windows 构建与 Linux x64 CTest。四个平台保存独立布局基线，C 和 C++ 在默认及五种指定对齐上限下编译检查。当前注册代码和三个历史 SDK 调用程序分别加载归档模块与当前源码编译的模块。交叉编译的 Windows ARM64 只检查布局、架构和导出。1.0 Entropy、1.1 PDF 为历史源码构建，1.2 设备定位使用测试模块。正式发布后仍须保留原始发布二进制，继续验证跨版本加载。
+
 | 检查项 | 允许标记完成的证据 |
 |---|---|
 | ABI | Inspector、DeviceTool 和 Web Viewer 分别用实际模块脱离宿主源码独立编译，按协商版本验证。Shell 属宿主功能。分页位图已有 Windows 和 Linux x64 GtkRover 字体插件验证，保留实验性标记，旧二进制兼容验证另列。Windows 三架构和 Linux x64 分别保存结构大小、对齐、字段偏移和导出清单。执行新旧宿主与插件交叉加载。若 Linux 接入尚未验证，只标记 Windows 范围 |
