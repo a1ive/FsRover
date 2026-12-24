@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* ABI 1.2 draft. See plugin.md for ownership, threading and version rules. */
+/* ABI 1.2 frozen. See ABI.md for ownership, threading and version rules. */
 #ifndef FSROVER_PLUGIN_H
 #define FSROVER_PLUGIN_H
 

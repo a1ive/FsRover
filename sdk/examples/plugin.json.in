@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "org.example.prefix",
+  "name": "Prefix Inspector",
+  "version": "1.0.0",
+  "target": "@target@",
+  "module": "prefix@CMAKE_SHARED_MODULE_SUFFIX@",
+  "abi": { "major": 1, "min_minor": 0 },
+  "handlers": [
+    { "id": "bytes", "name": "First 16 bytes", "kind": "inspector" }
+  ]
+}

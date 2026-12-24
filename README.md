@@ -16,7 +16,7 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   Linux FUSE mount.
 - Open nested and compressed disk images as virtual disks.
 - Inspect files with built-in properties, hashes, text, image, hex, and storage-map views.
-- Run trusted Inspector DLLs in the Windows GUI with the [experimental plugin SDK](sdk/rover_plugin.h).
+- Run trusted Inspector DLLs in the Windows GUI with the [Plugin SDK 1.2](sdk/README.md).
   Enable [Entropy Inspector](plugins/entropy/entropy.c), [PE Inspector](plugins/pe/pe.c),
   [EXIF Inspector](plugins/exif/exif.c) or [Certificate Inspector](plugins/cert/) for this session by checking its box
   under **Settings → Plugins**.
@@ -108,10 +108,16 @@ writes diagnostics to stderr. Listing, extraction and FUSE skip plugins.
 `--no-plugins` rejects inspection. In GtkRover right-click one file and choose
 **Inspect…**. See [verification steps](tests/plugin/README.md).
 
-Windows and Linux x64 hosts offer experimental plugin ABI 1.2. A plugin
-can negotiate an earlier 1.x version. Check the relevant service table for
-platform capabilities. See the [SDK](sdk/rover_plugin.h) and
-[version rules](plugin.md#47-版本与结构体大小协商).
+## Plugin SDK 1.2
+
+The [native ABI](sdk/ABI.md) and [manifest schema 1](sdk/MANIFEST.md) are
+frozen. Windows and Linux x64 hosts offer 1.2 and accept compatible 1.0
+and 1.1 modules for the same target. See the [compatibility matrix](sdk/COMPATIBILITY.md)
+and [changelog](sdk/CHANGELOG.md).
+
+The standalone `FsRover-Plugin-SDK-1.2.zip` release asset includes the
+header, documentation, layout baselines and a [buildable C Inspector](sdk/README.md).
+To create it from the repository root, run `python scripts/package_sdk.py build`.
 
 The CLIs and GtkRover accept only the manifests and native modules pinned
 by SHA-256 at build time in `plugins/<name>/` beside the executable. Keep

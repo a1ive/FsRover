@@ -1,6 +1,6 @@
 # Plugin ABI regression
 
-The `plugin-abi` test covers the experimental 1.x SDK. It runs without the GUI,
+The `plugin-abi` test covers the frozen 1.x prefixes. It runs without the GUI,
 administrator access, physical devices, a Git history or a network connection.
 The fixtures are for testing only. No install or package step includes them.
 
@@ -34,6 +34,22 @@ cmake -S tests/plugin/abi -B build/plugin-abi/linux -DCMAKE_BUILD_TYPE=Release
 cmake --build build/plugin-abi/linux --parallel
 ctest --test-dir build/plugin-abi/linux -V --no-tests=error
 ```
+
+## SDK release check
+
+The `plugin-sdk` test runs [package_sdk.py](../../../scripts/package_sdk.py)
+and leaves `FsRover-Plugin-SDK-1.2.zip` in the ABI test build directory.
+It extracts the ZIP outside the checkout, builds the [example](../../../sdk/README.md)
+using only the extracted SDK, then verifies the generated manifest, machine
+and exports. Native runs use the product manifest reader and isolated parser
+with a synthetic stream. They cover empty input, short reads, unknown size, the 16-byte
+limit, report bytes and range, and an I/O failure with no partial report.
+This requires the same parser restrictions as the product (AppContainer on
+Windows or sealed memory files, Landlock and seccomp on Linux).
+
+Windows tag builds publish the tested x64 job's target-independent ZIP
+alongside the three application archives. The release notes include its
+SHA-256. Retain the actual release assets for future compatibility tests.
 
 ## Coverage
 

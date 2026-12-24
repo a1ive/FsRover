@@ -89,3 +89,26 @@ add_test(NAME plugin-abi COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE
 	--modules $<TARGET_FILE:abi_entropy> $<TARGET_FILE:abi_pdf> $<TARGET_FILE:abi_device>
 	--hosts $<TARGET_FILE:abi_host_0> $<TARGET_FILE:abi_host_1> $<TARGET_FILE:abi_host_2> $<TARGET_FILE:abi_host_current>)
 set_tests_properties(plugin-abi PROPERTIES TIMEOUT 150)
+
+# Build the sample out of tree from the exact ZIP intended for release.
+set(sdk_args --cmake "${CMAKE_COMMAND}" --generator "${CMAKE_GENERATOR}")
+if(MSVC)
+	list(APPEND sdk_args --platform "${CMAKE_VS_PLATFORM_NAME}")
+endif()
+if(NOT ABI_STATIC_ONLY)
+	add_executable(abi_sdk_host sdk_host.cpp)
+	if(TARGET rover-plugins)
+		target_link_libraries(abi_sdk_host PRIVATE rover-plugins pthread)
+	else()
+		foreach(source IN ITEMS isolation parser manifest report)
+			target_sources(abi_sdk_host PRIVATE "${root}/common/plugin/${source}.cpp")
+		endforeach()
+		if(NOT MSVC)
+			target_link_libraries(abi_sdk_host PRIVATE ${CMAKE_DL_LIBS} pthread)
+		endif()
+	endif()
+	list(APPEND sdk_args --host $<TARGET_FILE:abi_sdk_host>)
+endif()
+add_test(NAME plugin-sdk COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/sdk.py"
+	"${target}" ${audit_args} ${sdk_args})
+set_tests_properties(plugin-sdk PROPERTIES TIMEOUT 180)

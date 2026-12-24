@@ -1859,7 +1859,7 @@ outlines. WOFF, WOFF2 and bitmap-only fonts are unsupported.
 
 ### Web Viewer plugins
 
-The Windows GUI offers experimental plugin ABI 1.2. Web Viewer packages
+The Windows GUI supports the frozen plugin ABI 1.2. Web Viewer packages
 require ABI 1.1 or later.
 The x64 build includes **PDF** in `plugins\pdf`. Enable it for this session
 under **Settings → Plugins**. Right-click one file in an image or archive,
@@ -1968,8 +1968,10 @@ GUI features.
 #### Windows GUI
 
 The Windows GUI can run a native Inspector against one file, including a file
-inside a virtual disk or archive. This experimental release includes no
-pre-enabled plugins. For web previews, see Web Viewer plugins above.
+inside a virtual disk or archive. Plugins are disabled by default.
+To build a plugin, see the C example and manifest schema 1 in the separate
+`FsRover-Plugin-SDK-1.2.zip`. Run without elevation to try local file
+plugins. For web previews, see Web Viewer plugins above.
 
 **Entropy Inspector** ships in `plugins\entropy`. To use it, skip to step 2.
 Select **Inspect → Entropy Inspector** to scan all logical bytes of the

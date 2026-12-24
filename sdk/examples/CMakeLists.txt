@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+cmake_minimum_required(VERSION 3.21)
+project(PrefixInspector LANGUAGES C)
+
+if(MSVC)
+	if(CMAKE_VS_PLATFORM_NAME STREQUAL "Win32")
+		set(target windows-x86)
+	elseif(CMAKE_VS_PLATFORM_NAME STREQUAL "x64")
+		set(target windows-x64)
+	elseif(CMAKE_VS_PLATFORM_NAME STREQUAL "ARM64")
+		set(target windows-arm64)
+	else()
+		message(FATAL_ERROR "Select a Visual Studio generator and -A Win32, x64 or ARM64")
+	endif()
+	set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+	add_compile_options(/W4 /WX /utf-8)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+	set(target linux-x64)
+	add_compile_options(-Wall -Wextra -Werror)
+else()
+	message(FATAL_ERROR "Unsupported SDK target")
+endif()
+
+add_library(prefix MODULE prefix.c)
+target_compile_features(prefix PRIVATE c_std_17)
+target_include_directories(prefix PRIVATE ..)
+set(package "${CMAKE_CURRENT_BINARY_DIR}/plugins/prefix")
+set_target_properties(prefix PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden
+	LIBRARY_OUTPUT_DIRECTORY "$<1:${package}>"
+	RUNTIME_OUTPUT_DIRECTORY "$<1:${package}>")
+configure_file(plugin.json.in "${package}/plugin.json" @ONLY)
