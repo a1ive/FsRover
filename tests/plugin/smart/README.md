@@ -52,8 +52,11 @@ The harness uses the Release resources and objects, recompiling the loader,
 device checks and dialogs into a test executable. Only its token query, DOS
 mapping, drive open and storage metadata calls use synthetic replies. It
 compiles a fixture DLL with its own digest list under `build/p53/gui`.
-Keep this package out of the product directory. The test drives the plugin
-manager, both trust prompts, diagnostics submenu dispatch and report dialog.
+Keep this package out of the product directory. Its manifest allows only
+NVMe. Verified SCSI and SAS targets must return `RP_E_UNSUPPORTED` before
+the DLL is loaded. The NVMe target reaches the fixture's `run` callback.
+The test drives the plugin manager, both trust prompts, diagnostics
+submenu dispatch and report dialog.
 It checks serial calls, expired and cross-thread handles, duplicate refresh,
 failed refresh, cancellation, close, selection changes, removal, disk number
 reuse, exit and unloading. It sets the extraction flag without running an

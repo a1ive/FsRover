@@ -78,6 +78,11 @@ int main (int argc, char **argv)
 		{"id":"test","name":"Test","kind":"inspector"},{"id":"page","name":"Page","kind":"viewer"}]})";
 	auto info = parse_manifest (pkg.json);
 	CHECK (info.minimum == RP_ABI_1_2);
+	handler diagnostic;
+	CHECK (diagnostic.matches_bus ("") && diagnostic.matches_bus ("unknown") && diagnostic.matches_bus ("sas"));
+	diagnostic.buses = { "nvme", "sata", "unknown" };
+	CHECK (diagnostic.matches_bus ("sata") && diagnostic.matches_bus ("nvme"));
+	CHECK (!diagnostic.matches_bus ("sas") && !diagnostic.matches_bus ("") && !diagnostic.matches_bus ("unknown"));
 	for (auto version : { RP_ABI_1_0, RP_ABI_1_1, RP_ABI_1_2, RP_ABI (1, 3), RP_ABI (2, 0) })
 	{
 		rp_report_impl output;

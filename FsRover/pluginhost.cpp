@@ -292,6 +292,9 @@ public:
 				};
 				const rp_handler *h = nullptr;
 				r.status = check ();
+				// bind_disk has resolved the bus. Direct packages have one handler.
+				if (!r.status && !info.handlers.front ().matches_bus (disk->bus))
+					r.status = RP_E_UNSUPPORTED;
 				if (!r.status)
 					r.status = prepare (entry, h);
 				if (!r.status)

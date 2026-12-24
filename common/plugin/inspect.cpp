@@ -325,7 +325,11 @@ rp_report_impl execute (const inspection &request, rp_job job)
 	disk_target disk;
 	source input { request, {} };
 	if (device)
+	{
 		select_target (request, access, disk);
+		if (!entry->matches_bus (disk.bus))
+			throw rp_status (RP_E_UNSUPPORTED);
+	}
 	else
 		input.open (job);
 	if (job->cancelled)

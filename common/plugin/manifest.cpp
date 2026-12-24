@@ -304,6 +304,12 @@ manifest parse_manifest (const std::string &utf8)
 	return m;
 }
 
+bool handler::matches_bus (std::string_view bus) const
+{
+	return buses.empty () || (!bus.empty () && bus != "unknown"
+		&& std::find (buses.begin (), buses.end (), bus) != buses.end ());
+}
+
 bool handler::matches_name (std::string file) const
 {
 	file = lower (file);

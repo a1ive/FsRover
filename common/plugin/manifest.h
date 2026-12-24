@@ -2,6 +2,7 @@
 #pragma once
 #include "../../sdk/rover_plugin.h"
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace plugins
@@ -19,6 +20,7 @@ struct handler
 	int priority = 0;
 	std::vector<std::string> extensions, buses;
 	std::vector<signature> signatures;
+	bool matches_bus (std::string_view bus) const;
 	bool matches_name (std::string name) const;
 	bool matches_prefix (const std::string &prefix) const;
 };

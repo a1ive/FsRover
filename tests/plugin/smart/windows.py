@@ -1,6 +1,7 @@
 """Run after a Release x64 build, from a VS x64 developer prompt."""
 import hashlib
 import io
+import json
 import shutil
 import sys
 import tarfile
@@ -28,8 +29,10 @@ flags = ["cl", "/nologo", "/MT", "/W4", "/WX", "/utf-8", "/std:c++20", "/EHsc",
          f"/I{ROOT / 'sdk'}", f"/I{ROOT / 'FsRover'}", f"/I{ROOT / 'grub/rover'}"]
 run(*flags, "/LD", HERE / "device_fixture.cpp", "/Feplugins/smart/smart.dll")
 template = (ROOT / "plugins/smart/plugin.json.in").read_text()
-(PACKAGE / "plugin.json").write_text(template.replace("@SMART_TARGET@", "windows-x64")
-                                    .replace("@SMART_MODULE@", "smart.dll").replace("@SMART_MINOR@", "0"))
+manifest = json.loads(template.replace("@SMART_TARGET@", "windows-x64")
+                      .replace("@SMART_MODULE@", "smart.dll").replace("@SMART_MINOR@", "0"))
+manifest["handlers"][0]["buses"] = ["nvme"]
+(PACKAGE / "plugin.json").write_text(json.dumps(manifest))
 # Only the isolated probe trusts the fixtures. Pin a DLL without the entry
 # point separately so the test reaches export validation after hashing.
 matrix = Path(tempfile.mkdtemp(dir=OUT))

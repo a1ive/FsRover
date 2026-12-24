@@ -323,8 +323,10 @@ static void failures (const std::wstring &base, backend_diskent &d)
 #include "../flashid/windows.h"
 #endif
 
-int wmain (int argc, wchar_t **)
+int wmain (int argc, wchar_t **argv)
 {
+	if (argc == 2 && !wcscmp (argv[1], L"--rover-parser"))
+		return plugins::parser_main ();
 	setvbuf (stdout, nullptr, _IONBF, 0);
 	InitCommonControls ();
 	g_main = CreateWindowW (L"STATIC", L"", WS_OVERLAPPED, 0, 0, 100, 100, nullptr, nullptr, nullptr, nullptr);
@@ -399,9 +401,12 @@ int wmain (int argc, wchar_t **)
 		fake_bus = adapter_bus = bus;
 		auto selected = select_disk (d);
 		CHECK (!verify_disk (*selected));
+		// These are supported direct buses, but the pinned fixture only accepts NVMe.
+		CHECK (dispatch ().status == RP_E_UNSUPPORTED && !GetModuleHandleW (L"smart.dll"));
 		adapter_bus = BusTypeUsb;
 		CHECK (verify_disk (*selected) == RP_E_GONE);
 	}
+	puts ("PASS manifest rejects verified SCSI/SAS before loading the NVMe-only module");
 	fake_bus = BusTypeNvme;
 	denied_open = true;
 	CHECK (dispatch ().status == RP_E_DENIED && !GetModuleHandleW (L"smart.dll"));

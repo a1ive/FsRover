@@ -64,8 +64,10 @@ lists allow manual selection of generic handlers. Validate the content
 during execution. Menu ordering and automatic selection are host policy.
 
 A `device_tool` requires `"device_kinds": ["physical"]`. Optional `buses`
-lists bus strings such as `["nvme", "sata"]`. Omission leaves the bus
-unrestricted. Metadata cannot grant device access.
+lists lowercase bus names such as `["nvme", "sata"]`. An omitted or empty
+list imposes no bus restriction. With a nonempty list the host must confirm
+an exact match before running the handler. A different or unknown bus
+returns `RP_E_UNSUPPORTED`. Metadata cannot grant device access.
 
 Registration checks the plugin ID, version, capability mask, handler count
 and complete set of handler ID/kind pairs against the descriptors. The mask
