@@ -17,19 +17,19 @@ using namespace plugins;
 static std::vector<uint8_t> paint (parser_session &doc, rp_job job, unsigned index, unsigned dpi, unsigned step)
 {
 	unsigned w = 12 * dpi, h = 9 * dpi;
-	std::vector<uint8_t> image (w * h * 4);
+	std::vector<uint8_t> image (size_t (w) * h * 4);
 	for (unsigned y = 0; y < h; y += step)
 		for (unsigned x = 0; x < w; x += step)
 		{
 			unsigned dx = std::min (step, w - x), dy = std::min (step, h - y), stride = dx * 4 + 7;
-			std::vector<uint8_t> bytes (stride * dy, 0xea);
+			std::vector<uint8_t> bytes (size_t (stride) * dy, 0xea);
 			rp_tile tile { sizeof (tile), RP_ABI_1_0, index, dpi, x, y, dx, dy, stride, bytes.size (), bytes.data () };
 			CHECK (!doc.render (job, tile));
 			for (unsigned j = 0; j < dy; ++j)
 			{
-				auto line = bytes.data () + j * stride;
+				auto line = bytes.data () + size_t (j) * stride;
 				CHECK (line[dx * 4] == 0xea && line[stride - 1] == 0xea);
-				memcpy (image.data () + ((y + j) * w + x) * 4, line, dx * 4);
+				memcpy (image.data () + ((size_t (y) + j) * w + x) * 4, line, size_t (dx) * 4);
 			}
 		}
 	return image;
