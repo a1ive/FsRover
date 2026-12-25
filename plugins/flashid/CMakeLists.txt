@@ -71,5 +71,9 @@ if(BUILD_TESTING)
   if(Python3_Interpreter_FOUND)
     add_test(NAME flashid_samples COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/plugin/flashid/compare.py" "$<TARGET_FILE:flashcheck>")
+    add_test(NAME flashid_effects COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/plugin/flashid/test_effects.py")
+    add_test(NAME flashid_protocol COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/plugin/flashid/protocol.py" "$<TARGET_FILE:flashcheck>")
   endif()
 endif()

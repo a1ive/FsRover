@@ -142,7 +142,19 @@ def metadata(saved):
     nvme[64:72] = b"FW\x01TEST "
     yield "id_ata\t" + ata.hex(), "0\t0\tNETAC\tF1X3"
     yield "id_nvme\t" + nvme.hex(), "4332\t7614\tExample\tFW TEST"
-    if saved:
+    if saved and (saved / "plan.json").is_file():
+        targets = json.loads((saved / "plan.json").read_text(encoding="utf-8-sig"))["targets"]
+        check(targets and len({t["number"] for t in targets}) == len(targets), "empty or duplicate targets")
+        for disk in targets:
+            bus = {"sata": "ata", "nvme": "nvme"}[disk["bus"]]
+            hd = f"hd{int(disk['number'])}"
+            page = (saved / hd / (bus + ".id")).read_bytes()
+            check(len(page) == (512 if bus == "ata" else 4096), hd)
+            vid, ssvid = (0, 0) if bus == "ata" else (
+                int.from_bytes(page[:2], "little"), int.from_bytes(page[2:4], "little"))
+            fields = f"{vid}\t{ssvid}\t{disk['model']}\t{disk['firmware']}"
+            yield "id_" + bus + "\t" + page.hex(), fields
+    elif saved:
         for bus in ("ata", "nvme"):
             page = (saved / (bus + ".id")).read_bytes()
             check(len(page) == (512 if bus == "ata" else 4096), bus)
@@ -183,7 +195,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path)
     parser.add_argument("--reference", type=Path)
-    parser.add_argument("--saved", type=Path, help="optional P5.4 directory with sanitized Identify pages only")
+    parser.add_argument("--saved", type=Path, help="sanitized ata.id + nvme.id pair or a direct disk matrix root")
     parser.add_argument("--save", type=Path, help="save canonical output for cross-platform comparison")
     args = parser.parse_args()
     exe = args.exe.resolve()

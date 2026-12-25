@@ -47,9 +47,8 @@ limit, report bytes and range, and an I/O failure with no partial report.
 This requires the same parser restrictions as the product (AppContainer on
 Windows or sealed memory files, Landlock and seccomp on Linux).
 
-Windows tag builds publish the tested x64 job's target-independent ZIP
-alongside the three application archives. The release notes include its
-SHA-256. Retain the actual release assets for future compatibility tests.
+For a release check, compare the SHA-256 of the published SDK ZIP with
+the release notes. Retain the original archive for compatibility tests.
 
 ## Coverage
 
@@ -100,11 +99,12 @@ source each run. The stored DLLs and shared objects are loaded directly.
 | [1.1](legacy/1.1/) | `7351ee3` | `plugins/pdf/pdf.c` from `b1adc15` |
 | [1.2](legacy/1.2/) | `5e19058` | [device.c](device.c), a test-only DeviceTool |
 
-The archive uses MSVC 19.52, Windows SDK 10.0.26100 and GCC 15.2 on Ubuntu
-x86-64. The example commands below rebuild a separate copy for comparison.
-Run them in an empty build directory with absolute paths to the archived
-header directory and corresponding source. Use the VS prompt for the intended
-target. Record compiler versions and flags when adding a new snapshot.
+To rebuild a comparison module, use an empty build directory. Set
+`$headers` to the absolute path of the archived header directory and
+`$source` to the matching source file from the table. Use a VS developer
+prompt for the intended Windows target or GCC on Linux x64. Record the
+toolchain versions and flags. Keep rebuilt modules separate from the
+archived files checked by the suite.
 
 ```powershell
 cl /std:clatest /MT /utf-8 /O2 /W4 /WX "/I$headers" /LD $source /Feprobe.dll /link /Brepro

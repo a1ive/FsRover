@@ -77,41 +77,18 @@ the same read-only IStream. The PDF is never navigated to as a file URL.
   `p4nomatch` (no association) and `injected.log` (simulated activation
   failure before initialization). No registration is changed.
 
-## Observed baseline, 2026-12-21
+## Compare runs
 
-Windows x64 build 26300, WebView2 Runtime 159.0.4402.72, MSVC v145.
-Three runs per row, excluding abnormal termination. Times are medians.
-Peak private memory is the largest observed process-tree sample per row.
+Group normal runs by PDF padding and advertised Range support. Use the
+same number of repetitions for each pair. Report the median startup,
+navigation and page-turn times, bytes delivered before the first visible
+page and the maximum sampled process-tree private memory. Report forced
+termination separately. If the positive control fails, resolve that failure
+before interpreting PDF requests.
 
-| Padding MiB | Range advertised | Bytes before first frame | Startup ms | From Navigate ms | Turn ms | Peak private MiB |
-|---:|:---:|---:|---:|---:|---:|---:|
-| 1 | no | 1,049,642 | 456.5 | 249.0 | 96.3 | 272 |
-| 1 | yes | 1,049,642 | 450.6 | 239.2 | 106.2 | 276 |
-| 16 | no | 16,778,284 | 592.5 | 388.6 | 70.3 | 305 |
-| 16 | yes | 16,778,284 | 591.2 | 379.5 | 90.5 | 304 |
-| 64 | no | 67,109,932 | 1,223.9 | 1,008.7 | 103.2 | 637 |
-| 64 | yes | 67,109,932 | 1,161.2 | 951.4 | 107.8 | 764 |
-| 500 | no | 524,289,070 | 5,898.4 | 5,691.3 | 104.2 | 5,633 |
-| 500 | yes | 524,289,070 | 5,906.9 | 5,693.7 | 104.2 | 5,633 |
-
-The positive control passed. Every PDF run issued a single full document GET.
-All source bytes arrived sequentially before NavigationCompleted and the
-first visible page. Turning pages caused no further source reads. The
-largest 500 MiB working sets were 4,017 MiB for the host, 3,110 MiB for
-the browser and 1,158 MiB for a renderer. Normal runs left about 6.5–7.7 MiB
-of files. The forced exit left 143 files totaling 6,823,405 bytes. No scan
-found the literal canary, unreadable files or surviving observed processes.
-
-Word (DOCX and default RTF), Excel and PowerPoint 16.0.17932.21222 and
-Edge PDF Previewer 159.0.4402.72 displayed the local samples using file
-initialization. All returned E_NOINTERFACE for stream initialization.
-Windows RTF Previewer (shell32 10.0.26100.10248) read the entire 36-byte
-stream and displayed the RTF label. The unknown extension returned
-0x80070483. The injected 0x80080005 stopped before initialization.
-No installed handler failed activation during this run.
-
-For the next prototype, start with a 16 MiB PDF limit on x64, one trusted
-non-sensitive document at a time. This is a proposed input limit. Memory
-use can vary with document complexity. Recheck with real images and
-complex PDFs. Keep Shell stream support conditional on actual capability. Test existing read-only
-mounts separately before enabling path-based Office previews.
+Check the request trace to distinguish full downloads from range reads.
+Record whether turning pages causes additional source reads. For each
+Shell handler, distinguish activation, stream or file initialization and
+visible output. Record missing associations and skipped cases separately.
+The probe uses generated local files. Test image-backed streams and mounted
+paths with the [product checks](../README.md#p45-shell-stream-preview).

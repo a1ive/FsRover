@@ -1,5 +1,15 @@
 # Plugin tests
 
+Run commands from the repository root unless a step specifies another
+directory. Use the same fixtures for comparisons across platforms. Keep raw
+logs, screenshots, reports and disk captures private. When sharing results,
+use sample labels and remove account names, absolute paths, disk numbers,
+hardware identifiers and model/firmware combinations. Check exported JSON
+and screenshots for embedded file contents or location data.
+
+For hardware-specific steps, see the [SMART](smart/README.md) and
+[SSD Flash ID](flashid/README.md) suites. Start with their offline checks.
+
 ## ABI compatibility
 
 See the [ABI regression suite](abi/README.md) for Windows and Linux build
@@ -112,15 +122,15 @@ Build the Windows Release solution with the [pinned FreeType checkout](../../plu
 In a non-elevated x64 VS developer PowerShell with FontTools and Pillow, run
 
 ```powershell
-python tests/plugin/font.py --otf 'C:\path\to\a-local-CFF-font.otf'
+python tests/plugin/font.py
 python tests/plugin/trust.py
 ```
 
-The OTF argument is optional. Supply one to cover CFF and an in-memory
-FontTools collection combining CFF and TrueType. Arial is required. The
-script also picks up Wingdings, Microsoft YaHei, MingLiU-ExtB, Noto Sans SC
-Variable and Segoe UI Emoji when present. Keep fixtures and renders under
-`build/p8/` local. Allow about 0.6 GiB of working space.
+Arial is required. To cover CFF and a mixed CFF/TrueType collection, set
+`$cffFont` to a readable OpenType file with CFF outlines and run
+`python tests/plugin/font.py --otf "$cffFont"`. The [fixture generator](font.py)
+also uses optional system fonts when present. Keep the generated fonts and
+renders under `build/p8/` private. Allow about 0.6 GiB of working space.
 
 The test links the Release backend, stream scheduler and isolated parser.
 It compares per-face glyph counts, page totals and rendered first-grid
@@ -284,7 +294,7 @@ for this check.
 
 ## Windows plugin tests
 
-The [P5.0–P5.3 checks](smart/README.md) cover standalone SMART packages,
+The [P5.0–P5.4 checks](smart/README.md) cover standalone SMART packages,
 the Windows DeviceTool host, Linux block device identity, USB command replay
 and failure handling.
 
@@ -413,8 +423,8 @@ during a final scan and verify that the process terminates.
 ## PE Inspector and report links (P3)
 
 Build both Release x64 and x86. From the non-elevated x64 developer prompt,
-run `python tests/plugin/pe.py` with Python 3.10+ and `pefile` (tested with
-2024.8.26). The Python package is a test dependency only.
+run `python tests/plugin/pe.py` with Python 3.10+ and `pefile`. Record the
+version of this test-only dependency when comparing results.
 
 The x64 probe uses the real plugin manager, backend and DLL. Both handlers
 read the same members of `build/p3/pe.tar`. The reference parser reads the
@@ -703,7 +713,7 @@ the shared stream queue only.
 For real handler verification on an interactive desktop:
 
 1. Run FsRover with `--file build/p45/shell.tar`. Repeat with a TAR
-   containing a trusted multi-page RTF (for example a local .NET license)
+   containing a trusted multi-page RTF with headings and styled text
    and the generated P4.0 samples. Keep the archive and binary outside TEMP.
    With no Rover packages installed, check the menu before enabling the
    session checkbox, after clearing it and with `--no-plugins`.

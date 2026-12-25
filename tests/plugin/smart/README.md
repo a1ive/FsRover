@@ -238,10 +238,11 @@ contain identifiers.
 
 ### Windows x64 multi-disk comparison
 
-Use a fresh private directory on a trusted local fixed drive. The following
-steps use the Release x64 build, a separately built pinned smartctl
-pre-8.0-667 and the offline libcdi reference described above. Keep the
-staged directory and plan under your control until testing finishes.
+Use a fresh private directory on a trusted local fixed drive. Build Release
+x64 and prepare the offline libcdi reference described above. Build smartctl
+separately from the [pinned sources](../../../plugins/smart/README.rover.md).
+The [comparator](compare.py) requires `version_info` to be `pre-8.0-667`.
+Keep the staged directory and plan private until testing finishes.
 The tests need direct SATA and NVMe examples with 512-byte logical sectors.
 The reference ATA names support disk numbers 0 through 25.
 
@@ -284,11 +285,12 @@ foreach ($n in $numbers) { python tests/plugin/smart/live.py "$root/hd$n/extract
 The legacy dialog requires pairs. The replay helper cycles the smaller
 set of saved pages to cover each disk, with no extra hardware reads.
 `smartdb --save-replay` writes both decoded reports alongside the input
-pages. The comparator checks each distinct disk once. It validates the
-six ATA raw bytes separately from the SkyHawk 7-byte composite values
-and compares the extra byte to the saved page. Stable values must match.
-For active disks it checks the interval between the two reference reads
-for NVMe counters, SkyHawk composite attributes and ATA 193, 241 and 242.
+pages. The comparator checks each distinct disk once. For supported vendor
+presets with seven-byte composite attributes, validate the six ATA raw
+bytes separately and compare the extra byte with the saved page. Stable
+values must match. For active disks the comparator checks the interval
+between the two reference reads for NVMe counters, the supported composite
+attributes and ATA 193, 241 and 242.
 For changing ATA temperature rows 190 and 194, one whole reference row
 must match. Temperatures outside the sampled range still fail. The
 `--advisories` option also checks HDD counts, row states, JSON severity
