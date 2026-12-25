@@ -1267,3 +1267,75 @@ msgstr "تصفية"
 #: window.cpp:2398
 msgid "Filter the names in this folder (Ctrl+F)"
 msgstr "تصفية الأسماء في هذا المجلد (Ctrl+F)"
+
+#: main.cpp
+msgid "Disable plugins"
+msgstr "تعطيل الملحقات"
+
+#: window.cpp
+msgid "Inspect…"
+msgstr "فحص…"
+
+#: window.cpp
+msgid "Diagnostics…"
+msgstr "تشخيص…"
+
+#: inspect.cpp
+msgid "Inspection failed"
+msgstr "فشل الفحص"
+
+#: inspect.cpp
+msgid "No compatible bundled plugin is available."
+msgstr "لا تتوفر ملحقات مرفقة متوافقة."
+
+#: inspect.cpp
+msgid "Choosing a plugin grants it direct read access to this disk for one query."
+msgstr "يُسمح للملحق المختار بقراءة هذا القرص مباشرةً لهذا الاستعلام فقط."
+
+#: inspect.cpp
+msgid "Inspect"
+msgstr "فحص"
+
+#: inspect.cpp
+msgid "Diagnostics"
+msgstr "تشخيص"
+
+#: window.cpp
+msgid "Preview…"
+msgstr "معاينة…"
+
+#: inspect.cpp
+msgid "Preview"
+msgstr "معاينة"
+
+#: inspect.cpp bitmapview.cpp
+msgid "Preview failed"
+msgstr "فشلت المعاينة"
+
+#: bitmapview.cpp
+msgid "Previous page"
+msgstr "الصفحة السابقة"
+
+#: bitmapview.cpp
+msgid "Page number"
+msgstr "رقم الصفحة"
+
+#: bitmapview.cpp
+msgid "Next page"
+msgstr "الصفحة التالية"
+
+#: bitmapview.cpp
+msgid "Copy page"
+msgstr "نسخ الصفحة"
+
+#: bitmapview.cpp
+msgid "Fit page"
+msgstr "ملاءمة الصفحة"
+
+#: bitmapview.cpp
+msgid "Fit width"
+msgstr "ملاءمة العرض"
+
+#: bitmapview.cpp
+msgid "The preview process stopped unexpectedly."
+msgstr "توقفت عملية المعاينة بشكل غير متوقع."

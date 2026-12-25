@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "gui.h"
+#include "pluginstream.h"
 #include "resource.h"
 #include "strconv.h"
 
@@ -57,6 +58,7 @@ const wchar_t HEX_RULER[] = L"00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F";
 std::string g_hex_path;	/* file/device being viewed, UTF-8 */
 std::wstring g_hex_title;	/* caption override; empty = path basename */
 UINT64 g_hex_size;	/* ~0 until the first chunk reports it */
+hex_range g_range;	/* optional Inspector selection, in logical bytes */
 UINT64 g_hex_view_base;	/* byte offset represented by list row zero */
 HFONT g_hex_font;	/* fixed-pitch, owned by the viewer */
 UINT g_hex_dpi = 96;	/* this window's DPI, refreshed on WM_DPICHANGED */
@@ -97,6 +99,7 @@ hex_request (UINT64 base)
 	task.offset = base;
 	task.length = (UINT) HEX_CHUNK;
 	task.limit = g_hex_size;
+	task.source = g_range.source;
 	g_hex_pending[backend_post (std::move (task))] = base;
 }
 
@@ -114,7 +117,7 @@ hex_set_view (HWND dlg, UINT64 offset)
 		offset &= ~(UINT64) (HEX_ROW_BYTES - 1);
 	g_hex_view_base = offset;
 
-	UINT64 rows = g_hex_size > offset ? (g_hex_size - offset + HEX_ROW_BYTES - 1) / HEX_ROW_BYTES : 0;
+	UINT64 rows = g_hex_size > offset ? 1 + (g_hex_size - offset - 1) / HEX_ROW_BYTES : 0;
 	if (rows > HEX_WINDOW_ROWS)
 		rows = HEX_WINDOW_ROWS;
 
@@ -127,7 +130,7 @@ hex_set_view (HWND dlg, UINT64 offset)
 	swprintf (text, 32, L"%llX", g_hex_view_base);
 	SetDlgItemTextW (dlg, IDC_HEX_OFFSET_EDIT, text);
 	EnableWindow (GetDlgItem (dlg, IDC_HEX_PREV), g_hex_view_base != 0);
-	EnableWindow (GetDlgItem (dlg, IDC_HEX_NEXT), rows && g_hex_view_base + rows * HEX_ROW_BYTES < g_hex_size);
+	EnableWindow (GetDlgItem (dlg, IDC_HEX_NEXT), rows && rows * HEX_ROW_BYTES < g_hex_size - g_hex_view_base);
 
 	if (g_hex_size > 0xffffffffULL)
 		ListView_SetColumnWidth (list, 0, hex_text_width (list, L"0000000000000000") + 24);
@@ -295,6 +298,14 @@ hex_init_dialog (HWND dlg)
 		size_t cut = g_hex_path.find_last_of ('/');
 		name = widen (cut == std::string::npos ? g_hex_path : g_hex_path.substr (cut + 1));
 	}
+	if (g_range.length)
+	{
+		wchar_t label[80];
+		swprintf (label, ARRAYSIZE (label), L"  [0x%llX, 0x%llX)  %llu B",
+			g_range.offset, g_range.offset + g_range.length, g_range.length);
+		name += label;
+		SetTimer (dlg, 1, 100, nullptr);
+	}
 	SetWindowTextW (dlg, (name + L" - " + res_str (IDS_HEX_TITLE)).c_str ());
 
 	HWND list = GetDlgItem (dlg, IDC_HEX_LIST);
@@ -338,7 +349,58 @@ hex_init_dialog (HWND dlg)
 		hex_request (0);	/* first chunk also reports the size */
 	}
 	else
-		hex_set_view (dlg, 0);
+		hex_set_view (dlg, g_range.offset);
+}
+
+/* Paint exactly the selected bytes, including partial first and last rows.
+   Keep the virtual list's text intact for accessibility and copying. */
+DWORD
+hex_draw_range (NMLVCUSTOMDRAW *draw)
+{
+	auto &cd = draw->nmcd;
+	if (cd.dwDrawStage == CDDS_PREPAINT)
+		return CDRF_NOTIFYITEMDRAW;
+	if (cd.dwDrawStage == CDDS_ITEMPREPAINT)
+		return CDRF_NOTIFYSUBITEMDRAW;
+	if (cd.dwDrawStage != (CDDS_ITEMPREPAINT | CDDS_SUBITEM) || !draw->iSubItem)
+		return CDRF_DODEFAULT;
+	UINT64 start = g_hex_view_base + cd.dwItemSpec * HEX_ROW_BYTES;
+	UINT64 end = g_range.offset + g_range.length;
+	if (start >= end || (start < g_range.offset && g_range.offset - start >= HEX_ROW_BYTES))
+		return CDRF_DODEFAULT;
+
+	wchar_t buf[64];
+	NMLVDISPINFOW di {};
+	di.item.mask = LVIF_TEXT;
+	di.item.iItem = (int) cd.dwItemSpec;
+	di.item.iSubItem = draw->iSubItem;
+	di.item.pszText = buf;
+	di.item.cchTextMax = ARRAYSIZE (buf);
+	hex_getdispinfo (&di);
+	if (!*buf)
+		return CDRF_DODEFAULT;
+	RECT rc;
+	ListView_GetSubItemRect (cd.hdr.hwndFrom, (int) cd.dwItemSpec, draw->iSubItem, LVIR_BOUNDS, &rc);
+	int saved = SaveDC (cd.hdc);
+	SelectObject (cd.hdc, g_hex_font);
+	SetBkMode (cd.hdc, OPAQUE);
+	SIZE size;
+	GetTextExtentPoint32W (cd.hdc, L"0", 1, &size);
+	int stride = draw->iSubItem == 1 ? 3 : 1;
+	int x = rc.left + hex_scale (6);
+	FillRect (cd.hdc, &rc, GetSysColorBrush (COLOR_WINDOW));
+	int length = lstrlenW (buf);
+	for (int i = 0; i < length; i += stride)
+	{
+		UINT64 pos = start + i / stride;
+		bool mark = pos >= g_range.offset && pos < end;
+		SetTextColor (cd.hdc, GetSysColor (mark ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
+		SetBkColor (cd.hdc, GetSysColor (mark ? COLOR_HIGHLIGHT : COLOR_WINDOW));
+		ExtTextOutW (cd.hdc, x + i * size.cx, (rc.top + rc.bottom - size.cy) / 2,
+			ETO_CLIPPED, &rc, buf + i, stride == 3 ? 2 : 1, nullptr);
+	}
+	RestoreDC (cd.hdc, saved);
+	return CDRF_SKIPDEFAULT;
 }
 
 INT_PTR CALLBACK
@@ -366,9 +428,18 @@ hex_dlg_proc (HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 	case WM_GETMINMAXINFO:
 		((MINMAXINFO *) lp)->ptMinTrackSize = { hex_scale (420), hex_scale (240) };
 		return TRUE;
+	case WM_TIMER:
+		if (g_range.source && g_range.source != plugins::generation ())
+			EndDialog (dlg, 0);
+		return TRUE;
 	case WM_NOTIFY:
 	{
 		NMHDR *hdr = (NMHDR *) lp;
+		if (g_range.length && hdr->idFrom == IDC_HEX_LIST && hdr->code == NM_CUSTOMDRAW)
+		{
+			SetWindowLongPtrW (dlg, DWLP_MSGRESULT, hex_draw_range ((NMLVCUSTOMDRAW *) lp));
+			return TRUE;
+		}
 		if (hdr->idFrom == IDC_HEX_LIST && hdr->code == LVN_GETDISPINFOW)
 		{
 			hex_getdispinfo ((NMLVDISPINFOW *) hdr);
@@ -414,6 +485,12 @@ hex_on_chunk (backend_result *res)
 		return;
 	UINT64 base = it->second;
 	g_hex_pending.erase (it);
+	if (g_range.source && g_range.source != plugins::generation ())
+	{
+		EndDialog (g_hex, 0);
+		g_hex = nullptr;
+		return;
+	}
 	if (!res->error.empty ())
 	{
 		HWND dlg = g_hex;
@@ -442,14 +519,19 @@ hex_on_chunk (backend_result *res)
 
 void
 show_hex (const std::string &path, const std::wstring &title,
-	  UINT64 known_size)
+	  UINT64 known_size, HWND owner, hex_range range)
 {
+	if (range.source && (range.source != plugins::generation () || !range.length
+		|| known_size == BACKEND_SIZE_UNKNOWN || range.offset > known_size
+		|| range.length > known_size - range.offset))
+		return;
+	g_range = range;
 	g_hex_path = path;
 	g_hex_title = title;
 	g_hex_size = known_size;
 	{
 		modal_scope hold;
-		DialogBoxParamW (GetModuleHandleW (nullptr), MAKEINTRESOURCEW (IDD_HEX), g_main, hex_dlg_proc, 0);
+		DialogBoxParamW (GetModuleHandleW (nullptr), MAKEINTRESOURCEW (IDD_HEX), owner ? owner : g_main, hex_dlg_proc, 0);
 	}
 	g_hex = nullptr;
 	g_hex_cache.clear ();

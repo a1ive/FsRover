@@ -25,9 +25,13 @@
  * share mainwnd.h.
  */
 
+#include "../common/plugin/isolation.h"
 #include <windows.h>
 #include <commctrl.h>
 #include <shellapi.h>
+#include <dbt.h>
+#include <winioctl.h>
+#include "plugindevice.h"
 #include <shlobj.h>
 #include <uxtheme.h>
 #include <wchar.h>
@@ -441,6 +445,7 @@ layout (HWND wnd)
 LRESULT CALLBACK
 main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+	static HDEVNOTIFY disks;
 	if (g_tray.handle_message (msg, lp))
 		return 0;
 
@@ -456,6 +461,15 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 			msg_box (wnd, res_str (IDS_BACKEND_START_FAILED).c_str (),
 				res_str (IDS_APP_TITLE).c_str (), MB_ICONERROR | MB_OK);
 			return -1;
+		}
+		plugins_start ();
+		if (plugins::devices_allowed ())
+		{
+			DEV_BROADCAST_DEVICEINTERFACE_W filter {};
+			filter.dbcc_size = sizeof (filter);
+			filter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+			filter.dbcc_classguid = GUID_DEVINTERFACE_DISK;
+			disks = RegisterDeviceNotificationW (wnd, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
 		}
 		dokanfs_init (wnd);
 		g_tray.add (wnd, do_dokan_unmount);
@@ -582,9 +596,9 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		return 0;
 	case WM_APP_DOKAN_GONE:
 	{
-		/* Driver-side unmount; the pointer may already be gone
+		/* Driver-side unmount; the ID may already be stale
 		   if we unmounted it ourselves.  */
-		dokan_mount *m = dokanfs_find_ptr ((void *) lp);
+		dokan_mount *m = dokanfs_find_id ((UINT_PTR) lp);
 		if (m)
 			do_dokan_unmount (m);
 		return 0;
@@ -593,11 +607,15 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 	{
 		/* A mount with the open-Explorer option went live; it
 		   may already be gone again.  */
-		dokan_mount *m = dokanfs_find_ptr ((void *) lp);
+		dokan_mount *m = dokanfs_find_id ((UINT_PTR) lp);
 		if (m)
 			ShellExecuteW (nullptr, L"open", (dokanfs_letter (m) + L"\\").c_str (), nullptr, nullptr, SW_SHOWNORMAL);
 		return 0;
 	}
+	case WM_DEVICECHANGE:
+		if (wp == DBT_DEVICEREMOVECOMPLETE)
+			plugins_removed ();
+		return TRUE;
 	case WM_CLOSE:
 		/* The tray Exit can arrive while a modal dialog holds
 		   the main window disabled; destroying the owner under
@@ -605,19 +623,29 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 		   registers itself (gui.h), so this stays right without
 		   anyone having to remember to extend it.  */
 		if (modal_open ())
+		{
+			plugins_request_exit ();
 			return 0;
+		}
 		if (dokanfs_count () > 0)
 		{
 			modal_scope hold;
 			if (msg_box (wnd, res_str (IDS_ASK_UNMOUNT_ALL).c_str (), res_str (IDS_APP_TITLE).c_str (),
 				MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES)
 				return 0;
-			dokanfs_unmount_all ();
+			if (!dokanfs_unmount_all ())
+			{
+				set_status (res_str (IDS_SHELL_BUSY).c_str ());
+				return 0;
+			}
 		}
 		DestroyWindow (wnd);
 		return 0;
 	case WM_DESTROY:
 		g_tray.remove ();
+		if (disks)
+			UnregisterDeviceNotification (disks);
+		plugins_stop ();
 		dokanfs_shutdown ();
 #if FSROVER_ENABLE_ADMIN_FEATURES
 		smart_shutdown ();
@@ -636,8 +664,10 @@ main_wnd_proc (HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 } // namespace mainwnd
 
 int WINAPI
-wWinMain (HINSTANCE instance, HINSTANCE, PWSTR, int show)
+wWinMain (HINSTANCE instance, HINSTANCE, PWSTR arguments, int show)
 {
+	if (!wcscmp (arguments, L"--rover-parser"))
+		return plugins::parser_main ();
 	using namespace mainwnd;
 
 	CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);

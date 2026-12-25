@@ -116,7 +116,8 @@ unmount_drive (dokan_mount *m)
 {
 	std::string dev = dokanfs_device (m);
 
-	dokanfs_unmount (m);
+	if (!dokanfs_unmount (m))
+		return res_str (IDS_SHELL_BUSY);
 	wchar_t text[160];
 	// Unmount %s (%s)
 	_snwprintf_s (text, 160, _TRUNCATE, res_str (IDS_FMT_UNMOUNTED).c_str (), widen (dev).c_str ());

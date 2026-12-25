@@ -29,19 +29,18 @@ jobs:
           - architecture: x64
             platform: x64
             output_directory: x64
-            libcdi_dll: libcdi.dll
           - architecture: x86
             platform: x86
             output_directory: Win32
-            libcdi_dll: libcdix86.dll
           - architecture: ARM64
             platform: ARM64
             output_directory: ARM64
-            libcdi_dll: libcdiaa64.dll
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v3
@@ -68,6 +67,42 @@ jobs:
             throw "MSBuild failed with exit code $LASTEXITCODE."
           }
 
+      - name: Check plugin ABI, archived modules and SDK package
+        shell: pwsh
+        run: |
+          $platform = '${{ matrix.output_directory }}'
+          $out = "build/plugin-abi/$platform"
+          $staticOnly = if ($platform -eq 'ARM64') { 'ON' } else { 'OFF' }
+          cmake -S tests/plugin/abi -B $out -G "Visual Studio 18 2026" -A $platform "-DABI_STATIC_ONLY=$staticOnly"
+          if ($LASTEXITCODE) { throw "ABI configure failed on $platform" }
+          cmake --build $out --config Release --parallel
+          if ($LASTEXITCODE) { throw "ABI build failed on $platform" }
+          ctest --test-dir $out -C Release --verbose --no-tests=error
+          if ($LASTEXITCODE) { throw "ABI check failed on $platform" }
+
+      - name: Upload tested plugin SDK
+        if: matrix.architecture == 'x64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Rover-Plugin-SDK
+          path: build/plugin-abi/x64/FsRover-Plugin-SDK-1.2.zip
+          if-no-files-found: error
+
+      - name: Check standalone SMART plugin
+        shell: pwsh
+        run: |
+          $platform = '${{ matrix.output_directory }}'
+          msbuild tests/plugin/smart/smartcheck.vcxproj /m /p:Configuration=Release /p:Platform=$platform
+          if ($LASTEXITCODE) { throw "SMART build failed on $platform" }
+          if ($platform -ne 'ARM64') {
+            Push-Location "build/$platform/p50"
+            ./smartcheck.exe
+            if ($LASTEXITCODE) { throw "SMART module check failed" }
+            ./smartdb.exe
+            if ($LASTEXITCODE) { throw "SMART database check failed" }
+            Pop-Location
+          }
+
       - name: Build product regression probe
         shell: pwsh
         run: |
@@ -86,19 +121,25 @@ jobs:
             build/${{ matrix.output_directory }}/product_probe.exe
           if-no-files-found: error
 
+      - name: Check CLI inspection
+        if: matrix.architecture != 'ARM64'
+        shell: pwsh
+        run: python tests/plugin/inspect_cli.py build/${{ matrix.output_directory }}/CliRover.exe
+
       - name: Package artifact
         shell: pwsh
         run: |
           $artifactDirectory = Join-Path $env:RUNNER_TEMP "Rover-${{ matrix.architecture }}"
-          New-Item -ItemType Directory -Path $artifactDirectory -Force | Out-Null
-          Copy-Item -LiteralPath "build\${{ matrix.output_directory }}\FsRover.exe" -Destination $artifactDirectory
-          Copy-Item -LiteralPath "build\${{ matrix.output_directory }}\CliRover.exe" -Destination $artifactDirectory
-          $libcdiPath = "build\${{ matrix.output_directory }}\${{ matrix.libcdi_dll }}"
-          if (Test-Path -LiteralPath $libcdiPath) {
-            Copy-Item -LiteralPath $libcdiPath -Destination $artifactDirectory
-          }
-          Copy-Item -LiteralPath LICENSE -Destination $artifactDirectory
-          Copy-Item -LiteralPath THIRD_PARTY_NOTICES.txt -Destination $artifactDirectory
+          python scripts/package_windows.py ${{ matrix.architecture }} $artifactDirectory --stage "build\${{ matrix.output_directory }}"
+          if ($LASTEXITCODE) { throw "Invalid Windows artifact." }
+
+      - name: Check packaged certificate inspectors
+        if: matrix.architecture != 'ARM64'
+        shell: pwsh
+        run: |
+          $artifactDirectory = Join-Path $env:RUNNER_TEMP "Rover-${{ matrix.architecture }}"
+          python tests/plugin/cert.py (Join-Path $artifactDirectory 'CliRover.exe')
+          if ($LASTEXITCODE) { throw "Certificate package regression failed." }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -182,21 +223,16 @@ jobs:
           $assetPaths = New-Object System.Collections.Generic.List[string]
           foreach ($architecture in @('x64', 'x86', 'ARM64')) {
             $sourceDirectory = Join-Path 'release-input' "Rover-$architecture"
-            $programPath = Join-Path $sourceDirectory 'FsRover.exe'
-            $cliProgramPath = Join-Path $sourceDirectory 'CliRover.exe'
-            $licensePath = Join-Path $sourceDirectory 'LICENSE'
-            $noticesPath = Join-Path $sourceDirectory 'THIRD_PARTY_NOTICES.txt'
-            if (-not (Test-Path -LiteralPath $programPath) -or
-                -not (Test-Path -LiteralPath $cliProgramPath) -or
-                -not (Test-Path -LiteralPath $licensePath) -or
-                -not (Test-Path -LiteralPath $noticesPath)) {
-              throw "Incomplete release input for $architecture."
-            }
-
             $assetPath = Join-Path $releaseDirectory "Rover-$safeTagName-$architecture.zip"
-            Compress-Archive -Path (Join-Path $sourceDirectory '*') -DestinationPath $assetPath -Force
+            python scripts/package_windows.py $architecture $sourceDirectory --zip $assetPath
+            if ($LASTEXITCODE) { throw "Invalid release package for $architecture." }
             $assetPaths.Add($assetPath)
           }
+
+          $sdk = 'FsRover-Plugin-SDK-1.2.zip'
+          $sdkPath = Join-Path $releaseDirectory $sdk
+          Copy-Item -LiteralPath "release-input/Rover-Plugin-SDK/$sdk" -Destination $sdkPath -ErrorAction Stop
+          $assetPaths.Add($sdkPath)
 
           $previousTag = git describe --abbrev=0 --tags "$($env:TAG_NAME)^" 2>$null
           if (-not [string]::IsNullOrWhiteSpace($previousTag)) {
@@ -235,8 +271,8 @@ jobs:
           $assetPaths = Get-ChildItem -LiteralPath "$env:RUNNER_TEMP\release" -Filter '*.zip' |
             Sort-Object Name |
             Select-Object -ExpandProperty FullName
-          if ($assetPaths.Count -ne 3) {
-            throw "Expected 3 release assets, found $($assetPaths.Count)."
+          if ($assetPaths.Count -ne 4) {
+            throw "Expected 4 release assets, found $($assetPaths.Count)."
           }
           gh release create $env:TAG_NAME @assetPaths `
             --title $env:TAG_NAME `

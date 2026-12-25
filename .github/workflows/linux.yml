@@ -24,14 +24,18 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes \
             cmake \
+            fonts-dejavu-core \
             g++ \
             gettext \
+            libssl-dev \
             libfuse3-dev \
             libgtk-4-dev \
             libmagic-dev \
@@ -43,10 +47,17 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Check standalone SMART plugin
+        run: |
+          cmake -S plugins/smart -B build/p50/linux-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/p50/linux-build --parallel
+          ctest --test-dir build/p50/linux-build --output-on-failure
+          python3 tests/plugin/smart/check.py build/p50/linux-build linux-x64
+
       - name: Configure
         run: >-
           cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_INSTALL_PREFIX=/usr -DROVER_GTK_REQUIRED=ON
+          -DCMAKE_INSTALL_PREFIX=/usr -DROVER_GTK_REQUIRED=ON -DROVER_BUNDLE_FONT=ON
 
       - name: Build
         run: cmake --build build/linux --parallel
@@ -56,8 +67,11 @@ jobs:
           build/linux/LinuxRover --help
           build/linux/GtkRover --help
 
+      - name: Check plugin ABI, archived modules and SDK package
+        run: ctest --test-dir build/linux --verbose --no-tests=error -R '^plugin-(abi|sdk)$'
+
       - name: Product regression
-        run: ctest --test-dir build/linux --verbose
+        run: ctest --test-dir build/linux --verbose --no-tests=error -E '^plugin-(abi|sdk)$'
 
       - name: Build AppImage
         env:
@@ -70,6 +84,17 @@ jobs:
         run: |
           for image in build/appimage/*.AppImage; do
             "$image" --help
+            env -u APPIMAGE_EXTRACT_AND_RUN "$image" --appimage-extract >/dev/null
+            diff -r build/linux/plugins/font squashfs-root/usr/bin/plugins/font
+            diff -r build/linux/plugins/cert squashfs-root/usr/bin/plugins/cert
+            test -s squashfs-root/usr/lib/libcrypto.so.3
+            test -s squashfs-root/usr/share/doc/libssl3*/copyright
+            LD_LIBRARY_PATH="$PWD/squashfs-root/usr/lib" \
+              python3 tests/plugin/cert.py squashfs-root/usr/bin/LinuxRover
+            licenses=squashfs-root/usr/share/licenses/fsrover
+            cmp plugins/font/third_party/freetype/LICENSE.TXT "$licenses/freetype/LICENSE.TXT"
+            cmp plugins/font/third_party/freetype/docs/GPLv2.TXT "$licenses/freetype/GPLv2.TXT"
+            cmp THIRD_PARTY_NOTICES.txt "$licenses/THIRD_PARTY_NOTICES.txt"
           done
 
       - name: Upload AppImage

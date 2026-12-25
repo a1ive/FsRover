@@ -137,6 +137,46 @@ BEGIN
 	IDS_IMAGE_NO_D2D	"此系统不支持 Direct2D。"
 	IDS_MENU_FILE		"文件(&F)"
 	IDS_MENU_SELECTION	"选择(&S)"
+	IDS_PLUGINS	"插件"
+	IDS_OPEN_WITH	"打开方式"
+	IDS_BITMAP_TRUST	"使用选定的插件在受限进程中预览此文件吗？"
+	IDS_BITMAP_FIT	"适应页面"
+	IDS_BITMAP_WIDTH	"适应宽度"
+	IDS_BITMAP_LIMIT	"超出预览限制。"
+	IDS_BITMAP_BAD	"文件已损坏。"
+	IDS_WEB_TRUST	"WebView2 可能在磁盘上留下数据。仅预览可信、非敏感文件。继续吗？"
+	IDS_WEB_LIMIT	"此 PDF 超过 16 MiB 预览上限，可改用 HEX 查看或手动提取。"
+	IDS_SHELL_PREVIEW	"系统预览"
+	IDS_SHELL_ENABLE	"本次会话启用系统预览"
+	IDS_SHELL_TRUST	"仅向受信任的处理器提供非敏感文件。处理器可能缓存内容或访问网络。要将文件以只读流交给所选处理器吗？"
+	IDS_SHELL_NONE	"没有关联的预览处理器。"
+	IDS_SHELL_MOUNT	"通过已有挂载预览"
+	IDS_SHELL_EXPOSE	"处理器需要文件路径。继续将允许它访问该只读挂载中的其他文件，也可能在本机缓存内容。"
+	IDS_SHELL_BUSY	"正在等待系统预览释放挂载。"
+	IDS_SHELL_MISMATCH	"无法确认挂载路径与当前文件一致。请检查挂载或使用 HEX 查看。"
+	IDS_SHELL_FILE	"此处理器需要文件路径，未找到可用的匹配只读挂载。可使用 HEX 查看或手动提取。"
+	IDS_SHELL_DENIED	"访问被拒绝或处理器注册不受信任。"
+	IDS_SHELL_GONE	"来源已失效，预览已停止。"
+	IDS_SHELL_TIMEOUT	"处理器无响应，预览已停止。"
+	IDS_SHELL_UNKNOWN	"未验证发布者"
+	IDS_DIAG_BUSY	"设备忙，请稍后重试。"
+	IDS_DIAG_GONE	"设备已更改或不可用。请刷新设备树并重新选择磁盘。"
+	IDS_DIAGNOSE	"诊断"
+	IDS_DIAG_TRUST	"允许此插件在本次会话中直接访问物理磁盘吗？"
+	IDS_DIAG_UNSUPPORTED	"不支持此设备"
+	IDS_INSPECT	"检查"
+	IDS_REPORT_VALUE	"值"
+	IDS_REPORT_WARN	"警告"
+	IDS_REPORT_ERROR	"错误"
+	IDS_REPORT_JSON	"导出 JSON"
+	IDS_REPORT_UNSUPPORTED	"不支持的格式"
+	IDS_PLUGIN_ENABLED	"启用"
+	IDS_PLUGIN_VERSION	"版本"
+	IDS_PLUGIN_SESSION	"勾选的插件仅在本次会话中启用。"
+	IDS_PLUGIN_EMPTY	"未找到插件。"
+	IDS_PLUGIN_LOCATION	"要使用插件，请从本地固定磁盘上的非临时目录运行 FsRover。"
+	IDS_PLUGIN_ADMIN	"管理员模式仅允许使用本版本随附且通过 SHA-256 校验的插件。"
+	IDS_PLUGIN_TRUST	"请仅启用可信插件。文件解析器在受限进程中运行，设备工具使用你的权限。"
 	IDS_MENU_SETTINGS	"设置(&T)"
 	IDS_MENU_FS_ENCODING	"文件名编码(&E)"
 	IDS_MENU_DOKAN		"挂载(&M)"
@@ -212,7 +252,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"无法启动后端工作线程。"
 	IDS_BACKEND_STOP_FAILED	"后端工作线程未能正常停止。"
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"使用 Dokan 需要管理员权限"
+	IDS_DOKAN_NEED_ADMIN	"安装 Dokan 需要管理员权限"
 	IDS_DOKAN_WOW64		"安装 Dokan 需要 64 位版本的 FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"后端：%s"
@@ -221,7 +261,7 @@ BEGIN
 	IDS_MD_TITLE		"Markdown 预览"
 	IDS_MD_ASK_LINK		"是否在浏览器中打开此链接？"
 	IDS_FMT_MD_TRUNC	"仅显示前 %s，共 %s。"
-	IDS_CMDLINE_USAGE	"用法：FsRover.exe [选项]\n\n  -m, --minimize\t\t最小化启动。\n  -f, --file=文件\t\t将“文件”挂载为虚拟磁盘。\n  -d, --file-dec=文件\t\t同上，并在读取时透明解压。\n  -n, --no-times\t\t不保留提取项目的时间戳。\n  -c, --fs-encoding=编码\t文件名编码：UTF-8、GBK、Big5、Shift-JIS 或 EUC-KR。\n      --efivars\t\t将 UEFI 变量显示为 (efivars)（需要管理员权限）。\n  -h, --help\t\t显示本说明。"
+	IDS_CMDLINE_USAGE	"用法：FsRover.exe [选项]\n\n  -m, --minimize\t\t最小化启动。\n  -f, --file=文件\t\t将“文件”挂载为虚拟磁盘。\n  -d, --file-dec=文件\t\t同上，并在读取时透明解压。\n  -n, --no-times\t\t不保留提取项目的时间戳。\n  -c, --fs-encoding=编码\t文件名编码：UTF-8、GBK、Big5、Shift-JIS 或 EUC-KR。\n      --no-plugins\t跳过外部插件。\n      --efivars\t\t将 UEFI 变量显示为 (efivars)（需要管理员权限）。\n  -h, --help\t\t显示本说明。"
 	IDS_FMT_CMDLINE_ARG	"多余的参数 -- “%s”"
 	IDS_MENU_HELPDOC	"帮助文档(&H)"
 	IDS_MENU_VERACRYPT	"作为 VeraCrypt 卷解锁"
@@ -335,7 +375,7 @@ BEGIN
 	PUSHBUTTON	"取消", IDCANCEL, 183, 164, 50, 14
 END
 
-IDD_PROPS DIALOGEX 0, 0, 227, 257
+IDD_PROPS DIALOGEX 0, 0, 227, 277
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "属性"
 FONT 9, "Segoe UI"
@@ -359,4 +399,5 @@ BEGIN
 	CONTROL		"", IDC_PROPS_PROGRESS, "msctls_progress32", WS_BORDER, 17, 143, 197, 10
 	LTEXT		"就绪。", IDC_PROPS_STATUS, 17, 157, 197, 8
 	EDITTEXT	IDC_PROPS_RESULT, 17, 169, 197, 74, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+	PUSHBUTTON	"", IDC_PROPS_INSPECT, 7, 255, 213, 15
 END

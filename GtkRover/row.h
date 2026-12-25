@@ -58,6 +58,7 @@ struct row_data
 	/* row_kind::disk; size is shared with entries */
 	bool is_partition = false;
 	int dev_id = 0;
+	unsigned long long block_number = 0, disk_sequence = 0;
 	std::string fs;
 	std::string label;
 	bool encrypted = false;

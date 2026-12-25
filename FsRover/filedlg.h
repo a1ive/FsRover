@@ -25,6 +25,7 @@
 /* Native host-path pickers. An empty result means cancelled or unavailable. */
 std::wstring pick_folder (HWND owner);
 std::wstring pick_image_file (HWND owner, const std::wstring &defname);
+std::wstring pick_report_file (HWND owner);
 std::wstring pick_open_image (HWND owner);
 
 #endif

@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "org.fsrover.epub",
+  "name": "EPUB",
+  "version": "0.1.0",
+  "abi": { "major": 1, "min_minor": 1 },
+  "target": "windows-@ARCH@",
+  "module": "epub.dll",
+  "handlers": [
+    {
+      "id": "document",
+      "name": "EPUB Viewer",
+      "kind": "web_viewer",
+      "extensions": [".epub"],
+      "signatures": [{ "offset": 30, "hex": "6D696D65747970656170706C69636174696F6E2F657075622B7A6970" }],
+      "priority": 50
+    }
+  ]
+}

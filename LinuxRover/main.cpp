@@ -17,6 +17,7 @@
  */
 
 #define FUSE_USE_VERSION 31
+#include "../common/plugin/isolation.h"
 #include <fuse3/fuse.h>
 
 #include <errno.h>
@@ -34,6 +35,7 @@
 
 #include "fusefs.h"
 #include "../common/blocklist.h"
+#include "../common/plugin/inspect.h"
 #include "../common/extract_core.h"
 #include "../common/lostpart.h"
 
@@ -54,6 +56,10 @@ constexpr const char *USAGE =
 	"  -w, --lost=DEV:OFFSET:SIZE[:REMAPS]\n"
 	"                         Attach SIZE bytes at byte OFFSET of DEV as lostN\n"
 	"                         (repeatable), e.g. a --scan-lost window\n"
+	"      --no-plugins         Disable plugin inspection.\n"
+	"      --inspect=ID/HANDLER PATH  Run a bundled report on one GRUB path or (hdN).\n"
+	"      --json               Emit a complete JSON report on success.\n"
+	"      --allow-device=ID    Allow direct disk access for this plugin only.\n"
 	"  -l, --list[=PATH]      List devices, a directory, or a file\n"
 	"  -b, --blocklist=PATH   Enumerate metadata mappings as byte-based TSV\n"
 	"  -s, --scan-lost=DEVICE Search DEVICE for lost partitions; results are\n"
@@ -93,6 +99,8 @@ struct options
 	std::string mount_device;
 	std::string mountpoint;
 	unsigned int encoding = ROVER_FS_ENCODING_UTF8;
+	bool no_plugins = false;
+	plugins::inspection inspect;
 	bool list = false;
 	bool blocklist = false;
 	std::string blocklist_path;
@@ -143,6 +151,7 @@ parse_encoding (const char *name, unsigned int *encoding)
 bool
 parse_options (int argc, char **argv, options *out)
 {
+	enum { OPT_INSPECT = 259, OPT_JSON, OPT_ALLOW_DEVICE, OPT_NO_PLUGINS };
 	constexpr int OPT_LOOP_DEC = 256;
 	constexpr int OPT_SCAN_EXT_BACKUP = 257;
 	constexpr int OPT_SCAN_DEEP = 258;
@@ -164,6 +173,10 @@ parse_options (int argc, char **argv, options *out)
 		{ "mount", required_argument, nullptr, 'm' },
 		{ "foreground", no_argument, nullptr, 'F' },
 		{ "fs-encoding", required_argument, nullptr, 'c' },
+		{ "no-plugins", no_argument, nullptr, OPT_NO_PLUGINS },
+		{ "inspect", required_argument, nullptr, OPT_INSPECT },
+		{ "json", no_argument, nullptr, OPT_JSON },
+		{ "allow-device", required_argument, nullptr, OPT_ALLOW_DEVICE },
 		{ "help", no_argument, nullptr, 'h' },
 		{ nullptr, 0, nullptr, 0 }
 	};
@@ -249,6 +262,11 @@ parse_options (int argc, char **argv, options *out)
 			out->preserve_times = false;
 			break;
 		case 'm':
+			if (!out->mount_device.empty () || strip_device_syntax (optarg).empty ())
+			{
+				std::cerr << "LinuxRover: --mount requires one nonempty device\n";
+				return false;
+			}
 			out->mount_device = strip_device_syntax (optarg);
 			break;
 		case 'F':
@@ -262,6 +280,33 @@ parse_options (int argc, char **argv, options *out)
 				return false;
 			}
 			break;
+		case OPT_NO_PLUGINS:
+			out->no_plugins = true;
+			break;
+		case OPT_INSPECT:
+			if (!out->inspect.handler.empty () || !optarg[0])
+			{
+				std::cerr << "LinuxRover: empty or repeated inspection option\n";
+				return false;
+			}
+			out->inspect.handler = optarg;
+			break;
+		case OPT_JSON:
+			if (out->inspect.json)
+			{
+				std::cerr << "LinuxRover: empty or repeated inspection option\n";
+				return false;
+			}
+			out->inspect.json = true;
+			break;
+		case OPT_ALLOW_DEVICE:
+			if (!out->inspect.approval.empty () || !optarg[0])
+			{
+				std::cerr << "LinuxRover: empty or repeated inspection option\n";
+				return false;
+			}
+			out->inspect.approval = optarg;
+			break;
 		case 'h':
 			std::cout << USAGE;
 			exit (0);
@@ -270,9 +315,9 @@ parse_options (int argc, char **argv, options *out)
 		}
 	}
 	if (int (out->list) + int (out->blocklist) + int (out->scan_lost) + int (!out->extracts.empty ())
-		+ int (!out->mount_device.empty ()) != 1)
+		+ int (!out->mount_device.empty ()) + int (!out->inspect.handler.empty ()) != 1)
 	{
-		std::cerr << "LinuxRover: specify exactly one of --list, --blocklist, --scan-lost, --extract or --mount\n";
+		std::cerr << "LinuxRover: specify exactly one of --list, --blocklist, --scan-lost, --extract, --inspect or --mount\n";
 		return false;
 	}
 	if (out->scan_lost_flags && !out->scan_lost)
@@ -285,7 +330,27 @@ parse_options (int argc, char **argv, options *out)
 		std::cerr << "LinuxRover: --extract and --output must be used together\n";
 		return false;
 	}
-	if (!out->mount_device.empty ())
+	if (!out->inspect.handler.empty ())
+	{
+		if (out->no_plugins)
+		{
+			std::cerr << "LinuxRover: --no-plugins excludes --inspect\n";
+			return false;
+		}
+		if (optind + 1 != argc || !argv[optind][0] || out->foreground
+			|| (!out->inspect.approval.empty () && !out->mounts.empty ()))
+		{
+			std::cerr << "LinuxRover: --inspect requires one PATH and excludes FUSE. Direct access excludes mounts\n";
+			return false;
+		}
+		out->inspect.path = argv[optind];
+	}
+	else if (out->inspect.json || !out->inspect.approval.empty ())
+	{
+		std::cerr << "LinuxRover: --json and --allow-device require --inspect\n";
+		return false;
+	}
+	else if (!out->mount_device.empty ())
 	{
 		if (optind + 1 != argc)
 		{
@@ -506,6 +571,9 @@ int run_extract (const options &command)
 int
 main (int argc, char **argv)
 {
+	if (argc == 2 && std::string_view (argv[1]) == "--rover-parser")
+		return plugins::parser_main ();
+
 	options command;
 	mounted_device device;
 	fusefs core;
@@ -551,6 +619,18 @@ main (int argc, char **argv)
 			lost_seq++;
 		else
 			img_seq++;
+	}
+	if (!command.inspect.handler.empty ())
+	{
+		rp_job_impl job;
+		auto report = plugins::run_inspection (command.inspect, job);
+		if (!report.error.empty ())
+			std::cerr << "LinuxRover: " << report.error << '\n';
+		else if (std::cout << report.format (command.inspect.json) << std::flush)
+			result = 0;
+		else
+			std::cerr << "LinuxRover: cannot write report\n";
+		goto out;
 	}
 	if (command.scan_lost)
 	{

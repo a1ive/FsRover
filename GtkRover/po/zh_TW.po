@@ -1218,3 +1218,75 @@ msgstr "篩選"
 #: window.cpp:2398
 msgid "Filter the names in this folder (Ctrl+F)"
 msgstr "篩選此資料夾中的名稱（Ctrl+F）"
+
+#: main.cpp
+msgid "Disable plugins"
+msgstr "停用外掛程式"
+
+#: window.cpp
+msgid "Inspect…"
+msgstr "檢查…"
+
+#: window.cpp
+msgid "Diagnostics…"
+msgstr "診斷…"
+
+#: inspect.cpp
+msgid "Inspection failed"
+msgstr "檢查失敗"
+
+#: inspect.cpp
+msgid "No compatible bundled plugin is available."
+msgstr "沒有可用的相容隨附外掛程式。"
+
+#: inspect.cpp
+msgid "Choosing a plugin grants it direct read access to this disk for one query."
+msgstr "選擇外掛程式即授權它直接讀取此磁碟，僅限本次查詢。"
+
+#: inspect.cpp
+msgid "Inspect"
+msgstr "檢查"
+
+#: inspect.cpp
+msgid "Diagnostics"
+msgstr "診斷"
+
+#: window.cpp
+msgid "Preview…"
+msgstr "預覽…"
+
+#: inspect.cpp
+msgid "Preview"
+msgstr "預覽"
+
+#: inspect.cpp bitmapview.cpp
+msgid "Preview failed"
+msgstr "預覽失敗"
+
+#: bitmapview.cpp
+msgid "Previous page"
+msgstr "上一頁"
+
+#: bitmapview.cpp
+msgid "Page number"
+msgstr "頁碼"
+
+#: bitmapview.cpp
+msgid "Next page"
+msgstr "下一頁"
+
+#: bitmapview.cpp
+msgid "Copy page"
+msgstr "複製整頁"
+
+#: bitmapview.cpp
+msgid "Fit page"
+msgstr "符合頁面"
+
+#: bitmapview.cpp
+msgid "Fit width"
+msgstr "符合寬度"
+
+#: bitmapview.cpp
+msgid "The preview process stopped unexpectedly."
+msgstr "預覽程序意外結束。"

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "org.fsrover.exif",
+  "name": "EXIF Inspector",
+  "version": "1.0.0",
+  "target": "windows-@ARCH@",
+  "module": "exif.dll",
+  "abi": { "major": 1, "min_minor": 0 },
+  "handlers": [
+    {
+      "id": "metadata", "name": "EXIF Inspector", "kind": "inspector",
+      "extensions": [".jpg", ".jpeg", ".jpe", ".jfif", ".tif", ".tiff", ".png", ".webp"],
+      "signatures": [
+        { "offset": 0, "hex": "FFD8" },
+        { "offset": 0, "hex": "49492A00" },
+        { "offset": 0, "hex": "4D4D002A" },
+        { "offset": 0, "hex": "89504E470D0A1A0A" },
+        { "offset": 8, "hex": "57454250" }
+      ]
+    }
+  ]
+}

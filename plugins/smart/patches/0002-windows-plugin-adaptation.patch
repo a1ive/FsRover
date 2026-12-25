@@ -1,0 +1,957 @@
+diff --git a/lib/os_win32.cpp b/lib/os_win32.cpp
+--- a/lib/os_win32.cpp
++++ b/lib/os_win32.cpp
+@@ -28,9 +28,6 @@
+ #include "dev_areca.h"
+
+ #include <smartmon/os_win32/wmiquery.h>
+-#ifndef __CYGWIN__
+-#include <smartmon/os_win32/popen.h>
+-#endif
+
+ #include <errno.h>
+
+@@ -48,14 +45,12 @@
+ // #include <nvme.h> // NVME_COMMAND, missing in older versions of Mingw-w64
+
+ #ifndef _WIN32
+-// csmisas.h and aacraid.h require _WIN32 but w32api-headers no longer define it on Cygwin
++// aacraid.h requires _WIN32 but w32api-headers no longer define it on Cygwin
+ // (aacraid.h also checks for _WIN64 which is also set on Cygwin x64)
+ #define _WIN32
+ #endif
+
+-// CSMI support
+-#include "csmisas.h"
+-
++// FsRover (2026-12-22): omit CSMI and the tw_cli pseudo-device.
+ // aacraid support
+ #include "aacraid.h"
+
+@@ -349,13 +344,6 @@
+ SMARTMON_ASSERT_SIZEOF(NVME_PASS_THROUGH_IOCTL, 152+1);
+ SMARTMON_ASSERT_SIZEOF(NVME_PASS_THROUGH_IOCTL, offsetof(NVME_PASS_THROUGH_IOCTL, DataBuffer)+1);
+
+-
+-// CSMI structs
+-
+-SMARTMON_ASSERT_SIZEOF(IOCTL_HEADER, sizeof(SRB_IO_CONTROL));
+-SMARTMON_ASSERT_SIZEOF(CSMI_SAS_DRIVER_INFO_BUFFER, 204);
+-SMARTMON_ASSERT_SIZEOF(CSMI_SAS_PHY_INFO_BUFFER, 2080);
+-SMARTMON_ASSERT_SIZEOF(CSMI_SAS_STP_PASSTHRU_BUFFER, 168);
+
+ // aacraid struct
+
+@@ -1991,800 +1979,6 @@
+ }
+
+
+-//////////////////////////////////////////////////////////////////////
+-// csmi_device
+-
+-class csmi_device
+-: virtual public /*extends*/ smart_device
+-{
+-public:
+-  enum { max_number_of_ports = 32 };
+-
+-  /// Get bitmask of used ports
+-  unsigned get_ports_used();
+-
+-protected:
+-  csmi_device()
+-    : smart_device(never_called)
+-    { memset(&m_phy_ent, 0, sizeof(m_phy_ent)); }
+-
+-  typedef signed char port_2_index_map[max_number_of_ports];
+-
+-  /// Get phy info and port mapping, return #ports or -1 on error
+-  int get_phy_info(CSMI_SAS_PHY_INFO & phy_info, port_2_index_map & p2i);
+-
+-  /// Select physical drive
+-  bool select_port(int port);
+-
+-  /// Get info for selected physical drive
+-  const CSMI_SAS_PHY_ENTITY & get_phy_ent() const
+-    { return m_phy_ent; }
+-
+-  /// Call platform-specific CSMI ioctl
+-  virtual bool csmi_ioctl(unsigned code, IOCTL_HEADER * csmi_buffer,
+-    unsigned csmi_bufsiz) = 0;
+-
+-private:
+-  CSMI_SAS_PHY_ENTITY m_phy_ent; ///< CSMI info for this phy
+-
+-  static bool guess_amd_drives(CSMI_SAS_PHY_INFO & phy_info, unsigned max_phy_drives);
+-};
+-
+-
+-/////////////////////////////////////////////////////////////////////////////
+-
+-bool csmi_device::guess_amd_drives(CSMI_SAS_PHY_INFO & phy_info, unsigned max_phy_drives)
+-{
+-  if (max_phy_drives > max_number_of_ports)
+-    return false;
+-  if (max_phy_drives <= phy_info.bNumberOfPhys)
+-    return false;
+-  if (nonempty(phy_info.Phy + phy_info.bNumberOfPhys,
+-      (max_number_of_ports - phy_info.bNumberOfPhys) * sizeof(phy_info.Phy[0])))
+-    return false; // Phy[phy_info.bNumberOfPhys...] nonempty
+-
+-  // Get range of used ports, abort on unexpected values
+-  int min_pi = max_number_of_ports, max_pi = 0, i;
+-  for (i = 0; i < phy_info.bNumberOfPhys; i++) {
+-    const CSMI_SAS_PHY_ENTITY & pe = phy_info.Phy[i];
+-    if (pe.Identify.bPhyIdentifier != i)
+-      return false;
+-    if (pe.bPortIdentifier >= max_phy_drives)
+-      return false;
+-    if (nonempty(&pe.Attached.bSASAddress, sizeof(pe.Attached.bSASAddress)))
+-      return false;
+-    if (min_pi > pe.bPortIdentifier)
+-      min_pi = pe.bPortIdentifier;
+-    if (max_pi < pe.bPortIdentifier)
+-      max_pi = pe.bPortIdentifier;
+-  }
+-
+-  // Append possibly used ports
+-  for (int pi = 0; i < (int)max_phy_drives; i++, pi++) {
+-    if (min_pi <= pi && pi <= max_pi)
+-      pi = max_pi + 1;
+-    if (pi >= (int)max_phy_drives)
+-      break;
+-    CSMI_SAS_PHY_ENTITY & pe = phy_info.Phy[i];
+-    pe.Identify.bDeviceType = pe.Attached.bDeviceType = CSMI_SAS_END_DEVICE;
+-    pe.Attached.bTargetPortProtocol = CSMI_SAS_PROTOCOL_SATA;
+-    pe.Identify.bPhyIdentifier = i;
+-    pe.bPortIdentifier = pi;
+-  }
+-
+-  return true;
+-}
+-
+-int csmi_device::get_phy_info(CSMI_SAS_PHY_INFO & phy_info, port_2_index_map & p2i)
+-{
+-  // max_number_of_ports must match CSMI_SAS_PHY_INFO.Phy[] array size
+-  SMARTMON_STATIC_ASSERT(sizeof(phy_info.Phy) == max_number_of_ports * sizeof(phy_info.Phy[0]));
+-
+-  // Get driver info to check CSMI support
+-  CSMI_SAS_DRIVER_INFO_BUFFER driver_info_buf;
+-  memset(&driver_info_buf, 0, sizeof(driver_info_buf));
+-  if (!csmi_ioctl(CC_CSMI_SAS_GET_DRIVER_INFO, &driver_info_buf.IoctlHeader, sizeof(driver_info_buf)))
+-    return -1;
+-
+-  const CSMI_SAS_DRIVER_INFO & driver_info = driver_info_buf.Information;
+-
+-  if (scsi_debugmode > 1) {
+-    lib_printf("CSMI_SAS_DRIVER_INFO:\n");
+-    lib_printf("  Name:        \"%.81s\"\n", driver_info.szName);
+-    lib_printf("  Description: \"%.81s\"\n", driver_info.szDescription);
+-    lib_printf("  Revision:    %d.%d\n", driver_info.usMajorRevision, driver_info.usMinorRevision);
+-  }
+-
+-  // Get Phy info
+-  CSMI_SAS_PHY_INFO_BUFFER phy_info_buf;
+-  memset(&phy_info_buf, 0, sizeof(phy_info_buf));
+-  if (!csmi_ioctl(CC_CSMI_SAS_GET_PHY_INFO, &phy_info_buf.IoctlHeader, sizeof(phy_info_buf)))
+-    return -1;
+-
+-  phy_info = phy_info_buf.Information;
+-
+-  if (phy_info.bNumberOfPhys > max_number_of_ports) {
+-    set_err(EIO, "CSMI_SAS_PHY_INFO: Bogus NumberOfPhys=%d", phy_info.bNumberOfPhys);
+-    return -1;
+-  }
+-
+-  // Get RAID info
+-  CSMI_SAS_RAID_INFO_BUFFER raid_info_buf;
+-  memset(&raid_info_buf, 0, sizeof(raid_info_buf));
+-  if (!csmi_ioctl(CC_CSMI_SAS_GET_RAID_INFO, &raid_info_buf.IoctlHeader, sizeof(raid_info_buf))) {
+-    memset(&raid_info_buf, 0, sizeof(raid_info_buf)); // Ignore error
+-  }
+-
+-  const CSMI_SAS_RAID_INFO & raid_info = raid_info_buf.Information;
+-
+-  if (scsi_debugmode > 1 && nonempty(&raid_info_buf, sizeof(raid_info_buf))) {
+-    lib_printf("CSMI_SAS_RAID_INFO:\n");
+-    lib_printf("  NumRaidSets:  %u\n", (unsigned)raid_info.uNumRaidSets);
+-    lib_printf("  MaxDrvPerSet: %u\n", (unsigned)raid_info.uMaxDrivesPerSet);
+-    lib_printf("  MaxRaidSets:  %u\n", (unsigned)raid_info.uMaxRaidSets);
+-    lib_printf("  MaxRaidTypes: %d\n", raid_info.bMaxRaidTypes);
+-    lib_printf("  MaxPhyDrives: %u\n", (unsigned)raid_info.uMaxPhysicalDrives);
+-  }
+-
+-  // Create port -> index map
+-  //                                     Intel RST              AMD rcraid
+-  // Phy[i].Value              9/10.x  14.8    15.2  16.0/17.7  9.2
+-  // ---------------------------------------------------------------------
+-  // bPortIdentifier           0xff    port    0x00    port     (port)
+-  // Identify.bPhyIdentifier   index?  index   index   port     index
+-  // Attached.bPhyIdentifier   0x00    0x00    index   0x00     0x00
+-  //
+-  // AMD: Phy[] may be incomplete (single drives not counted) and port
+-  // numbers may be invalid (single drives skipped).
+-  // IRST: Empty ports with hotplug support may appear in Phy[].
+-
+-  int first_guessed_index = max_number_of_ports;
+-  if (!memcmp(driver_info.szName, "rcraid", 6+1)) {
+-    // Workaround for AMD driver
+-    if (guess_amd_drives(phy_info, raid_info.uMaxPhysicalDrives))
+-      first_guessed_index = phy_info.bNumberOfPhys;
+-  }
+-
+-  int number_of_ports;
+-  for (int mode = 0; ; mode++) {
+-     for (int i = 0; i < max_number_of_ports; i++)
+-       p2i[i] = -1;
+-
+-     number_of_ports = 0;
+-     bool found = false;
+-     for (int i = 0; i < max_number_of_ports; i++) {
+-        const CSMI_SAS_PHY_ENTITY & pe = phy_info.Phy[i];
+-        if (pe.Identify.bDeviceType == CSMI_SAS_NO_DEVICE_ATTACHED)
+-          continue;
+-
+-        // Try to detect which field contains the actual port number.
+-        // Use a bPhyIdentifier or the bPortIdentifier if unique
+-        // and not always identical to table index, otherwise use index.
+-        int port;
+-        switch (mode) {
+-          case 0:  port = pe.Attached.bPhyIdentifier; break;
+-          case 1:  port = pe.Identify.bPhyIdentifier; break;
+-          case 2:  port = pe.bPortIdentifier; break;
+-          default: port = i; break;
+-        }
+-        if (!(port < max_number_of_ports && p2i[port] == -1)) {
+-          found = false;
+-          break;
+-        }
+-
+-        p2i[port] = i;
+-        if (number_of_ports <= port)
+-          number_of_ports = port + 1;
+-        if (port != i)
+-          found = true;
+-     }
+-
+-     if (found || mode > 2)
+-       break;
+-  }
+-
+-  if (scsi_debugmode > 1) {
+-    lib_printf("CSMI_SAS_PHY_INFO: NumberOfPhys=%d\n", phy_info.bNumberOfPhys);
+-    for (int i = 0; i < max_number_of_ports; i++) {
+-      const CSMI_SAS_PHY_ENTITY & pe = phy_info.Phy[i];
+-      if (!nonempty(&pe, sizeof(pe)))
+-        continue;
+-      const CSMI_SAS_IDENTIFY & id = pe.Identify, & at = pe.Attached;
+-
+-      int port = -1;
+-      for (int p = 0; p < max_number_of_ports && port < 0; p++) {
+-        if (p2i[p] == i)
+-          port = p;
+-      }
+-
+-      lib_printf("Phy[%d] Port:  %2d%s\n", i, port, (i >= first_guessed_index ? " (*guessed*)" : ""));
+-      lib_printf("  Type:        0x%02x, 0x%02x\n", id.bDeviceType, at.bDeviceType);
+-      lib_printf("  InitProto:   0x%02x, 0x%02x\n", id.bInitiatorPortProtocol, at.bInitiatorPortProtocol);
+-      lib_printf("  TargetProto: 0x%02x, 0x%02x\n", id.bTargetPortProtocol, at.bTargetPortProtocol);
+-      lib_printf("  PortIdent:   0x%02x\n", pe.bPortIdentifier);
+-      lib_printf("  PhyIdent:    0x%02x, 0x%02x\n", id.bPhyIdentifier, at.bPhyIdentifier);
+-      lib_printf("  SignalClass: 0x%02x, 0x%02x\n", id.bSignalClass, at.bSignalClass);
+-      lib_printf("  Restricted:  0x%02x, 0x%02x\n", id.bRestricted, at.bRestricted);
+-      const unsigned char * b = id.bSASAddress;
+-      lib_printf("  SASAddress:  %02x %02x %02x %02x %02x %02x %02x %02x, ",
+-        b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]);
+-      b = at.bSASAddress;
+-      lib_printf(               "%02x %02x %02x %02x %02x %02x %02x %02x\n",
+-        b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]);
+-    }
+-  }
+-
+-  return number_of_ports;
+-}
+-
+-unsigned csmi_device::get_ports_used()
+-{
+-  CSMI_SAS_PHY_INFO phy_info;
+-  port_2_index_map p2i;
+-  int number_of_ports = get_phy_info(phy_info, p2i);
+-  if (number_of_ports < 0)
+-    return 0;
+-
+-  unsigned ports_used = 0;
+-  for (int p = 0; p < max_number_of_ports; p++) {
+-    int i = p2i[p];
+-    if (i < 0)
+-      continue;
+-    const CSMI_SAS_PHY_ENTITY & pe = phy_info.Phy[i];
+-    if (pe.Attached.bDeviceType == CSMI_SAS_NO_DEVICE_ATTACHED)
+-      continue;
+-    switch (pe.Attached.bTargetPortProtocol) {
+-      case CSMI_SAS_PROTOCOL_SATA:
+-      case CSMI_SAS_PROTOCOL_STP:
+-        break;
+-      default:
+-        continue;
+-    }
+-
+-    ports_used |= (1U << p);
+-  }
+-
+-  return ports_used;
+-}
+-
+-bool csmi_device::select_port(int port)
+-{
+-  if (!(0 <= port && port < max_number_of_ports))
+-    return set_err(EINVAL, "Invalid port number %d", port);
+-
+-  CSMI_SAS_PHY_INFO phy_info;
+-  port_2_index_map p2i;
+-  int number_of_ports = get_phy_info(phy_info, p2i);
+-  if (number_of_ports < 0)
+-    return false;
+-
+-  int port_index = p2i[port];
+-  if (port_index < 0) {
+-    if (port < number_of_ports)
+-      return set_err(ENOENT, "Port %d is disabled", port);
+-    else
+-      return set_err(ENOENT, "Port %d does not exist (#ports: %d)", port,
+-        number_of_ports);
+-  }
+-
+-  const CSMI_SAS_PHY_ENTITY & phy_ent = phy_info.Phy[port_index];
+-  if (phy_ent.Attached.bDeviceType == CSMI_SAS_NO_DEVICE_ATTACHED)
+-    return set_err(ENOENT, "No device on port %d", port);
+-
+-  switch (phy_ent.Attached.bTargetPortProtocol) {
+-    case CSMI_SAS_PROTOCOL_SATA:
+-    case CSMI_SAS_PROTOCOL_STP:
+-      break;
+-    default:
+-      return set_err(ENOENT, "No SATA device on port %d (protocol: %d)",
+-        port, phy_ent.Attached.bTargetPortProtocol);
+-  }
+-
+-  m_phy_ent = phy_ent;
+-  return true;
+-}
+-
+-
+-//////////////////////////////////////////////////////////////////////
+-// csmi_ata_device
+-
+-class csmi_ata_device
+-: virtual public /*extends*/ csmi_device,
+-  virtual public /*implements*/ ata_device
+-{
+-public:
+-  virtual bool ata_pass_through(const ata_cmd_in & in, ata_cmd_out & out) override;
+-
+-protected:
+-  csmi_ata_device()
+-    : smart_device(never_called) { }
+-};
+-
+-
+-//////////////////////////////////////////////////////////////////////
+-
+-bool csmi_ata_device::ata_pass_through(const ata_cmd_in & in, ata_cmd_out & out)
+-{
+-  if (!ata_cmd_is_supported(in,
+-    ata_device::supports_data_out |
+-    ata_device::supports_output_regs |
+-    ata_device::supports_multi_sector |
+-    ata_device::supports_48bit,
+-    "CSMI")
+-  )
+-    return false;
+-
+-  // Create buffer with appropriate size
+-  std::vector<uint8_t> pthru_raw_buf(sizeof(CSMI_SAS_STP_PASSTHRU_BUFFER) + in.size);
+-  CSMI_SAS_STP_PASSTHRU_BUFFER * pthru_buf = (CSMI_SAS_STP_PASSTHRU_BUFFER *)pthru_raw_buf.data();
+-
+-  // Set addresses from Phy info
+-  CSMI_SAS_STP_PASSTHRU & pthru = pthru_buf->Parameters;
+-  const CSMI_SAS_PHY_ENTITY & phy_ent = get_phy_ent();
+-  pthru.bPhyIdentifier = phy_ent.Identify.bPhyIdentifier; // Used by AMD, ignored by IRST
+-  pthru.bPortIdentifier = phy_ent.bPortIdentifier; // Ignored
+-  memcpy(pthru.bDestinationSASAddress, phy_ent.Attached.bSASAddress,
+-    sizeof(pthru.bDestinationSASAddress)); // Used by IRST (at index 1), ignored by AMD
+-  pthru.bConnectionRate = CSMI_SAS_LINK_RATE_NEGOTIATED;
+-
+-  // Set transfer mode
+-  switch (in.direction) {
+-    case ata_cmd_in::no_data:
+-      pthru.uFlags = CSMI_SAS_STP_PIO | CSMI_SAS_STP_UNSPECIFIED;
+-      break;
+-    case ata_cmd_in::data_in:
+-      pthru.uFlags = CSMI_SAS_STP_PIO | CSMI_SAS_STP_READ;
+-      pthru.uDataLength = in.size;
+-      break;
+-    case ata_cmd_in::data_out:
+-      pthru.uFlags = CSMI_SAS_STP_PIO | CSMI_SAS_STP_WRITE;
+-      pthru.uDataLength = in.size;
+-      memcpy(pthru_buf->bDataBuffer, in.buffer, in.size);
+-      break;
+-    default:
+-      return set_err(EINVAL, "csmi_ata_device::ata_pass_through: invalid direction=%d",
+-        (int)in.direction);
+-  }
+-
+-  // Set host-to-device FIS
+-  {
+-    unsigned char * fis = pthru.bCommandFIS;
+-    const ata_in_regs & lo = in.in_regs;
+-    const ata_in_regs & hi = in.in_regs.prev;
+-    fis[ 0] = 0x27; // Type: host-to-device FIS
+-    fis[ 1] = 0x80; // Bit7: Update command register
+-    fis[ 2] = lo.command;
+-    fis[ 3] = lo.features;
+-    fis[ 4] = lo.lba_low;
+-    fis[ 5] = lo.lba_mid;
+-    fis[ 6] = lo.lba_high;
+-    fis[ 7] = lo.device;
+-    fis[ 8] = hi.lba_low;
+-    fis[ 9] = hi.lba_mid;
+-    fis[10] = hi.lba_high;
+-    fis[11] = hi.features;
+-    fis[12] = lo.sector_count;
+-    fis[13] = hi.sector_count;
+-  }
+-
+-  // Call ioctl
+-  if (!csmi_ioctl(CC_CSMI_SAS_STP_PASSTHRU, &pthru_buf->IoctlHeader, pthru_raw_buf.size())) {
+-    return false;
+-  }
+-
+-  // Get device-to-host FIS
+-  // Assume values are unavailable if all register fields are zero (AMD RAID driver)
+-  if (nonempty(pthru_buf->Status.bStatusFIS + 2, 13 - 2 + 1)) {
+-    const unsigned char * fis = pthru_buf->Status.bStatusFIS;
+-    ata_out_regs & lo = out.out_regs;
+-    lo.status       = fis[ 2];
+-    lo.error        = fis[ 3];
+-    lo.lba_low      = fis[ 4];
+-    lo.lba_mid      = fis[ 5];
+-    lo.lba_high     = fis[ 6];
+-    lo.device       = fis[ 7];
+-    lo.sector_count = fis[12];
+-    if (in.in_regs.is_48bit_cmd()) {
+-      ata_out_regs & hi = out.out_regs.prev;
+-      hi.lba_low      = fis[ 8];
+-      hi.lba_mid      = fis[ 9];
+-      hi.lba_high     = fis[10];
+-      hi.sector_count = fis[13];
+-    }
+-  }
+-
+-  // Get data
+-  if (in.direction == ata_cmd_in::data_in)
+-    // TODO: Check ptru_buf->Status.uDataBytes
+-    memcpy(in.buffer, pthru_buf->bDataBuffer, in.size);
+-
+-  return true;
+-}
+-
+-
+-//////////////////////////////////////////////////////////////////////
+-// win_csmi_device
+-
+-class win_csmi_device
+-: public /*implements*/ csmi_ata_device
+-{
+-public:
+-  win_csmi_device(smart_interface * intf, const char * dev_name,
+-    const char * req_type);
+-
+-  virtual ~win_csmi_device();
+-
+-  virtual bool open() override;
+-
+-  virtual bool close() override;
+-
+-  virtual bool is_open() const override;
+-
+-  bool open_scsi();
+-
+-protected:
+-  virtual bool csmi_ioctl(unsigned code, IOCTL_HEADER * csmi_buffer,
+-    unsigned csmi_bufsiz) override;
+-
+-private:
+-  HANDLE m_fh; ///< Controller device handle
+-  int m_port; ///< Port number
+-};
+-
+-
+-//////////////////////////////////////////////////////////////////////
+-
+-win_csmi_device::win_csmi_device(smart_interface * intf, const char * dev_name,
+-  const char * req_type)
+-: smart_device(intf, dev_name, "ata", req_type),
+-  m_fh(INVALID_HANDLE_VALUE), m_port(-1)
+-{
+-}
+-
+-win_csmi_device::~win_csmi_device()
+-{
+-  if (m_fh != INVALID_HANDLE_VALUE)
+-    CloseHandle(m_fh);
+-}
+-
+-bool win_csmi_device::is_open() const
+-{
+-  return (m_fh != INVALID_HANDLE_VALUE);
+-}
+-
+-bool win_csmi_device::close()
+-{
+-  if (m_fh == INVALID_HANDLE_VALUE)
+-    return true;
+-  BOOL rc = CloseHandle(m_fh);
+-  m_fh = INVALID_HANDLE_VALUE;
+-  return !!rc;
+-}
+-
+-
+-bool win_csmi_device::open_scsi()
+-{
+-  // Parse name
+-  unsigned contr_no = ~0, port = ~0; int nc = -1;
+-  const char * name = skipdev(get_dev_name());
+-  if (!(   sscanf(name, "csmi%u,%u%n", &contr_no, &port, &nc) >= 0
+-        && nc == (int)strlen(name) && contr_no <= 9 && port < 32)  )
+-    return set_err(EINVAL);
+-
+-  // Open controller handle
+-  char devpath[30];
+-  snprintf(devpath, sizeof(devpath)-1, "\\\\.\\Scsi%u:", contr_no);
+-
+-  HANDLE h = CreateFileA(devpath, GENERIC_READ|GENERIC_WRITE,
+-    FILE_SHARE_READ|FILE_SHARE_WRITE,
+-    (SECURITY_ATTRIBUTES *)0, OPEN_EXISTING, 0, 0);
+-
+-  if (h == INVALID_HANDLE_VALUE) {
+-    long err = GetLastError();
+-    if (err == ERROR_FILE_NOT_FOUND)
+-      set_err(ENOENT, "%s: not found", devpath);
+-    else if (err == ERROR_ACCESS_DENIED)
+-      set_err(EACCES, "%s: access denied", devpath);
+-    else
+-      set_err(EIO, "%s: Error=%ld", devpath, err);
+-    return false;
+-  }
+-
+-  if (scsi_debugmode > 1)
+-    lib_printf(" %s: successfully opened\n", devpath);
+-
+-  m_fh = h;
+-  m_port = port;
+-  return true;
+-}
+-
+-
+-bool win_csmi_device::open()
+-{
+-  if (!open_scsi())
+-    return false;
+-
+-  // Get Phy info for this drive
+-  if (!select_port(m_port)) {
+-    close();
+-    return false;
+-  }
+-
+-  return true;
+-}
+-
+-
+-bool win_csmi_device::csmi_ioctl(unsigned code, IOCTL_HEADER * csmi_buffer,
+-  unsigned csmi_bufsiz)
+-{
+-  // Determine signature
+-  const char * sig;
+-  switch (code) {
+-    case CC_CSMI_SAS_GET_DRIVER_INFO:
+-      sig = CSMI_ALL_SIGNATURE; break;
+-    case CC_CSMI_SAS_GET_RAID_INFO:
+-      sig = CSMI_RAID_SIGNATURE; break;
+-    case CC_CSMI_SAS_GET_PHY_INFO:
+-    case CC_CSMI_SAS_STP_PASSTHRU:
+-      sig = CSMI_SAS_SIGNATURE; break;
+-    default:
+-      return set_err(ENOSYS, "Unknown CSMI code=%u", code);
+-  }
+-
+-  // Set header
+-  csmi_buffer->HeaderLength = sizeof(IOCTL_HEADER);
+-  strncpy((char *)csmi_buffer->Signature, sig, sizeof(csmi_buffer->Signature));
+-  csmi_buffer->Timeout = CSMI_SAS_TIMEOUT;
+-  csmi_buffer->ControlCode = code;
+-  csmi_buffer->ReturnCode = 0;
+-  csmi_buffer->Length = csmi_bufsiz - sizeof(IOCTL_HEADER);
+-
+-  // Call function
+-  DWORD num_out = 0;
+-  if (!DeviceIoControl(m_fh, IOCTL_SCSI_MINIPORT,
+-    csmi_buffer, csmi_bufsiz, csmi_buffer, csmi_bufsiz, &num_out, (OVERLAPPED*)0)) {
+-    long err = GetLastError();
+-    if (scsi_debugmode)
+-      lib_printf("  IOCTL_SCSI_MINIPORT(CC_CSMI_%u) failed, Error=%ld\n", code, err);
+-    if (   err == ERROR_INVALID_FUNCTION
+-        || err == ERROR_NOT_SUPPORTED
+-        || err == ERROR_DEV_NOT_EXIST)
+-      return set_err(ENOSYS, "CSMI is not supported (Error=%ld)", err);
+-    else
+-      return set_err(EIO, "CSMI(%u) failed with Error=%ld", code, err);
+-  }
+-
+-  // Check result
+-  if (csmi_buffer->ReturnCode) {
+-    if (scsi_debugmode) {
+-      lib_printf("  IOCTL_SCSI_MINIPORT(CC_CSMI_%u) failed, ReturnCode=%u\n",
+-        code, (unsigned)csmi_buffer->ReturnCode);
+-    }
+-    return set_err(EIO, "CSMI(%u) failed with ReturnCode=%u", code, (unsigned)csmi_buffer->ReturnCode);
+-  }
+-
+-  if (scsi_debugmode > 1)
+-    lib_printf("  IOCTL_SCSI_MINIPORT(CC_CSMI_%u) succeeded, bytes returned: %u\n", code, (unsigned)num_out);
+-
+-  return true;
+-}
+-
+-
+-//////////////////////////////////////////////////////////////////////
+-// win_tw_cli_device
+-
+-// Routines for pseudo device /dev/tw_cli/*
+-// Parses output of 3ware "tw_cli /cx/py show all" or 3DM SMART data window
+-// TODO: This is OS independent
+-
+-class win_tw_cli_device
+-: public /*implements*/ ata_device_with_command_set
+-{
+-public:
+-  win_tw_cli_device(smart_interface * intf, const char * dev_name, const char * req_type);
+-
+-  virtual bool is_open() const override;
+-
+-  virtual bool open() override;
+-
+-  virtual bool close() override;
+-
+-protected:
+-  virtual int ata_command_interface(smart_command_set command, int select, char * data) override;
+-
+-private:
+-  bool m_ident_valid, m_smart_valid;
+-  ata_identify_device m_ident_buf;
+-  ata_smart_values m_smart_buf;
+-};
+-
+-
+-/////////////////////////////////////////////////////////////////////////////
+-
+-win_tw_cli_device::win_tw_cli_device(smart_interface * intf, const char * dev_name, const char * req_type)
+-: smart_device(intf, dev_name, "tw_cli", req_type),
+-  m_ident_valid(false), m_smart_valid(false)
+-{
+-  memset(&m_ident_buf, 0, sizeof(m_ident_buf));
+-  memset(&m_smart_buf, 0, sizeof(m_smart_buf));
+-}
+-
+-
+-bool win_tw_cli_device::is_open() const
+-{
+-  return (m_ident_valid || m_smart_valid);
+-}
+-
+-
+-// Get clipboard data
+-
+-static int get_clipboard(char * data, int datasize)
+-{
+-  if (!OpenClipboard(NULL))
+-    return -1;
+-  HANDLE h = GetClipboardData(CF_TEXT);
+-  if (!h) {
+-    CloseClipboard();
+-    return 0;
+-  }
+-  const void * p = GlobalLock(h);
+-  int n = GlobalSize(h);
+-  if (n > datasize)
+-    n = datasize;
+-  memcpy(data, p, n);
+-  GlobalFree(h);
+-  CloseClipboard();
+-  return n;
+-}
+-
+-
+-static const char * findstr(const char * str, const char * sub)
+-{
+-  const char * s = strstr(str, sub);
+-  return (s ? s+strlen(sub) : "");
+-}
+-
+-
+-bool win_tw_cli_device::open()
+-{
+-  m_ident_valid = m_smart_valid = false;
+-  const char * name = skipdev(get_dev_name());
+-  // Read tw_cli or 3DM browser output into buffer
+-  char buffer[4096];
+-  int size = -1, n1 = -1, n2 = -1;
+-  if (!strcmp(name, "tw_cli/clip")) { // read clipboard
+-    size = get_clipboard(buffer, sizeof(buffer));
+-  }
+-  else if (!strcmp(name, "tw_cli/stdin")) {  // read stdin
+-    size = fread(buffer, 1, sizeof(buffer), stdin);
+-  }
+-  else if (sscanf(name, "tw_cli/%nc%*u/p%*u%n", &n1, &n2) >= 0 && n2 == (int)strlen(name)) {
+-    // tw_cli/cx/py => read output from "tw_cli /cx/py show all"
+-    char cmd[100];
+-    snprintf(cmd, sizeof(cmd), "tw_cli /%s show all", name+n1);
+-    if (ata_debugmode > 1)
+-      lib_printf("%s: Run: \"%s\"\n", name, cmd);
+-    FILE * f = popen(cmd, "rb");
+-    if (f) {
+-      size = fread(buffer, 1, sizeof(buffer), f);
+-      pclose(f);
+-    }
+-  }
+-  else {
+-    return set_err(EINVAL);
+-  }
+-
+-  if (ata_debugmode > 1)
+-    lib_printf("%s: Read %d bytes\n", name, size);
+-  if (size <= 0)
+-    return set_err(ENOENT);
+-  if (size >= (int)sizeof(buffer))
+-    return set_err(EIO);
+-
+-  buffer[size] = 0;
+-  if (ata_debugmode > 1)
+-    lib_printf("[\n%.100s%s\n]\n", buffer, (size>100?"...":""));
+-
+-  // Fake identify sector
+-  SMARTMON_ASSERT_SIZEOF(ata_identify_device, 512);
+-  ata_identify_device * id = &m_ident_buf;
+-  memset(id, 0, sizeof(*id));
+-  copy_swapped(id->model    , findstr(buffer, " Model = "   ), sizeof(id->model));
+-  copy_swapped(id->fw_rev   , findstr(buffer, " Firmware Version = "), sizeof(id->fw_rev));
+-  copy_swapped(id->serial_no, findstr(buffer, " Serial = "  ), sizeof(id->serial_no));
+-  unsigned long nblocks = 0; // "Capacity = N.N GB (N Blocks)"
+-  sscanf(findstr(buffer, "Capacity = "), "%*[^(\r\n](%lu", &nblocks);
+-  if (nblocks) {
+-    id->capabilities_1  = 0x0200; // LBA size valid
+-    id->user_sectors_28 = nblocks;
+-  }
+-  id->command_set_1 = 0x0001; id->command_set_2 = 0x4000; // SMART supported, words 82,83 valid
+-  id->cfs_enabled_1 = 0x0001; id->cfs_enabled_3 = 0x4000; // SMART enabled, words 85,87 valid
+-
+-  // Parse smart data hex dump
+-  const char * s = findstr(buffer, "Drive Smart Data:");
+-  if (!*s)
+-    s = findstr(buffer, "Drive SMART Data:"); // tw_cli from 9.5.x
+-  if (!*s) {
+-    s = findstr(buffer, "S.M.A.R.T. (Controller"); // from 3DM browser window
+-    if (*s) {
+-      const char * s1 = findstr(s, "<td class"); // html version
+-      if (*s1)
+-        s = s1;
+-      s += strcspn(s, "\r\n");
+-    }
+-    else
+-      s = buffer; // try raw hex dump without header
+-  }
+-  unsigned char * sd = (unsigned char *)&m_smart_buf;
+-  int i = 0;
+-  for (;;) {
+-    unsigned x = ~0; int n = -1;
+-    if (!(sscanf(s, "%x %n", &x, &n) == 1 && !(x & ~0xff)))
+-      break;
+-    sd[i] = (unsigned char)x;
+-    if (!(++i < 512 && n > 0))
+-      break;
+-    s += n;
+-    if (*s == '<') // "<br>"
+-      s += strcspn(s, "\r\n");
+-  }
+-  if (i < 512) {
+-    if (!id->model[1]) {
+-      // No useful data found
+-      char * err = strstr(buffer, "Error:");
+-      if (!err)
+-        err = strstr(buffer, "error :");
+-      if (err && (err = strchr(err, ':'))) {
+-        // Show tw_cli error message
+-        err++;
+-        err[strcspn(err, "\r\n")] = 0;
+-        return set_err(EIO, "%s", err);
+-      }
+-      return set_err(EIO);
+-    }
+-    sd = 0;
+-  }
+-
+-  m_ident_valid = true;
+-  m_smart_valid = !!sd;
+-  return true;
+-}
+-
+-
+-bool win_tw_cli_device::close()
+-{
+-  m_ident_valid = m_smart_valid = false;
+-  return true;
+-}
+-
+-
+-int win_tw_cli_device::ata_command_interface(smart_command_set command, int /*select*/, char * data)
+-{
+-  switch (command) {
+-    case IDENTIFY:
+-      if (!m_ident_valid)
+-        break;
+-      memcpy(data, &m_ident_buf, 512);
+-      return 0;
+-    case READ_VALUES:
+-      if (!m_smart_valid)
+-        break;
+-      memcpy(data, &m_smart_buf, 512);
+-      return 0;
+-    case ENABLE:
+-    case STATUS:
+-    case STATUS_CHECK: // Fake "good" SMART status
+-      return 0;
+-    default:
+-      break;
+-  }
+-  // Arrive here for all unsupported commands
+-  set_err(ENOSYS);
+-  return -1;
+-}
+-
+-
+ /////////////////////////////////////////////////////////////////////////////
+ // win_scsi_device
+ // SPT Interface (for SCSI devices and ATA devices behind SATLs)
+@@ -4292,11 +3486,6 @@
+
+ ata_device * win_smart_interface::get_ata_device(const char * name, const char * type)
+ {
+-  const char * testname = skipdev(name);
+-  if (!strncmp(testname, "csmi", 4))
+-    return new win_csmi_device(this, name, type);
+-  if (!strncmp(testname, "tw_cli", 6))
+-    return new win_tw_cli_device(this, name, type);
+   return new win_ata_device(this, name, type);
+ }
+
+@@ -4604,12 +3793,6 @@
+   if (str_starts_with(testname, "hd"))
+     return new win_ata_device(this, name, "");
+
+-  if (str_starts_with(testname, "tw_cli"))
+-    return new win_tw_cli_device(this, name, "");
+-
+-  if (str_starts_with(testname, "csmi"))
+-    return new win_csmi_device(this, name, "");
+-
+   if (str_starts_with(testname, "nvme"))
+     return new win_nvme_device(this, name, "", 0 /* use default nsid */);
+
+@@ -4661,12 +3844,12 @@
+   }
+
+   // Set valid types
+-  bool ata, scsi, sat, usb, csmi, nvme;
++  bool ata, scsi, sat, usb, nvme;
+   if (!type) {
+-    ata = scsi = usb = sat = csmi = nvme = true;
++    ata = scsi = usb = sat = nvme = true;
+   }
+   else {
+-    ata = scsi = usb = sat = csmi = nvme = false;
++    ata = scsi = usb = sat = nvme = false;
+     if (!strcmp(type, "ata"))
+       ata = true;
+     else if (!strcmp(type, "scsi"))
+@@ -4675,14 +3858,12 @@
+       sat = true;
+     else if (!strcmp(type, "usb"))
+       usb = true;
+-    else if (!strcmp(type, "csmi"))
+-      csmi = true;
+     else if (!strcmp(type, "nvme"))
+       nvme = true;
+     else {
+       set_err(EINVAL,
+               "Invalid type '%s', valid arguments are: ata[,pd], scsi[,pd], "
+-              "sat[,pd], usb[,pd], csmi, nvme, pd", type);
++              "sat[,pd], usb[,pd], nvme, pd", type);
+       return false;
+     }
+   }
+@@ -4770,27 +3951,6 @@
+       }
+
+       devlist.push_back(dev);
+-    }
+-  }
+-
+-  if (csmi) {
+-    // Scan CSMI devices
+-    for (int i = 0; i <= 9; i++) {
+-      snprintf(name, sizeof(name)-1, "/dev/csmi%d,0", i);
+-      win_csmi_device test_dev(this, name, "");
+-      if (!test_dev.open_scsi())
+-        continue;
+-
+-      unsigned ports_used = test_dev.get_ports_used();
+-      if (!ports_used)
+-        continue;
+-
+-      for (int pi = 0; pi < 32; pi++) {
+-        if (!(ports_used & (1U << pi)))
+-          continue;
+-        snprintf(name, sizeof(name)-1, "/dev/csmi%d,%d", i, pi);
+-        devlist.push_back( new win_csmi_device(this, name, "ata") );
+-      }
+     }
+   }
+
+@@ -4841,8 +4001,6 @@
+          "             (Prints all information for SCSI tape on Tape 1)\n"
+          "  smartctl -A /dev/hdb,3\n"
+          "                (Prints Attributes for physical drive 3 on 3ware 9000 RAID)\n"
+-         "  smartctl -A /dev/tw_cli/c0/p1\n"
+-         "            (Prints Attributes for 3ware controller 0, port 1 using tw_cli)\n"
+          "  smartctl --all --device=areca,3/1 /dev/arcmsr0\n"
+          "           (Prints all SMART info for 3rd ATA disk of the 1st enclosure\n"
+          "            on 1st Areca RAID controller)\n"
+@@ -4887,16 +4045,7 @@
+ /// Initialize and register platform interface
+ smart_interface & smart_interface::init()
+ {
+-  {
+-    // Remove "." from DLL search path if supported
+-    // to prevent DLL preloading attacks
+-    auto SetDllDirectoryA_p = get_proc_address<BOOL WINAPI (LPCSTR)>(
+-      GetModuleHandleA("kernel32.dll"), "SetDllDirectoryA" // >= Windows XP SP1
+-    );
+-    if (SetDllDirectoryA_p)
+-      SetDllDirectoryA_p("");
+-  }
+-
++  // FsRover (2026-12-22): DLL search policy belongs to the host process.
+   static win_smart_interface the_win_interface;
+   return smart_interface::set(the_win_interface);
+ }

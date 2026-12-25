@@ -29,16 +29,19 @@
 
 #include <windows.h>
 
+#include <atomic>
+#include <cstdint>
+#include <memory>
 #include <string>
 
 /* dokan -> GUI: a mount disappeared behind our back (driver-side
-   unmount).  lParam = dokan_mount*; validate with dokanfs_find_ptr()
+   unmount).  lParam = mount ID; validate with dokanfs_find_id()
    and finish with dokanfs_unmount().  */
 constexpr UINT WM_APP_DOKAN_GONE = WM_APP + 4;
 
 /* dokan -> GUI: a mount with the open-Explorer option went live
-   (WM_APP + 5 is the tray message in main.cpp).  lParam = dokan_mount*;
-   validate with dokanfs_find_ptr() and open the drive.  */
+   (WM_APP + 5 is the tray message in main.cpp).  lParam = mount ID;
+   validate with dokanfs_find_id() and open the drive.  */
 constexpr UINT WM_APP_DOKAN_MOUNTED = WM_APP + 6;
 
 struct dokan_mount;
@@ -88,10 +91,35 @@ dokan_mount *dokanfs_mount (const std::string &device,
 	unsigned long long size, unsigned int sector_size, wchar_t letter,
 	bool open_explorer, std::wstring *error);
 
-/* Blocks until the filesystem is closed, then frees the mount.  */
-void dokanfs_unmount (dokan_mount *m);
+/* A pending preview is cancelled first. False means the last lease
+   will post WM_APP_DOKAN_GONE to retry after releasing the handler. */
+bool dokanfs_unmount (dokan_mount *m);
 
-void dokanfs_unmount_all (void);
+bool dokanfs_unmount_all (void);
+
+/* Acquired on the GUI thread, validated and opened only on the Shell STA.
+   Never pass a mount or its path through the Rover plugin ABI. */
+struct mounted_file
+{
+	const std::wstring path;
+	const bool winfsp;
+	bool valid () const;
+	HANDLE open () const;
+	~mounted_file ();
+
+private:
+	friend std::shared_ptr<mounted_file> dokanfs_preview (const std::string &, uint64_t);
+	mounted_file (dokan_mount *mount, std::wstring path, std::string relative);
+	mounted_file (const mounted_file &) = delete;
+	dokan_mount *const mount;
+	const std::string relative;
+	const UINT_PTR id;
+	const HWND notify;
+	friend bool dokanfs_unmount (dokan_mount *);
+	std::atomic<bool> retiring { false };
+};
+
+std::shared_ptr<mounted_file> dokanfs_preview (const std::string &path, uint64_t source);
 
 /* Drop cached path metadata of every mount (after the name encoding
    changes).  */
@@ -100,7 +128,7 @@ void dokanfs_invalidate_all (void);
 size_t dokanfs_count (void);
 dokan_mount *dokanfs_get (size_t i);
 dokan_mount *dokanfs_find_device (const std::string &device);
-dokan_mount *dokanfs_find_ptr (void *raw);
+dokan_mount *dokanfs_find_id (UINT_PTR id);
 
 /* True when PATH resolves syntactically to one of our mounted drive letters.
    Thread-safe: the backend uses this before starting Windows file I/O.  */

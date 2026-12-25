@@ -1,0 +1,4 @@
+{
+	global: rover_plugin_init;
+	local: *;
+};

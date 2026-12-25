@@ -261,7 +261,7 @@ struct winfsp_mount
 {
 	fusefs *fs;
 	std::string mountpoint;
-	void *notify_context;
+	UINT_PTR mount_id;
 	bool open_explorer;
 	fuse_chan *channel;
 	fuse *instance;
@@ -326,7 +326,7 @@ winfspfs_shutdown (void)
 
 winfsp_mount *
 winfspfs_mount (fusefs *fs, wchar_t letter, bool open_explorer,
-	void *notify_context, std::wstring *error)
+	UINT_PTR mount_id, std::wstring *error)
 {
 	if (!g_dll)
 	{
@@ -343,7 +343,7 @@ winfspfs_mount (fusefs *fs, wchar_t letter, bool open_explorer,
 	   across both token namespaces; that path requires elevation. */
 	mount->mountpoint = std::string (is_elevated () ? "\\\\?\\" : "")
 		+ (char) letter + ":";
-	mount->notify_context = notify_context;
+	mount->mount_id = mount_id;
 	mount->open_explorer = open_explorer;
 	mount->channel = nullptr;
 	mount->instance = nullptr;
@@ -382,7 +382,7 @@ winfspfs_mount (fusefs *fs, wchar_t letter, bool open_explorer,
 		SetEvent (mount->finished);
 		if (mount->published.load (std::memory_order_acquire))
 			PostMessageW (g_notify, g_gone_message, 0,
-				(LPARAM) mount->notify_context);
+				(LPARAM) mount->mount_id);
 	});
 
 	/* Preflight has succeeded.  Wait briefly for the dispatcher to publish
@@ -404,7 +404,7 @@ winfspfs_mount (fusefs *fs, wchar_t letter, bool open_explorer,
 		goto fail_thread;
 	}
 	if (open_explorer)
-		PostMessageW (g_notify, g_mounted_message, 0, (LPARAM) notify_context);
+		PostMessageW (g_notify, g_mounted_message, 0, (LPARAM) mount_id);
 	return mount;
 
 fail_thread:

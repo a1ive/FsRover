@@ -164,7 +164,25 @@
   <ItemGroup>
     <None Include="packages.config" />
   </ItemGroup>
+  <PropertyGroup>
+    <FSROVER_ENABLE_ADMIN_FEATURES Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'==''">1</FSROVER_ENABLE_ADMIN_FEATURES>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>FSROVER_ENABLE_ADMIN_FEATURES=$(FSROVER_ENABLE_ADMIN_FEATURES);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\common\plugin\inspect.cpp" />
+    <ClCompile Include="..\common\plugin\manifest.cpp" />
+    <ClCompile Include="..\common\plugin\isolation.cpp" />
+    <ClCompile Include="..\common\plugin\parser.cpp" />
+    <ClCompile Include="..\common\plugin\report.cpp" />
+    <ClCompile Include="..\FsRover\plugindevice.cpp" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="..\common\plugin\bundles.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\packages\YY.NuGet.Import.Helper.1.0.2\build\native\YY.NuGet.Import.Helper.targets" Condition="Exists('..\packages\YY.NuGet.Import.Helper.1.0.2\build\native\YY.NuGet.Import.Helper.targets')" />
     <Import Project="..\packages\YY-Thunks.1.2.3\build\native\YY-Thunks.targets" Condition="Exists('..\packages\YY-Thunks.1.2.3\build\native\YY-Thunks.targets')" />

@@ -39,6 +39,9 @@ void start (int flags, std::function<void ()> on_ready);
 /* Queue WORK for the grub thread.  Callable from any thread.  */
 void post (std::function<void ()> work);
 
+/* Synchronous FIFO dispatch for plugin workers. Never call from the owner. */
+void call (std::function<void ()> work);
+
 /* Queue FN for the GTK main loop.  Callable from any thread.  */
 void ui (std::function<void ()> fn);
 

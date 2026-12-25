@@ -137,6 +137,46 @@ BEGIN
 	IDS_IMAGE_NO_D2D	"O Direct2D não está disponível neste sistema."
 	IDS_MENU_FILE		"&Arquivo"
 	IDS_MENU_SELECTION	"&Seleção"
+	IDS_PLUGINS	"Plugins"
+	IDS_OPEN_WITH	"Abrir com"
+	IDS_BITMAP_TRUST	"Visualizar este arquivo com o plugin selecionado em um processo restrito?"
+	IDS_BITMAP_FIT	"Ajustar página"
+	IDS_BITMAP_WIDTH	"Ajustar largura"
+	IDS_BITMAP_LIMIT	"Limite de visualização excedido."
+	IDS_BITMAP_BAD	"O arquivo está danificado."
+	IDS_WEB_TRUST	"O WebView2 pode deixar dados no disco. Use apenas arquivos confiáveis e não confidenciais. Continuar?"
+	IDS_WEB_LIMIT	"O PDF excede 16 MiB. Use HEX ou extraia manualmente."
+	IDS_SHELL_PREVIEW	"Prévia do sistema"
+	IDS_SHELL_ENABLE	"Ativar a prévia do sistema nesta sessão"
+	IDS_SHELL_TRUST	"Use apenas manipuladores confiáveis e arquivos não confidenciais. O manipulador pode armazenar dados em cache ou acessar a rede. Enviar um fluxo somente leitura?"
+	IDS_SHELL_NONE	"Nenhum manipulador de visualização associado."
+	IDS_SHELL_MOUNT	"Usar unidade montada"
+	IDS_SHELL_EXPOSE	"O manipulador precisa de um caminho. Ele pode ler outros arquivos da unidade somente leitura e armazenar dados em cache."
+	IDS_SHELL_BUSY	"Aguardando a visualização liberar a unidade."
+	IDS_SHELL_MISMATCH	"Não foi possível verificar o caminho do arquivo. Confira a unidade ou use HEX."
+	IDS_SHELL_FILE	"O manipulador exige um caminho. Não há unidade somente leitura correspondente. Use HEX ou extraia o arquivo."
+	IDS_SHELL_DENIED	"Acesso negado ou registro do manipulador não confiável."
+	IDS_SHELL_GONE	"Origem indisponível. Prévia interrompida."
+	IDS_SHELL_TIMEOUT	"O manipulador não responde. Prévia interrompida."
+	IDS_SHELL_UNKNOWN	"Editor não verificado"
+	IDS_DIAG_BUSY	"Dispositivo ocupado. Tente novamente mais tarde."
+	IDS_DIAG_GONE	"O dispositivo mudou ou está indisponível. Atualize a árvore e selecione o disco novamente."
+	IDS_DIAGNOSE	"Diagnóstico"
+	IDS_DIAG_TRUST	"Permitir que este plugin acesse diretamente os discos físicos durante esta sessão?"
+	IDS_DIAG_UNSUPPORTED	"Dispositivo não compatível"
+	IDS_INSPECT	"Inspecionar"
+	IDS_REPORT_VALUE	"Valor"
+	IDS_REPORT_WARN	"Aviso"
+	IDS_REPORT_ERROR	"Erro"
+	IDS_REPORT_JSON	"Exportar JSON"
+	IDS_REPORT_UNSUPPORTED	"Formato não compatível"
+	IDS_PLUGIN_ENABLED	"Ativo"
+	IDS_PLUGIN_VERSION	"Versão"
+	IDS_PLUGIN_SESSION	"Os plugins marcados ficam ativos somente nesta sessão."
+	IDS_PLUGIN_EMPTY	"Nenhum plugin encontrado."
+	IDS_PLUGIN_LOCATION	"Para usar plugins, execute o FsRover em um disco fixo local fora da pasta temporária."
+	IDS_PLUGIN_ADMIN	"O modo de administrador só permite plugins incluídos nesta compilação que passem na verificação SHA-256."
+	IDS_PLUGIN_TRUST	"Ative apenas plugins confiáveis. Os analisadores de arquivos são executados em um processo restrito. As ferramentas de dispositivo usam suas permissões."
 	IDS_MENU_SETTINGS	"&Configurações"
 	IDS_MENU_FS_ENCODING	"Codificação de &nomes de arquivo"
 	IDS_MENU_DOKAN		"&Montagem"
@@ -212,7 +252,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"Não foi possível iniciar o processo de trabalho do mecanismo."
 	IDS_BACKEND_STOP_FAILED	"O processo de trabalho do mecanismo não parou corretamente."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"O Dokan requer direitos de administrador"
+	IDS_DOKAN_NEED_ADMIN	"A instalação do Dokan requer direitos de administrador"
 	IDS_DOKAN_WOW64		"A instalação do Dokan requer a versão de 64 bits do FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"Mecanismo: %s"
@@ -221,7 +261,7 @@ BEGIN
 	IDS_MD_TITLE		"Visualização de Markdown"
 	IDS_MD_ASK_LINK		"Abrir este link no navegador?"
 	IDS_FMT_MD_TRUNC	"Somente os primeiros %s de %s são exibidos."
-	IDS_CMDLINE_USAGE	"Uso: FsRover.exe [opções]\n\n  -m, --minimize\t\tIniciar minimizado.\n  -f, --file=FILE\t\tMontar FILE como disco virtual.\n  -d, --file-dec=FILE\t\tO mesmo, descompactando a imagem em tempo real.\n  -n, --no-times\t\tNão preservar carimbos de data/hora.\n  -c, --fs-encoding=ENC\tCodificação de nomes de arquivo: UTF-8, GBK, Big5, Shift-JIS ou EUC-KR.\n      --efivars\t\tMostrar as variáveis UEFI como (efivars) (somente administrador).\n  -h, --help\t\tMostrar esta mensagem."
+	IDS_CMDLINE_USAGE	"Uso: FsRover.exe [opções]\n\n  -m, --minimize\t\tIniciar minimizado.\n  -f, --file=FILE\t\tMontar FILE como disco virtual.\n  -d, --file-dec=FILE\t\tO mesmo, descompactando a imagem em tempo real.\n  -n, --no-times\t\tNão preservar carimbos de data/hora.\n  -c, --fs-encoding=ENC\tCodificação de nomes de arquivo: UTF-8, GBK, Big5, Shift-JIS ou EUC-KR.\n      --no-plugins\tIgnorar plugins externos.\n      --efivars\t\tMostrar as variáveis UEFI como (efivars) (somente administrador).\n  -h, --help\t\tMostrar esta mensagem."
 	IDS_FMT_CMDLINE_ARG	"Argumento inesperado -- '%s'"
 	IDS_MENU_HELPDOC	"&Documento de ajuda"
 	IDS_MENU_VERACRYPT	"Desbloquear como VeraCrypt"
@@ -342,7 +382,7 @@ END
 
 // File properties: libmagic description on top, hash calculator below
 // (layout borrowed from FileXRay's property page).
-IDD_PROPS DIALOGEX 0, 0, 227, 257
+IDD_PROPS DIALOGEX 0, 0, 227, 277
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Propriedades"
 FONT 9, "Segoe UI"
@@ -366,4 +406,5 @@ BEGIN
 	CONTROL		"", IDC_PROPS_PROGRESS, "msctls_progress32", WS_BORDER, 17, 143, 197, 10
 	LTEXT		"Pronto.", IDC_PROPS_STATUS, 17, 157, 197, 8
 	EDITTEXT	IDC_PROPS_RESULT, 17, 169, 197, 74, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+	PUSHBUTTON	"", IDC_PROPS_INSPECT, 7, 255, 213, 15
 END

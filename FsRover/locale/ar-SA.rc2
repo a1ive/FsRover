@@ -137,6 +137,46 @@ BEGIN
 	IDS_IMAGE_NO_D2D	"Direct2D غير متوفر على هذا النظام."
 	IDS_MENU_FILE		"ملف(&F)"
 	IDS_MENU_SELECTION	"تحديد(&S)"
+	IDS_PLUGINS	"الملحقات"
+	IDS_OPEN_WITH	"فتح باستخدام"
+	IDS_BITMAP_TRUST	"هل تريد معاينة الملف باستخدام المكون الإضافي المحدد في عملية مقيدة؟"
+	IDS_BITMAP_FIT	"احتواء الصفحة"
+	IDS_BITMAP_WIDTH	"احتواء العرض"
+	IDS_BITMAP_LIMIT	"تم تجاوز حد المعاينة."
+	IDS_BITMAP_BAD	"الملف تالف."
+	IDS_WEB_TRUST	"قد يترك WebView2 بيانات على القرص. عاين الملفات الموثوقة وغير الحساسة فقط. هل تريد المتابعة؟"
+	IDS_WEB_LIMIT	"يتجاوز ملف PDF حد 16 MiB. استخدم HEX أو استخرج الملف يدوياً."
+	IDS_SHELL_PREVIEW	"معاينة النظام"
+	IDS_SHELL_ENABLE	"تمكين معاينة النظام لهذه الجلسة"
+	IDS_SHELL_TRUST	"استخدم معالجات موثوقة وملفات غير حساسة فقط. قد يخزن المعالج البيانات مؤقتًا أو يصل إلى الشبكة. هل تريد إرسال دفق للقراءة فقط؟"
+	IDS_SHELL_NONE	"لا يوجد معالج معاينة مرتبط."
+	IDS_SHELL_MOUNT	"معاينة عبر محرك الأقراص"
+	IDS_SHELL_EXPOSE	"يتطلب المعالج مسارًا. يمكنه قراءة ملفات أخرى على محرك الأقراص المخصص للقراءة فقط وتخزين المحتوى مؤقتًا."
+	IDS_SHELL_BUSY	"في انتظار تحرير محرك الأقراص من المعاينة."
+	IDS_SHELL_MISMATCH	"تعذر التحقق من مسار الملف. تحقق من محرك الأقراص أو استخدم HEX."
+	IDS_SHELL_FILE	"يتطلب المعالج مسارًا. لا يوجد محرك أقراص مطابق للقراءة فقط. استخدم HEX أو استخرج الملف يدويًا."
+	IDS_SHELL_DENIED	"تم رفض الوصول أو تسجيل المعالج غير موثوق به."
+	IDS_SHELL_GONE	"المصدر غير متاح. توقفت المعاينة."
+	IDS_SHELL_TIMEOUT	"المعالج لا يستجيب. توقفت المعاينة."
+	IDS_SHELL_UNKNOWN	"لم يتم التحقق من الناشر"
+	IDS_DIAG_BUSY	"الجهاز مشغول. حاول مرة أخرى لاحقًا."
+	IDS_DIAG_GONE	"تغيّر الجهاز أو لم يعد متاحًا. حدّث الشجرة وحدّد القرص مجددًا."
+	IDS_DIAGNOSE	"التشخيص"
+	IDS_DIAG_TRUST	"هل تسمح لهذه الإضافة بالوصول المباشر إلى الأقراص الفعلية خلال هذه الجلسة؟"
+	IDS_DIAG_UNSUPPORTED	"الجهاز غير مدعوم"
+	IDS_INSPECT	"فحص"
+	IDS_REPORT_VALUE	"القيمة"
+	IDS_REPORT_WARN	"تحذير"
+	IDS_REPORT_ERROR	"خطأ"
+	IDS_REPORT_JSON	"تصدير JSON"
+	IDS_REPORT_UNSUPPORTED	"تنسيق غير مدعوم"
+	IDS_PLUGIN_ENABLED	"مفعّل"
+	IDS_PLUGIN_VERSION	"الإصدار"
+	IDS_PLUGIN_SESSION	"تُفعّل الملحقات المحددة لهذه الجلسة فقط."
+	IDS_PLUGIN_EMPTY	"لم يتم العثور على ملحقات."
+	IDS_PLUGIN_LOCATION	"لاستخدام الملحقات، شغّل FsRover من قرص ثابت محلي خارج المجلد المؤقت."
+	IDS_PLUGIN_ADMIN	"يسمح وضع المسؤول فقط بالملحقات المرفقة بهذا الإصدار التي تجتاز التحقق باستخدام SHA-256."
+	IDS_PLUGIN_TRUST	"لا تمكّن إلا الملحقات الموثوقة. تعمل محللات الملفات في عملية مقيدة. تعمل أدوات الأجهزة بصلاحياتك."
 	IDS_MENU_SETTINGS	"إعدادات(&T)"
 	IDS_MENU_FS_ENCODING	"ترميز أسماء الملفات(&E)"
 	IDS_MENU_DOKAN		"تركيب(&M)"
@@ -212,7 +252,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"تعذّر بدء العامل الخلفي."
 	IDS_BACKEND_STOP_FAILED	"لم يتوقف العامل الخلفي بشكل سليم."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"يتطلب Dokan صلاحيات المسؤول"
+	IDS_DOKAN_NEED_ADMIN	"يتطلب تثبيت Dokan صلاحيات المسؤول"
 	IDS_DOKAN_WOW64		"يتطلب تثبيت Dokan إصدار 64 بت من FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"الواجهة الخلفية: %s"
@@ -221,7 +261,7 @@ BEGIN
 	IDS_MD_TITLE		"معاينة Markdown"
 	IDS_MD_ASK_LINK		"هل تريد فتح هذا الارتباط في المستعرض؟"
 	IDS_FMT_MD_TRUNC	"يُعرض فقط أول %s من %s."
-	IDS_CMDLINE_USAGE	"الاستخدام: FsRover.exe [خيارات]\n\n  -m, --minimize\t\tالبدء مصغّرًا.\n  -f, --file=FILE\t\tتركيب FILE كقرص ظاهري.\n  -d, --file-dec=FILE\t\tكذلك، مع فك ضغط الصورة أثناء القراءة.\n  -n, --no-times\t\tعدم الاحتفاظ بالطوابع الزمنية.\n  -c, --fs-encoding=ENC\tترميز أسماء الملفات: UTF-8 أو GBK أو Big5 أو Shift-JIS أو EUC-KR.\n      --efivars\t\tعرض متغيرات UEFI كـ (efivars) (للمسؤول فقط).\n  -h, --help\t\tعرض هذه الرسالة."
+	IDS_CMDLINE_USAGE	"الاستخدام: FsRover.exe [خيارات]\n\n  -m, --minimize\t\tالبدء مصغّرًا.\n  -f, --file=FILE\t\tتركيب FILE كقرص ظاهري.\n  -d, --file-dec=FILE\t\tكذلك، مع فك ضغط الصورة أثناء القراءة.\n  -n, --no-times\t\tعدم الاحتفاظ بالطوابع الزمنية.\n  -c, --fs-encoding=ENC\tترميز أسماء الملفات: UTF-8 أو GBK أو Big5 أو Shift-JIS أو EUC-KR.\n      --no-plugins\tتخطي الملحقات الخارجية.\n      --efivars\t\tعرض متغيرات UEFI كـ (efivars) (للمسؤول فقط).\n  -h, --help\t\tعرض هذه الرسالة."
 	IDS_FMT_CMDLINE_ARG	"وسيطة غير متوقعة -- '%s'"
 	IDS_MENU_HELPDOC	"مستند التعليمات(&H)"
 	IDS_MENU_VERACRYPT	"إلغاء القفل كـ VeraCrypt"
@@ -342,7 +382,7 @@ END
 
 // File properties: libmagic description on top, hash calculator below
 // (layout borrowed from FileXRay's property page).
-IDD_PROPS DIALOGEX 0, 0, 227, 257
+IDD_PROPS DIALOGEX 0, 0, 227, 277
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "خصائص"
 FONT 9, "Segoe UI"
@@ -366,4 +406,5 @@ BEGIN
 	CONTROL		"", IDC_PROPS_PROGRESS, "msctls_progress32", WS_BORDER, 17, 143, 197, 10
 	LTEXT		"جاهز.", IDC_PROPS_STATUS, 17, 157, 197, 8
 	EDITTEXT	IDC_PROPS_RESULT, 17, 169, 197, 74, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+	PUSHBUTTON	"", IDC_PROPS_INSPECT, 7, 255, 213, 15
 END

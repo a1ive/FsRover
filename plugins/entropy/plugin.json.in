@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "org.fsrover.entropy",
+  "name": "Entropy Inspector",
+  "version": "1.0.0",
+  "target": "windows-@ARCH@",
+  "module": "entropy.dll",
+  "abi": { "major": 1, "min_minor": 0 },
+  "handlers": [
+    { "id": "file", "name": "Entropy Inspector", "kind": "inspector" }
+  ]
+}

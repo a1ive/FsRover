@@ -1,0 +1,20 @@
+{
+  "device.c": "c76c118bbfb966477e0a0b31464c33114db3bf17962354d0f1df92f97faf16e3",
+  "legacy/1.0/entropy.c": "016479ccd1b8b51844ea3dfb019fe175c61eeabb2a99b58a452eb9c95fa5f338",
+  "legacy/1.0/linux-x64.so": "6e213d116694c178fa368a859ff6e451fac54d8aec046f12bc47334862f2863f",
+  "legacy/1.0/rover_plugin.h": "fb240b37a14008a0eae9f4cc14b36677a4e0359fe8f1c4403dbbb67254dea8a1",
+  "legacy/1.0/windows-arm64.dll": "dcc894663ecf5fab5f606eff83b1d9f8f0e5c554578db8022990ee5270ce4c32",
+  "legacy/1.0/windows-x64.dll": "99b73ece6a9bab8cd2ae624e24062277d349442b9abd00797c1791f40a0140fa",
+  "legacy/1.0/windows-x86.dll": "48a4f7c20bd57e4bbf785a4913cecb125ca28ef9460f1883e08cad0ecba04fca",
+  "legacy/1.1/linux-x64.so": "ff3ece825330d3eb7c434b1d732270c765e90b966aa12bee216f74f98dd0c3b5",
+  "legacy/1.1/pdf.c": "6a8d73c1ad3ebd9bb87c24faf1b870896e04bd5af13ce82a301deadc14411ef4",
+  "legacy/1.1/rover_plugin.h": "519e5c0837220472abdd987f562a897dc9ea2decb315fb7615889a10f7934eb5",
+  "legacy/1.1/windows-arm64.dll": "896b6aad517897047850a8083e2731c4ed2d87fed18c7162d13d306e51afe075",
+  "legacy/1.1/windows-x64.dll": "05335232087cfe7a5892b73ebfa16602026f9d6f98b26f34d8a230fd4605864b",
+  "legacy/1.1/windows-x86.dll": "dd8ca343755aef45ff87c790af0b644a390965c4a3782bd9c904ed5bfc301ddf",
+  "legacy/1.2/linux-x64.so": "4dc89442acc477c4c6ead0be4e2dff2b1f7b423cf4bcf0aaba8468f911dd046f",
+  "legacy/1.2/rover_plugin.h": "087ef2e8739c3fe820de4033a4653186c717471438242c19b5d77e80dcfae4d6",
+  "legacy/1.2/windows-arm64.dll": "2981756333f09321f9800eacb95292fc780bf2159acec13b096e3f2cb442c5ad",
+  "legacy/1.2/windows-x64.dll": "2960cb278d76fa8fd4fc1ab0e824c07303361cebac4eceabc610778d17ed010a",
+  "legacy/1.2/windows-x86.dll": "5244e85f6b75bd1f896e28058e70b7b9da12459ebae0fd889552e7a4f0677f05"
+}

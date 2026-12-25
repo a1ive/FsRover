@@ -137,6 +137,46 @@ BEGIN
 	IDS_IMAGE_NO_D2D	"Direct2D is not available on this system."
 	IDS_MENU_FILE		"&File"
 	IDS_MENU_SELECTION	"&Selection"
+	IDS_PLUGINS	"Plugins"
+	IDS_OPEN_WITH	"Open with"
+	IDS_BITMAP_TRUST	"Preview this file with the selected plugin in a restricted process?"
+	IDS_BITMAP_FIT	"Fit page"
+	IDS_BITMAP_WIDTH	"Fit width"
+	IDS_BITMAP_LIMIT	"Preview limit exceeded."
+	IDS_BITMAP_BAD	"The file is damaged."
+	IDS_WEB_TRUST	"WebView2 may leave data on disk. Only preview trusted, non-sensitive files. Continue?"
+	IDS_WEB_LIMIT	"PDF exceeds the 16 MiB preview limit. Use HEX or extract manually."
+	IDS_SHELL_PREVIEW	"System preview"
+	IDS_SHELL_ENABLE	"Enable system preview for this session"
+	IDS_SHELL_TRUST	"Use only trusted handlers and non-sensitive files. Handlers may cache data or access the network. Send a read-only stream to this handler?"
+	IDS_SHELL_NONE	"No preview handler is associated with this file type."
+	IDS_SHELL_MOUNT	"Preview via mounted drive"
+	IDS_SHELL_EXPOSE	"This handler needs a path. It can access other files on this read-only drive and may cache content locally."
+	IDS_SHELL_BUSY	"Waiting for System Preview to release the drive."
+	IDS_SHELL_MISMATCH	"The mounted path could not be verified for this file. Check the mount or use HEX."
+	IDS_SHELL_FILE	"This handler needs a path. No matching read-only mount is available. Use HEX or extract manually."
+	IDS_SHELL_DENIED	"Access denied or untrusted handler registration."
+	IDS_SHELL_GONE	"The source is no longer available. Preview stopped."
+	IDS_SHELL_TIMEOUT	"The handler is not responding. Preview stopped."
+	IDS_SHELL_UNKNOWN	"Publisher not verified"
+	IDS_DIAG_BUSY	"Device busy. Try again later."
+	IDS_DIAG_GONE	"Device changed or unavailable. Refresh the tree and select the disk again."
+	IDS_DIAGNOSE	"Diagnostics"
+	IDS_DIAG_TRUST	"Allow this plugin to access physical disks directly for this session?"
+	IDS_DIAG_UNSUPPORTED	"Device not supported"
+	IDS_INSPECT	"Inspect"
+	IDS_REPORT_VALUE	"Value"
+	IDS_REPORT_WARN	"Warning"
+	IDS_REPORT_ERROR	"Error"
+	IDS_REPORT_JSON	"Export JSON"
+	IDS_REPORT_UNSUPPORTED	"Unsupported format"
+	IDS_PLUGIN_ENABLED	"Enabled"
+	IDS_PLUGIN_VERSION	"Version"
+	IDS_PLUGIN_SESSION	"Checked plugins are enabled for this session only."
+	IDS_PLUGIN_EMPTY	"No plugins found."
+	IDS_PLUGIN_LOCATION	"Run FsRover from a local fixed drive outside the temporary folder to use plugins."
+	IDS_PLUGIN_ADMIN	"Administrator mode only allows plugins bundled with this build that pass SHA-256 verification."
+	IDS_PLUGIN_TRUST	"Enable only trusted plugins. File parsers run in a restricted process. Device tools run with your permissions."
 	IDS_MENU_SETTINGS	"Se&ttings"
 	IDS_MENU_FS_ENCODING	"File name &encoding"
 	IDS_MENU_DOKAN		"&Mount"
@@ -212,7 +252,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"Could not start the backend worker."
 	IDS_BACKEND_STOP_FAILED	"The backend worker did not stop cleanly."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"Dokan requires administrator rights"
+	IDS_DOKAN_NEED_ADMIN	"Installing Dokan requires administrator rights"
 	IDS_DOKAN_WOW64		"Installing Dokan needs the 64-bit build of FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"Backend: %s"
@@ -221,7 +261,7 @@ BEGIN
 	IDS_MD_TITLE		"Markdown preview"
 	IDS_MD_ASK_LINK		"Open this link in your browser?"
 	IDS_FMT_MD_TRUNC	"Only the first %s of %s is shown."
-	IDS_CMDLINE_USAGE	"Usage: FsRover.exe [options]\n\n  -m, --minimize\t\tStart minimized.\n  -f, --file=FILE\t\tMount FILE as a virtual disk.\n  -d, --file-dec=FILE\t\tThe same, decompressing the image on the fly.\n  -n, --no-times\t\tDo not preserve timestamps.\n  -c, --fs-encoding=ENC\tFile name encoding: UTF-8, GBK, Big5, Shift-JIS, or EUC-KR.\n      --efivars\t\tShow UEFI variables as (efivars) (administrator only).\n  -h, --help\t\tShow this message."
+	IDS_CMDLINE_USAGE	"Usage: FsRover.exe [options]\n\n  -m, --minimize\t\tStart minimized.\n  -f, --file=FILE\t\tMount FILE as a virtual disk.\n  -d, --file-dec=FILE\t\tThe same, decompressing the image on the fly.\n  -n, --no-times\t\tDo not preserve timestamps.\n  -c, --fs-encoding=ENC\tFile name encoding: UTF-8, GBK, Big5, Shift-JIS, or EUC-KR.\n      --no-plugins\tSkip external plugins.\n      --efivars\t\tShow UEFI variables as (efivars) (administrator only).\n  -h, --help\t\tShow this message."
 	IDS_FMT_CMDLINE_ARG	"Unexpected argument -- '%s'"
 	IDS_MENU_HELPDOC	"&Help Document"
 	IDS_MENU_VERACRYPT	"Unlock as VeraCrypt"
@@ -342,7 +382,7 @@ END
 
 // File properties: libmagic description on top, hash calculator below
 // (layout borrowed from FileXRay's property page).
-IDD_PROPS DIALOGEX 0, 0, 227, 257
+IDD_PROPS DIALOGEX 0, 0, 227, 277
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Properties"
 FONT 9, "Segoe UI"
@@ -366,4 +406,5 @@ BEGIN
 	CONTROL		"", IDC_PROPS_PROGRESS, "msctls_progress32", WS_BORDER, 17, 143, 197, 10
 	LTEXT		"Ready.", IDC_PROPS_STATUS, 17, 157, 197, 8
 	EDITTEXT	IDC_PROPS_RESULT, 17, 169, 197, 74, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+	PUSHBUTTON	"", IDC_PROPS_INSPECT, 7, 255, 213, 15
 END

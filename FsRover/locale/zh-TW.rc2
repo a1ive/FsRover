@@ -137,6 +137,46 @@ BEGIN
 	IDS_IMAGE_NO_D2D	"此系統不支援 Direct2D。"
 	IDS_MENU_FILE		"檔案(&F)"
 	IDS_MENU_SELECTION	"選取(&S)"
+	IDS_PLUGINS	"外掛程式"
+	IDS_OPEN_WITH	"開啟方式"
+	IDS_BITMAP_TRUST	"使用所選外掛程式在受限處理程序中預覽此檔案嗎？"
+	IDS_BITMAP_FIT	"符合頁面"
+	IDS_BITMAP_WIDTH	"符合寬度"
+	IDS_BITMAP_LIMIT	"超出預覽限制。"
+	IDS_BITMAP_BAD	"檔案已損壞。"
+	IDS_WEB_TRUST	"WebView2 可能在磁碟上留下資料。僅預覽可信、非敏感檔案。繼續嗎？"
+	IDS_WEB_LIMIT	"此 PDF 超過 16 MiB 預覽上限，可改用 HEX 檢視或手動解壓縮。"
+	IDS_SHELL_PREVIEW	"系統預覽"
+	IDS_SHELL_ENABLE	"本次工作階段啟用系統預覽"
+	IDS_SHELL_TRUST	"僅向信任的處理常式提供非敏感檔案。處理常式可能快取內容或存取網路。要將唯讀串流交給所選處理常式嗎？"
+	IDS_SHELL_NONE	"沒有關聯的預覽處理常式。"
+	IDS_SHELL_MOUNT	"透過現有掛載預覽"
+	IDS_SHELL_EXPOSE	"處理常式需要檔案路徑。繼續將允許它存取此唯讀掛載中的其他檔案，也可能在本機快取內容。"
+	IDS_SHELL_BUSY	"正在等候系統預覽釋放掛載。"
+	IDS_SHELL_MISMATCH	"無法確認掛載路徑與目前檔案一致。請檢查掛載或使用 HEX 檢視。"
+	IDS_SHELL_FILE	"此處理常式需要檔案路徑，找不到相符的唯讀掛載。可使用 HEX 檢視或手動解壓縮。"
+	IDS_SHELL_DENIED	"拒絕存取或處理常式註冊不受信任。"
+	IDS_SHELL_GONE	"來源已失效，已停止預覽。"
+	IDS_SHELL_TIMEOUT	"處理常式沒有回應，已停止預覽。"
+	IDS_SHELL_UNKNOWN	"未驗證發行者"
+	IDS_DIAG_BUSY	"裝置忙碌中，請稍後再試。"
+	IDS_DIAG_GONE	"裝置已變更或無法使用。請重新整理裝置樹並重新選取磁碟。"
+	IDS_DIAGNOSE	"診斷"
+	IDS_DIAG_TRUST	"允許此外掛程式在本次工作階段直接存取實體磁碟嗎？"
+	IDS_DIAG_UNSUPPORTED	"不支援此裝置"
+	IDS_INSPECT	"檢查"
+	IDS_REPORT_VALUE	"值"
+	IDS_REPORT_WARN	"警告"
+	IDS_REPORT_ERROR	"錯誤"
+	IDS_REPORT_JSON	"匯出 JSON"
+	IDS_REPORT_UNSUPPORTED	"不支援的格式"
+	IDS_PLUGIN_ENABLED	"啟用"
+	IDS_PLUGIN_VERSION	"版本"
+	IDS_PLUGIN_SESSION	"勾選的外掛程式僅在本次工作階段啟用。"
+	IDS_PLUGIN_EMPTY	"找不到外掛程式。"
+	IDS_PLUGIN_LOCATION	"若要使用外掛程式，請從本機固定磁碟上的非暫存目錄執行 FsRover。"
+	IDS_PLUGIN_ADMIN	"系統管理員模式僅允許使用本版本隨附且通過 SHA-256 驗證的外掛程式。"
+	IDS_PLUGIN_TRUST	"請僅啟用可信的外掛程式。檔案解析器在受限程序中執行，裝置工具使用您的權限。"
 	IDS_MENU_SETTINGS	"設定(&T)"
 	IDS_MENU_FS_ENCODING	"檔案名稱編碼(&E)"
 	IDS_MENU_DOKAN		"掛載(&M)"
@@ -212,7 +252,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"無法啟動後端工作執行緒。"
 	IDS_BACKEND_STOP_FAILED	"後端工作執行緒未能正常停止。"
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"使用 Dokan 需要系統管理員權限"
+	IDS_DOKAN_NEED_ADMIN	"安裝 Dokan 需要系統管理員權限"
 	IDS_DOKAN_WOW64		"安裝 Dokan 需要 64 位元版本的 FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"後端：%s"
@@ -221,7 +261,7 @@ BEGIN
 	IDS_MD_TITLE		"Markdown 預覽"
 	IDS_MD_ASK_LINK		"是否在瀏覽器中開啟此連結？"
 	IDS_FMT_MD_TRUNC	"僅顯示前 %s，共 %s。"
-	IDS_CMDLINE_USAGE	"用法：FsRover.exe [選項]\n\n  -m, --minimize\t\t最小化啟動。\n  -f, --file=檔案\t\t將「檔案」掛載為虛擬磁碟。\n  -d, --file-dec=檔案\t\t同上，並在讀取時透明解壓縮。\n  -n, --no-times\t\t不保留解壓項目的時間戳記。\n  -c, --fs-encoding=編碼\t檔案名稱編碼：UTF-8、GBK、Big5、Shift-JIS 或 EUC-KR。\n      --efivars\t\t將 UEFI 變數顯示為 (efivars)（需要系統管理員權限）。\n  -h, --help\t\t顯示本說明。"
+	IDS_CMDLINE_USAGE	"用法：FsRover.exe [選項]\n\n  -m, --minimize\t\t最小化啟動。\n  -f, --file=檔案\t\t將「檔案」掛載為虛擬磁碟。\n  -d, --file-dec=檔案\t\t同上，並在讀取時透明解壓縮。\n  -n, --no-times\t\t不保留解壓項目的時間戳記。\n  -c, --fs-encoding=編碼\t檔案名稱編碼：UTF-8、GBK、Big5、Shift-JIS 或 EUC-KR。\n      --no-plugins\t略過外掛程式。\n      --efivars\t\t將 UEFI 變數顯示為 (efivars)（需要系統管理員權限）。\n  -h, --help\t\t顯示本說明。"
 	IDS_FMT_CMDLINE_ARG	"多餘的參數 -- 「%s」"
 	IDS_MENU_HELPDOC	"說明文件(&H)"
 	IDS_MENU_VERACRYPT	"以 VeraCrypt 磁碟區解鎖"
@@ -335,7 +375,7 @@ BEGIN
 	PUSHBUTTON	"取消", IDCANCEL, 183, 164, 50, 14
 END
 
-IDD_PROPS DIALOGEX 0, 0, 227, 257
+IDD_PROPS DIALOGEX 0, 0, 227, 277
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "內容"
 FONT 9, "Segoe UI"
@@ -359,4 +399,5 @@ BEGIN
 	CONTROL		"", IDC_PROPS_PROGRESS, "msctls_progress32", WS_BORDER, 17, 143, 197, 10
 	LTEXT		"就緒。", IDC_PROPS_STATUS, 17, 157, 197, 8
 	EDITTEXT	IDC_PROPS_RESULT, 17, 169, 197, 74, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+	PUSHBUTTON	"", IDC_PROPS_INSPECT, 7, 255, 213, 15
 END

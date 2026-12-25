@@ -16,7 +16,9 @@ FsRover is a read-only multi-filesystem explorer for Windows and Linux, powered 
   Linux FUSE mount.
 - Open nested and compressed disk images as virtual disks.
 - Inspect files with built-in properties, hashes, text, image, hex, and storage-map views.
-- Read S.M.A.R.T. health data from physical disks.
+- Use [plugins](plugin.md) to inspect file metadata, measure entropy, preview fonts,
+  read PDF and EPUB documents on Windows, or read S.M.A.R.T. data from physical disks.
+- Use [System preview](FsRover/help.md#system-preview) with an installed Windows preview handler.
 - Unlock LUKS1, LUKS2, BitLocker, GELI, VeraCrypt/TrueCrypt, and plain dm-crypt volumes.
 - Search a disk or image for lost partitions (NTFS, FAT, exFAT, ext2/3/4, XFS, Btrfs, HFS/HFS+,
   APFS, ReFS, F2FS, UFS, JFS, ReiserFS, ISO9660, UDF, backup GPT and orphaned EBR entries),
@@ -51,10 +53,20 @@ See [FsRover/help.md](FsRover/help.md) for per-format details and limitations.
 - **Partition tables:** MBR, GPT, Apple, BSD, DragonFly BSD, Acorn, Amiga, DVH, Plan 9, Sun, UnixWare, SCO Xenix 2.2+ divvy
 - **Backups:** Acronis True Image TIB/TIBX, TeraByte Image TBI, DiskGenius PMF/PMFX, Drive Snapshot SNA, Norton Ghost GHO/GHS, Lenovo OKR, ntfsclone, Partclone
 
+## Plugins
+
+In FsRover, enable a trusted package under **Settings → Plugins**, then
+right-click a file and choose **Inspect** or **Open with**. In GtkRover,
+choose **Inspect…** or **Preview…**. Both CLIs support `--inspect`.
+
+See the [plugin guide](plugin.md) for [CLI examples](plugin.md#command-line),
+[device permissions](plugin.md#device-diagnostics), [build options](plugin.md#build-rover-with-plugins)
+and a [C plugin tutorial](plugin.md#build-your-first-plugin).
+
 ## Linux build
 
 ```sh
-sudo apt install cmake g++ pkg-config libfuse3-dev
+sudo apt install cmake g++ pkg-config libfuse3-dev libssl-dev
 cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release
 cmake --build build/linux --parallel
 ```
@@ -78,7 +90,7 @@ drives as `cdN`; root is commonly required for raw block devices.
 
 When the GTK 4 development package (4.12 or newer) is installed, the same build
 also produces `GtkRover`, a desktop browser with the features of the Windows
-GUI: viewers (text, hex, image, Markdown), properties and checksums, file maps,
+GUI: viewers (text, hex, image, Markdown, optional fonts), properties and checksums, file maps,
 extraction, encrypted volume unlocking, lost partition search, raw image export
 and read-only FUSE mounts. libmagic adds file content descriptions.
 
@@ -87,7 +99,7 @@ sudo apt install libgtk-4-dev libmagic-dev gettext
 build/linux/GtkRover disk.img
 ```
 
-GtkRover never needs to run as root. **Access Physical Disks** asks udisks2 (or,
+Browsing in GtkRover does not require root. **Access Physical Disks** asks udisks2 (or,
 where it is missing, `pkexec`) to open the disks read-only and hands only the
 descriptors to the program.
 

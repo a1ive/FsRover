@@ -172,12 +172,39 @@
       <AdditionalManifestFiles>$(ProjectDir)FsRover.manifest</AdditionalManifestFiles>
     </Manifest>
   </ItemDefinitionGroup>
+  <PropertyGroup>
+    <WebViewSDK>$(ProjectDir)..\packages\Microsoft.Web.WebView2.1.0.3650.58\build\native</WebViewSDK>
+    <WebViewArch>$(Platform)</WebViewArch>
+    <WebViewArch Condition="'$(Platform)'=='Win32'">x86</WebViewArch>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>$(WebViewSDK)\$(WebViewArch)\WebView2LoaderStatic.lib;version.lib;shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\common\extract_core.cpp" />
     <ClCompile Include="..\common\fusefs.cpp" />
     <ClCompile Include="..\common\natural_sort.cpp" />
     <ClCompile Include="..\common\optparse.c" />
     <ClCompile Include="..\common\rover_game.cpp" />
+    <ClCompile Include="..\common\plugin\manifest.cpp" />
+    <ClCompile Include="..\common\plugin\isolation.cpp" />
+    <ClCompile Include="..\common\plugin\parser.cpp" />
+    <ClCompile Include="..\common\plugin\report.cpp" />
+    <ClCompile Include="plugindlg.cpp" />
+    <ClCompile Include="pluginreport.cpp" />
+    <ClCompile Include="plugindevice.cpp" />
+    <ClCompile Include="pluginhost.cpp">
+      <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="viewerstream.cpp" />
+    <ClCompile Include="bitmapview.cpp" />
+    <ClCompile Include="webprotocol.cpp" />
+    <ClCompile Include="shellview.cpp" />
+    <ClCompile Include="webview.cpp">
+      <AdditionalIncludeDirectories>$(WebViewSDK)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="backend.cpp" />
     <ClCompile Include="blake2\blake2s-ref.c" />
     <ClCompile Include="blake2\blake2sp-ref.c">
@@ -225,6 +252,22 @@
     <ClInclude Include="..\common\natural_sort.h" />
     <ClInclude Include="..\common\optparse.h" />
     <ClInclude Include="..\common\rover_game.h" />
+    <ClInclude Include="..\sdk\rover_plugin.h" />
+    <ClInclude Include="..\common\plugin\manifest.h" />
+    <ClInclude Include="..\common\plugin\report.h" />
+    <ClInclude Include="..\common\plugin\diagnostic.h" />
+    <ClInclude Include="..\common\plugin\windows_disk.h" />
+    <ClInclude Include="cng_hash.h" />
+    <ClInclude Include="plugindevice.h" />
+    <ClInclude Include="pluginhost.h" />
+    <ClInclude Include="pluginreport.h" />
+    <ClInclude Include="pluginworker.h" />
+    <ClInclude Include="viewerstream.h" />
+    <ClInclude Include="bitmapview.h" />
+    <ClInclude Include="shellview.h" />
+    <ClInclude Include="webview.h" />
+    <ClInclude Include="webprotocol.h" />
+    <ClInclude Include="pluginstream.h" />
     <ClInclude Include="backend.h" />
     <ClInclude Include="blake2\blake2-impl.h" />
     <ClInclude Include="blake2\blake2.h" />
@@ -261,6 +304,24 @@
     <Image Include="FsRover.ico" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\plugins\epub\epub.vcxproj">
+      <Project>{249F285B-F386-426A-883B-AB49CB7C9B48}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <BundledPlugin>epub</BundledPlugin>
+    </ProjectReference>
+    <ProjectReference Include="..\plugins\font\font.vcxproj">
+      <Project>{BC786ECC-25BE-49E3-A2F1-7DB2D9092C51}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <BundledPlugin>font</BundledPlugin>
+    </ProjectReference>
+    <ProjectReference Include="..\plugins\pdf\pdf.vcxproj" Condition="'$(Platform)'=='x64'">
+      <Project>{BC5E0687-8C37-4725-8906-C83001C1A7AC}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <BundledPlugin>pdf</BundledPlugin>
+    </ProjectReference>
     <ProjectReference Include="..\grub\grub.vcxproj">
       <Project>{430bee0d-4066-42b9-bbc8-5fff43a75ad3}</Project>
     </ProjectReference>
@@ -292,6 +353,7 @@
     <Import Project="..\packages\YY.NuGet.Import.Helper.1.0.2\build\native\YY.NuGet.Import.Helper.targets" Condition="Exists('..\packages\YY.NuGet.Import.Helper.1.0.2\build\native\YY.NuGet.Import.Helper.targets')" />
     <Import Project="..\packages\YY-Thunks.1.2.3\build\native\YY-Thunks.targets" Condition="Exists('..\packages\YY-Thunks.1.2.3\build\native\YY-Thunks.targets')" />
   </ImportGroup>
+  <Import Project="..\common\plugin\bundles.targets" />
   <Target Name="CopyLibcdi" AfterTargets="Build" Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'=='1' and Exists('$(LibcdiRuntimeSource)')">
     <Copy SourceFiles="$(LibcdiRuntimeSource)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true">
       <Output TaskParameter="CopiedFiles" ItemName="LibcdiRuntimeCopiedFiles" />
@@ -300,11 +362,13 @@
       <FileWrites Include="@(LibcdiRuntimeCopiedFiles)" />
     </ItemGroup>
   </Target>
-  <Target Name="RemoveDisabledLibcdi" AfterTargets="Build" Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'=='0'">
+  <Target Name="RemoveDisabledLibcdi" AfterTargets="Build" Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'=='0' or !Exists('$(LibcdiRuntimeSource)')">
     <!-- Remove a sidecar left by an earlier SMART-enabled build. -->
     <Delete Files="$(OutDir)$([System.IO.Path]::GetFileName('$(LibcdiRuntimeSource)'))" />
   </Target>
   <Target Name="ValidateFeatureOptions" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(FSROVER_BUNDLE_FLASHID)'!='0' and '$(FSROVER_BUNDLE_FLASHID)'!='1'" Text="FSROVER_BUNDLE_FLASHID must be 0 or 1." />
+    <Error Condition="'$(FSROVER_BUNDLE_SMART)'!='0' and '$(FSROVER_BUNDLE_SMART)'!='1'" Text="FSROVER_BUNDLE_SMART must be 0 or 1." />
     <Error Condition="'$(FSROVER_EMBED_DOKAN)'!='0' and '$(FSROVER_EMBED_DOKAN)'!='1'" Text="FSROVER_EMBED_DOKAN must be 0 or 1." />
     <Error Condition="'$(FSROVER_ENABLE_ADMIN_FEATURES)'!='0' and '$(FSROVER_ENABLE_ADMIN_FEATURES)'!='1'" Text="FSROVER_ENABLE_ADMIN_FEATURES must be 0 or 1." />
   </Target>

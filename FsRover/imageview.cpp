@@ -962,6 +962,11 @@ img_dlg_proc (HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 
 } // namespace
 
+ID2D1Factory *image_factory ()
+{
+	return img_load_d2d () ? g_d2d_factory : nullptr;
+}
+
 /* Extensions the viewer can decode: the built-in SVG/WebP/ICNS paths,
    stb_image's set and the WIC fallback formats.  The menu item is only
    offered for these.  */

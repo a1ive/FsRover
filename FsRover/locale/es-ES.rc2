@@ -137,6 +137,46 @@ BEGIN
 	IDS_IMAGE_NO_D2D	"Direct2D no está disponible en este sistema."
 	IDS_MENU_FILE		"&Archivo"
 	IDS_MENU_SELECTION	"&Selección"
+	IDS_PLUGINS	"Complementos"
+	IDS_OPEN_WITH	"Abrir con"
+	IDS_BITMAP_TRUST	"¿Previsualizar el archivo con el complemento seleccionado en un proceso restringido?"
+	IDS_BITMAP_FIT	"Ajustar página"
+	IDS_BITMAP_WIDTH	"Ajustar ancho"
+	IDS_BITMAP_LIMIT	"Se superó el límite de vista previa."
+	IDS_BITMAP_BAD	"El archivo está dañado."
+	IDS_WEB_TRUST	"WebView2 puede dejar datos en disco. Use solo archivos de confianza y no sensibles. ¿Continuar?"
+	IDS_WEB_LIMIT	"El PDF supera los 16 MiB. Use HEX o extráigalo manualmente."
+	IDS_SHELL_PREVIEW	"Vista del sistema"
+	IDS_SHELL_ENABLE	"Activar la vista previa del sistema para esta sesión"
+	IDS_SHELL_TRUST	"Use solo controladores de confianza y archivos no sensibles. El controlador puede guardar datos en caché o acceder a la red. ¿Enviar un flujo de solo lectura?"
+	IDS_SHELL_NONE	"No hay un controlador de vista previa asociado."
+	IDS_SHELL_MOUNT	"Usar unidad montada"
+	IDS_SHELL_EXPOSE	"El controlador necesita una ruta. Puede leer otros archivos de la unidad de solo lectura y guardar datos en caché."
+	IDS_SHELL_BUSY	"Esperando a que la vista previa libere la unidad."
+	IDS_SHELL_MISMATCH	"No se pudo verificar la ruta de este archivo. Compruebe la unidad o use HEX."
+	IDS_SHELL_FILE	"El controlador necesita una ruta. No hay una unidad de solo lectura compatible. Use HEX o extraiga el archivo."
+	IDS_SHELL_DENIED	"Acceso denegado o registro del controlador no fiable."
+	IDS_SHELL_GONE	"Origen no disponible. Vista previa detenida."
+	IDS_SHELL_TIMEOUT	"El controlador no responde. Vista previa detenida."
+	IDS_SHELL_UNKNOWN	"Editor sin verificar"
+	IDS_DIAG_BUSY	"Dispositivo ocupado. Inténtelo de nuevo más tarde."
+	IDS_DIAG_GONE	"El dispositivo ha cambiado o no está disponible. Actualice el árbol y vuelva a seleccionar el disco."
+	IDS_DIAGNOSE	"Diagnóstico"
+	IDS_DIAG_TRUST	"¿Permitir que este complemento acceda directamente a los discos físicos durante esta sesión?"
+	IDS_DIAG_UNSUPPORTED	"Dispositivo no compatible"
+	IDS_INSPECT	"Inspeccionar"
+	IDS_REPORT_VALUE	"Valor"
+	IDS_REPORT_WARN	"Aviso"
+	IDS_REPORT_ERROR	"Error"
+	IDS_REPORT_JSON	"Exportar JSON"
+	IDS_REPORT_UNSUPPORTED	"Formato no compatible"
+	IDS_PLUGIN_ENABLED	"Activo"
+	IDS_PLUGIN_VERSION	"Versión"
+	IDS_PLUGIN_SESSION	"Los complementos marcados solo se activan durante esta sesión."
+	IDS_PLUGIN_EMPTY	"No se encontraron complementos."
+	IDS_PLUGIN_LOCATION	"Para usar complementos, ejecute FsRover desde una unidad fija local fuera de la carpeta temporal."
+	IDS_PLUGIN_ADMIN	"El modo de administrador solo admite los complementos incluidos en esta compilación que superen la verificación SHA-256."
+	IDS_PLUGIN_TRUST	"Active solo complementos de confianza. Los analizadores de archivos se ejecutan en un proceso restringido. Las herramientas de dispositivos usan sus permisos."
 	IDS_MENU_SETTINGS	"&Configuración"
 	IDS_MENU_FS_ENCODING	"&Codificación de nombres de archivo"
 	IDS_MENU_DOKAN		"&Montar"
@@ -212,7 +252,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"No se pudo iniciar el proceso de trabajo del motor."
 	IDS_BACKEND_STOP_FAILED	"El proceso de trabajo del motor no se detuvo correctamente."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"Dokan requiere derechos de administrador"
+	IDS_DOKAN_NEED_ADMIN	"Instalar Dokan requiere derechos de administrador"
 	IDS_DOKAN_WOW64		"Para instalar Dokan se necesita la versión de 64 bits de FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"Motor: %s"
@@ -221,7 +261,7 @@ BEGIN
 	IDS_MD_TITLE		"Vista previa de Markdown"
 	IDS_MD_ASK_LINK		"¿Abrir este vínculo en el navegador?"
 	IDS_FMT_MD_TRUNC	"Solo se muestran los primeros %s de %s."
-	IDS_CMDLINE_USAGE	"Uso: FsRover.exe [opciones]\n\n  -m, --minimize\t\tIniciar minimizado.\n  -f, --file=FILE\t\tMontar FILE como disco virtual.\n  -d, --file-dec=FILE\t\tIgual, descomprimiendo la imagen sobre la marcha.\n  -n, --no-times\t\tNo conservar las marcas de tiempo.\n  -c, --fs-encoding=ENC\tCodificación de nombres de archivo: UTF-8, GBK, Big5, Shift-JIS o EUC-KR.\n      --efivars\t\tMostrar las variables UEFI como (efivars) (solo administrador).\n  -h, --help\t\tMostrar este mensaje."
+	IDS_CMDLINE_USAGE	"Uso: FsRover.exe [opciones]\n\n  -m, --minimize\t\tIniciar minimizado.\n  -f, --file=FILE\t\tMontar FILE como disco virtual.\n  -d, --file-dec=FILE\t\tIgual, descomprimiendo la imagen sobre la marcha.\n  -n, --no-times\t\tNo conservar las marcas de tiempo.\n  -c, --fs-encoding=ENC\tCodificación de nombres de archivo: UTF-8, GBK, Big5, Shift-JIS o EUC-KR.\n      --no-plugins\tOmitir complementos externos.\n      --efivars\t\tMostrar las variables UEFI como (efivars) (solo administrador).\n  -h, --help\t\tMostrar este mensaje."
 	IDS_FMT_CMDLINE_ARG	"Argumento inesperado -- '%s'"
 	IDS_MENU_HELPDOC	"&Documento de ayuda"
 	IDS_MENU_VERACRYPT	"Desbloquear como VeraCrypt"
@@ -342,7 +382,7 @@ END
 
 // File properties: libmagic description on top, hash calculator below
 // (layout borrowed from FileXRay's property page).
-IDD_PROPS DIALOGEX 0, 0, 227, 257
+IDD_PROPS DIALOGEX 0, 0, 227, 277
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Propiedades"
 FONT 9, "Segoe UI"
@@ -366,4 +406,5 @@ BEGIN
 	CONTROL		"", IDC_PROPS_PROGRESS, "msctls_progress32", WS_BORDER, 17, 143, 197, 10
 	LTEXT		"Listo.", IDC_PROPS_STATUS, 17, 157, 197, 8
 	EDITTEXT	IDC_PROPS_RESULT, 17, 169, 197, 74, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+	PUSHBUTTON	"", IDC_PROPS_INSPECT, 7, 255, 213, 15
 END

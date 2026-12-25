@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "sample.c",
+  "name": "Sample",
+  "version": "1",
+  "target": "windows-x64",
+  "module": "sample.c.dll",
+  "abi": { "major": 1, "min_minor": 0 },
+  "handlers": [
+    { "id": "sample", "kind": "inspector", "name": "Sample" }
+  ]
+}

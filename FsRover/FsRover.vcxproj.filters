@@ -40,6 +40,45 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\common\plugin\manifest.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\plugin\isolation.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\plugin\parser.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\plugin\report.cpp">
+      <Filter>common</Filter>
+    </ClCompile>
+    <ClCompile Include="plugindlg.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
+    <ClCompile Include="pluginreport.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
+    <ClCompile Include="plugindevice.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
+    <ClCompile Include="pluginhost.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
+    <ClCompile Include="viewerstream.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
+    <ClCompile Include="bitmapview.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
+    <ClCompile Include="webprotocol.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
+    <ClCompile Include="shellview.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
+    <ClCompile Include="webview.cpp">
+      <Filter>SRC</Filter>
+    </ClCompile>
     <ClCompile Include="backend.cpp">
       <Filter>SRC</Filter>
     </ClCompile>
@@ -160,6 +199,54 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="build_config.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="..\sdk\rover_plugin.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\common\plugin\manifest.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\common\plugin\diagnostic.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\common\plugin\windows_disk.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\common\plugin\report.h">
+      <Filter>common</Filter>
+    </ClInclude>
+    <ClInclude Include="cng_hash.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="plugindevice.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="pluginhost.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="pluginreport.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="pluginworker.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="viewerstream.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="bitmapview.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="webprotocol.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="shellview.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="webview.h">
+      <Filter>SRC</Filter>
+    </ClInclude>
+    <ClInclude Include="pluginstream.h">
       <Filter>SRC</Filter>
     </ClInclude>
     <ClInclude Include="backend.h">

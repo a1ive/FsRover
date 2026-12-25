@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "id": "org.fsrover.cert",
+  "name": "Certificate Inspector",
+  "version": "1.0.0",
+  "target": "windows-@ARCH@",
+  "module": "cert.dll",
+  "abi": {
+    "major": 1,
+    "min_minor": 0
+  },
+  "handlers": [
+    {
+      "id": "x509",
+      "name": "X.509 Certificates",
+      "kind": "inspector",
+      "extensions": [
+        ".cer",
+        ".crt",
+        ".der",
+        ".pem"
+      ]
+    },
+    {
+      "id": "pkcs7",
+      "name": "PKCS#7 and CMS",
+      "kind": "inspector",
+      "extensions": [
+        ".p7b",
+        ".p7c",
+        ".p7s",
+        ".cat"
+      ]
+    },
+    {
+      "id": "authenticode",
+      "name": "PE Authenticode",
+      "kind": "inspector",
+      "extensions": [
+        ".exe",
+        ".dll",
+        ".sys",
+        ".efi",
+        ".ocx",
+        ".scr",
+        ".cpl"
+      ]
+    }
+  ]
+}

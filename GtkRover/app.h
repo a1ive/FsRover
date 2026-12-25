@@ -66,6 +66,7 @@ struct app_state
 	std::vector<std::string> forward;
 	std::atomic<unsigned> list_gen { 0 };
 	std::atomic<bool> cancel { false };
+	bool no_plugins = false;
 	bool ready = false;
 	bool busy = false;
 	bool closing = false;
@@ -164,6 +165,16 @@ void show_text (const std::string &path);
 void show_image (const std::string &path);
 void show_markdown_file (const std::string &path);
 void show_help ();
+void inspect_file (const std::string &path);
+void discover_previews ();
+bool can_preview (const std::string &path);
+void preview_file (const std::string &path);
+namespace plugins { struct inspection; }
+void show_bitmap (const plugins::inspection &request, const std::string &title);
+void bitmap_shutdown ();
+void diagnose_disk (const row_data &disk);
+void cancel_inspection ();
+void inspection_shutdown ();
 void show_file_map (const std::string &path);
 
 /* ---- game.cpp ------------------------------------------------------ */

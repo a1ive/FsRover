@@ -102,6 +102,13 @@ int rover_last_errno (void);
 #define ROVER_DEV_POSIXFILE	ROVER_DEV_WINFILE
 #define ROVER_DEV_LOST	7	/* lostdisk window of a lost partition */
 
+/* Identity from the opened host disk, never inferred from an hdN index.
+   Linux only. A zero sequence means no verified block locator. */
+struct rover_block_id
+{
+	unsigned long long number, sequence;
+};
+
 struct rover_disk_info
 {
 	const char *name;	/* grub device name, without parens */
@@ -135,7 +142,11 @@ struct rover_disk_info
 	int encrypted;
 	const char *crypto_type;
 	const char *crypto_uuid;
+	struct rover_block_id block;
 };
+
+/* Query just one canonical hdN without probing filesystems or other disks. */
+int rover_host_disk (const char *name, unsigned long long *size, struct rover_block_id *block);
 
 typedef int (*rover_disk_hook) (const struct rover_disk_info *info, void *data);
 
@@ -184,6 +195,7 @@ rover_file *rover_file_open (const char *path);	/* NULL on failure */
 long long rover_file_read (rover_file *f, void *buf, unsigned long long len);
 int rover_file_seek (rover_file *f, unsigned long long offset);
 unsigned long long rover_file_size (rover_file *f);
+int rover_file_slow_seek (rover_file *f);	/* e.g. replaying compressed data */
 /* Content and placement are independent flags. DIRECT means byte-for-byte
  * readable at the reported address layer, not at the ultimate host device. */
 #define ROVER_MAP_DIRECT 1U

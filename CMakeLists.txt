@@ -130,6 +130,8 @@ if(ROVER_FUZZ)
 	return()
 endif()
 
+include(CTest)
+
 add_executable(LinuxRover
 	LinuxRover/main.cpp
 	common/fusefs.cpp
@@ -139,7 +141,7 @@ target_include_directories(LinuxRover PRIVATE
 	"${CMAKE_CURRENT_SOURCE_DIR}/FsRover"
 	"${CMAKE_CURRENT_SOURCE_DIR}/grub/rover")
 target_compile_options(LinuxRover PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(LinuxRover PRIVATE rover-grub PkgConfig::FUSE3 pthread)
+target_link_libraries(LinuxRover PRIVATE rover-plugins rover-grub PkgConfig::FUSE3 pthread)
 
 install(TARGETS LinuxRover RUNTIME DESTINATION bin)
 
@@ -189,6 +191,8 @@ if(ROVER_GTK)
 
 		add_executable(GtkRover
 			GtkRover/main.cpp
+			GtkRover/inspect.cpp
+			GtkRover/bitmapview.cpp
 			GtkRover/window.cpp
 			GtkRover/row.cpp
 			GtkRover/backend.cpp
@@ -220,7 +224,7 @@ if(ROVER_GTK)
 			GDK_VERSION_MAX_ALLOWED=GDK_VERSION_4_12)
 		set_source_files_properties("${GTKROVER_RESOURCES}" PROPERTIES COMPILE_OPTIONS -w)
 		target_compile_options(GtkRover PRIVATE -Wall -Wextra -Werror)
-		target_link_libraries(GtkRover PRIVATE rover-grub rover-md4c rover-blake PkgConfig::GTK4
+		target_link_libraries(GtkRover PRIVATE rover-plugins rover-grub rover-md4c rover-blake PkgConfig::GTK4
 			PkgConfig::FUSE3 pthread)
 		if(LIBMAGIC_FOUND)
 			target_compile_definitions(GtkRover PRIVATE HAVE_LIBMAGIC=1)
@@ -259,7 +263,8 @@ if(ROVER_GTK)
 	endif()
 endif()
 
-include(CTest)
+include(common/plugin/build.cmake)
+
 if(BUILD_TESTING)
 	find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 	add_executable(product_probe tests/product_probe.cpp tests/fusefs_probe.cpp tests/readlink_probe.cpp tests/filemap_probe.c tests/printf_probe.c tests/strtol_probe.c
@@ -273,6 +278,39 @@ if(BUILD_TESTING)
 			--cli $<TARGET_FILE:LinuxRover> --probe $<TARGET_FILE:product_probe>
 			--output "${CMAKE_CURRENT_BINARY_DIR}/product-tests")
 	set_tests_properties(product-regression PROPERTIES TIMEOUT 300)
+	if(TARGET font)
+		add_executable(font_check tests/plugin/font_linux.cpp GtkRover/backend.cpp)
+		target_compile_options(font_check PRIVATE -Wall -Wextra -Werror)
+		target_link_libraries(font_check PRIVATE rover-plugins rover-grub PkgConfig::GTK4 pthread)
+		add_test(NAME plugin-font
+			COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/font_linux.py"
+				$<TARGET_FILE:font_check>)
+		set_tests_properties(plugin-font PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
+	endif()
+	if(TARGET entropy)
+		add_subdirectory(tests/plugin/abi)
+		add_library(parser_fixture MODULE tests/plugin/parser_fixture.cpp)
+		add_executable(parser_check tests/plugin/parser_check.cpp)
+		target_compile_options(parser_fixture PRIVATE -Wall -Wextra -Werror)
+		target_compile_options(parser_check PRIVATE -Wall -Wextra -Werror)
+		target_link_libraries(parser_check PRIVATE rover-plugins pthread)
+		add_test(NAME plugin-isolation COMMAND parser_check $<TARGET_FILE:parser_fixture>)
+		set_tests_properties(plugin-isolation PROPERTIES TIMEOUT 60)
+		set(cert_gtk_args)
+		if(TARGET GtkRover)
+			add_executable(cert_gtk_check tests/plugin/cert_gtk.cpp GtkRover/backend.cpp)
+			target_compile_options(cert_gtk_check PRIVATE -Wall -Wextra -Werror)
+			target_link_libraries(cert_gtk_check PRIVATE rover-plugins rover-grub PkgConfig::GTK4 pthread)
+			set(cert_gtk_args --gtk $<TARGET_FILE:cert_gtk_check>)
+		endif()
+		add_test(NAME plugin-cert
+			COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/cert.py"
+				$<TARGET_FILE:LinuxRover> ${cert_gtk_args})
+		set_tests_properties(plugin-cert PROPERTIES TIMEOUT 90)
+		add_test(NAME plugin-inspection
+			COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/inspect_cli.py"
+				$<TARGET_FILE:LinuxRover>)
+	endif()
 	add_test(NAME fmod-regression
 		COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fmod.py"
 			--cli $<TARGET_FILE:LinuxRover>)

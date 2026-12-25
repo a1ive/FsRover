@@ -254,6 +254,22 @@ posixdisk_open (const char *name, grub_disk_t disk)
 	return GRUB_ERR_NONE;
 }
 
+/* Internal to the owner thread. Use the same fd as the selected disk. */
+void
+rover_posixdisk_id (grub_disk_t disk, struct rover_block_id *block)
+{
+	struct posixdisk_data *data = disk->data;
+	struct stat st;
+	unsigned long long sequence;
+
+	if (fstat (data->fd, &st) == 0 && S_ISBLK (st.st_mode)
+		&& ioctl (data->fd, BLKGETDISKSEQ, &sequence) == 0 && sequence)
+	{
+		block->number = st.st_rdev;
+		block->sequence = sequence;
+	}
+}
+
 static void
 posixdisk_close (grub_disk_t disk)
 {

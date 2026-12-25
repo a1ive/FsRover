@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64"><Configuration>Release</Configuration><Platform>ARM64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{A2443437-8BD2-4399-B100-58DF293AC880}</ProjectGuid>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <SmartDir>$(ProjectDir)</SmartDir>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="$(SmartDir)smart.props" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <!-- Upstream integer narrowing and virtual base dominance. -->
+      <DisableSpecificWarnings>4244;4250;4267;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <PreprocessorDefinitions>_CRT_NONSTDC_NO_DEPRECATE;_CRT_SECURE_NO_DEPRECATE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="third_party\smartmontools\lib\append_sprintf.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\atacmdnames.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\atacmds.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\dev_areca.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\dev_ata_cmd_set.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\dev_intelliprop.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\dev_interface.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\dev_jmb39x_raid.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\dev_parse_debug.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\farmcmds.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\hexdump.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\json.cpp" />
+    <ClCompile Include="$(SmartPatched)\lib\knowndrives.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\nvmecmds.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\scsiata.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\scsicmds.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\scsinvme.cpp" />
+    <ClCompile Include="third_party\smartmontools\lib\utility.cpp" />
+    <ClCompile Include="$(SmartPatched)\lib\os_win32.cpp">
+      <DisableSpecificWarnings>4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <ClCompile Include="third_party\smartmontools\lib\os_win32\wmiquery.cpp">
+      <DisableSpecificWarnings>4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="PrepareSmartmon" BeforeTargets="PrepareForBuild">
+    <Exec Command="python &quot;$(SmartDir)prepare.py&quot; &quot;$(SmartPatched)&quot;" />
+    <ItemGroup>
+      <FileWrites Include="$(SmartPatched)\lib\*.cpp;$(SmartPatched)\include\smartmon\*.h;$(SmartPatched)\drivedb\*.h" />
+    </ItemGroup>
+  </Target>
+</Project>

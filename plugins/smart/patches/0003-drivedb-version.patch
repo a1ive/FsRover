@@ -1,0 +1,12 @@
+diff --git a/drivedb/drivedb.h b/drivedb/drivedb.h
+--- a/drivedb/drivedb.h
++++ b/drivedb/drivedb.h
+@@ -68,7 +68,7 @@
+ /*
+ const drive_settings builtin_knowndrives[] = {
+  */
+-  { "VERSION: 8.0",
++  { "VERSION: 8.0/6381 2026-12-21 18:24:49 +0000 2c2bd31b8380",
+     "-", "-",
+     "Version information",
+     ""

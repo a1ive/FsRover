@@ -137,6 +137,46 @@ BEGIN
 	IDS_IMAGE_NO_D2D	"Direct2D недоступен в этой системе."
 	IDS_MENU_FILE		"&Файл"
 	IDS_MENU_SELECTION	"&Выделение"
+	IDS_PLUGINS	"Плагины"
+	IDS_OPEN_WITH	"Открыть с помощью"
+	IDS_BITMAP_TRUST	"Открыть файл выбранным модулем в ограниченном процессе?"
+	IDS_BITMAP_FIT	"Вся страница"
+	IDS_BITMAP_WIDTH	"По ширине"
+	IDS_BITMAP_LIMIT	"Превышено ограничение просмотра."
+	IDS_BITMAP_BAD	"Файл повреждён."
+	IDS_WEB_TRUST	"WebView2 может оставить данные на диске. Открывайте только доверенные неконфиденциальные файлы. Продолжить?"
+	IDS_WEB_LIMIT	"PDF превышает лимит 16 МиБ. Используйте HEX или извлеките файл вручную."
+	IDS_SHELL_PREVIEW	"Просмотр в системе"
+	IDS_SHELL_ENABLE	"Включить системный просмотр для этого сеанса"
+	IDS_SHELL_TRUST	"Используйте только доверенные обработчики и несекретные файлы. Возможны кэширование и доступ к сети. Передать поток только для чтения?"
+	IDS_SHELL_NONE	"Нет связанного обработчика просмотра."
+	IDS_SHELL_MOUNT	"Через подключённый диск"
+	IDS_SHELL_EXPOSE	"Обработчику нужен путь. Он сможет читать другие файлы на этом диске только для чтения и кэшировать данные."
+	IDS_SHELL_BUSY	"Ожидание освобождения диска окном просмотра."
+	IDS_SHELL_MISMATCH	"Не удалось проверить путь к файлу. Проверьте подключение диска или используйте HEX."
+	IDS_SHELL_FILE	"Нужен путь к файлу. Подходящий диск только для чтения не найден. Используйте HEX или извлеките файл."
+	IDS_SHELL_DENIED	"Отказано в доступе или регистрация обработчика ненадёжна."
+	IDS_SHELL_GONE	"Источник недоступен. Просмотр остановлен."
+	IDS_SHELL_TIMEOUT	"Обработчик не отвечает. Просмотр остановлен."
+	IDS_SHELL_UNKNOWN	"Издатель не проверен"
+	IDS_DIAG_BUSY	"Устройство занято. Повторите попытку позже."
+	IDS_DIAG_GONE	"Устройство изменилось или недоступно. Обновите дерево и снова выберите диск."
+	IDS_DIAGNOSE	"Диагностика"
+	IDS_DIAG_TRUST	"Разрешить этому плагину прямой доступ к физическим дискам в этом сеансе?"
+	IDS_DIAG_UNSUPPORTED	"Устройство не поддерживается"
+	IDS_INSPECT	"Проверить"
+	IDS_REPORT_VALUE	"Значение"
+	IDS_REPORT_WARN	"Предупреждение"
+	IDS_REPORT_ERROR	"Ошибка"
+	IDS_REPORT_JSON	"Экспорт JSON"
+	IDS_REPORT_UNSUPPORTED	"Неподдерживаемый формат"
+	IDS_PLUGIN_ENABLED	"Включён"
+	IDS_PLUGIN_VERSION	"Версия"
+	IDS_PLUGIN_SESSION	"Отмеченные плагины включены только на время этого сеанса."
+	IDS_PLUGIN_EMPTY	"Плагины не найдены."
+	IDS_PLUGIN_LOCATION	"Для работы с плагинами запустите FsRover с локального диска вне временной папки."
+	IDS_PLUGIN_ADMIN	"В режиме администратора разрешены только плагины из этой сборки, прошедшие проверку SHA-256."
+	IDS_PLUGIN_TRUST	"Включайте только доверенные плагины. Анализаторы файлов работают в процессе с ограниченными правами. Инструменты для устройств используют ваши права."
 	IDS_MENU_SETTINGS	"&Настройки"
 	IDS_MENU_FS_ENCODING	"&Кодировка имён файлов"
 	IDS_MENU_DOKAN		"&Подключение"
@@ -212,7 +252,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"Не удалось запустить рабочий поток ядра."
 	IDS_BACKEND_STOP_FAILED	"Рабочий поток ядра не завершился корректно."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"Для Dokan требуются права администратора"
+	IDS_DOKAN_NEED_ADMIN	"Для установки Dokan требуются права администратора"
 	IDS_DOKAN_WOW64		"Для установки Dokan нужна 64-разрядная версия FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"Механизм: %s"
@@ -221,7 +261,7 @@ BEGIN
 	IDS_MD_TITLE		"Просмотр Markdown"
 	IDS_MD_ASK_LINK		"Открыть эту ссылку в браузере?"
 	IDS_FMT_MD_TRUNC	"Показаны только первые %s из %s."
-	IDS_CMDLINE_USAGE	"Использование: FsRover.exe [параметры]\n\n  -m, --minimize\t\tЗапуск в свёрнутом виде.\n  -f, --file=FILE\t\tПодключить FILE как виртуальный диск.\n  -d, --file-dec=FILE\t\tТо же, с распаковкой образа на лету.\n  -n, --no-times\t\tНе сохранять метки времени.\n  -c, --fs-encoding=ENC\tКодировка имён файлов: UTF-8, GBK, Big5, Shift-JIS или EUC-KR.\n      --efivars\t\tПоказать переменные UEFI как (efivars) (только администратор).\n  -h, --help\t\tПоказать эту справку."
+	IDS_CMDLINE_USAGE	"Использование: FsRover.exe [параметры]\n\n  -m, --minimize\t\tЗапуск в свёрнутом виде.\n  -f, --file=FILE\t\tПодключить FILE как виртуальный диск.\n  -d, --file-dec=FILE\t\tТо же, с распаковкой образа на лету.\n  -n, --no-times\t\tНе сохранять метки времени.\n  -c, --fs-encoding=ENC\tКодировка имён файлов: UTF-8, GBK, Big5, Shift-JIS или EUC-KR.\n      --no-plugins\tПропустить внешние плагины.\n      --efivars\t\tПоказать переменные UEFI как (efivars) (только администратор).\n  -h, --help\t\tПоказать эту справку."
 	IDS_FMT_CMDLINE_ARG	"Неожиданный аргумент -- '%s'"
 	IDS_MENU_HELPDOC	"Справочный &документ"
 	IDS_MENU_VERACRYPT	"Разблокировать как VeraCrypt"
@@ -342,7 +382,7 @@ END
 
 // File properties: libmagic description on top, hash calculator below
 // (layout borrowed from FileXRay's property page).
-IDD_PROPS DIALOGEX 0, 0, 227, 257
+IDD_PROPS DIALOGEX 0, 0, 227, 277
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Свойства"
 FONT 9, "Segoe UI"
@@ -366,4 +406,5 @@ BEGIN
 	CONTROL		"", IDC_PROPS_PROGRESS, "msctls_progress32", WS_BORDER, 17, 143, 197, 10
 	LTEXT		"Готово.", IDC_PROPS_STATUS, 17, 157, 197, 8
 	EDITTEXT	IDC_PROPS_RESULT, 17, 169, 197, 74, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+	PUSHBUTTON	"", IDC_PROPS_INSPECT, 7, 255, 213, 15
 END

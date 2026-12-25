@@ -137,6 +137,46 @@ BEGIN
 	IDS_IMAGE_NO_D2D	"Direct2D n'est pas disponible sur ce système."
 	IDS_MENU_FILE		"&Fichier"
 	IDS_MENU_SELECTION	"&Sélection"
+	IDS_PLUGINS	"Extensions"
+	IDS_OPEN_WITH	"Ouvrir avec"
+	IDS_BITMAP_TRUST	"Afficher ce fichier avec le module sélectionné dans un processus restreint ?"
+	IDS_BITMAP_FIT	"Page entière"
+	IDS_BITMAP_WIDTH	"Pleine largeur"
+	IDS_BITMAP_LIMIT	"Limite d’aperçu dépassée."
+	IDS_BITMAP_BAD	"Le fichier est endommagé."
+	IDS_WEB_TRUST	"WebView2 peut laisser des données sur le disque. Réserver aux fichiers fiables et non sensibles. Continuer ?"
+	IDS_WEB_LIMIT	"Ce PDF dépasse 16 Mio. Utilisez HEX ou extrayez-le manuellement."
+	IDS_SHELL_PREVIEW	"Aperçu système"
+	IDS_SHELL_ENABLE	"Activer l’aperçu système pour cette session"
+	IDS_SHELL_TRUST	"Le gestionnaire peut mettre les données en cache ou accéder au réseau. Confiez uniquement des fichiers non sensibles à un gestionnaire fiable. Envoyer le flux en lecture seule ?"
+	IDS_SHELL_NONE	"Aucun gestionnaire d’aperçu associé."
+	IDS_SHELL_MOUNT	"Utiliser le lecteur monté"
+	IDS_SHELL_EXPOSE	"Le gestionnaire exige un chemin. Il peut lire d’autres fichiers sur ce lecteur en lecture seule et conserver des données en cache."
+	IDS_SHELL_BUSY	"En attente de la libération du lecteur par l’aperçu."
+	IDS_SHELL_MISMATCH	"Chemin du fichier non vérifié. Vérifiez le montage ou utilisez HEX."
+	IDS_SHELL_FILE	"Ce gestionnaire exige un chemin. Aucun lecteur en lecture seule ne correspond. Utilisez HEX ou extrayez le fichier."
+	IDS_SHELL_DENIED	"Accès refusé ou inscription du gestionnaire non fiable."
+	IDS_SHELL_GONE	"Source indisponible. Aperçu arrêté."
+	IDS_SHELL_TIMEOUT	"Le gestionnaire ne répond pas. Aperçu arrêté."
+	IDS_SHELL_UNKNOWN	"Éditeur non vérifié"
+	IDS_DIAG_BUSY	"Périphérique occupé. Réessayez plus tard."
+	IDS_DIAG_GONE	"Périphérique modifié ou indisponible. Actualisez l’arborescence et sélectionnez à nouveau le disque."
+	IDS_DIAGNOSE	"Diagnostic"
+	IDS_DIAG_TRUST	"Autoriser ce module à accéder directement aux disques physiques pour cette session ?"
+	IDS_DIAG_UNSUPPORTED	"Périphérique non pris en charge"
+	IDS_INSPECT	"Inspecter"
+	IDS_REPORT_VALUE	"Valeur"
+	IDS_REPORT_WARN	"Avertissement"
+	IDS_REPORT_ERROR	"Erreur"
+	IDS_REPORT_JSON	"Exporter en JSON"
+	IDS_REPORT_UNSUPPORTED	"Format non pris en charge"
+	IDS_PLUGIN_ENABLED	"Activé"
+	IDS_PLUGIN_VERSION	"Version"
+	IDS_PLUGIN_SESSION	"Les modules cochés sont activés uniquement pour cette session."
+	IDS_PLUGIN_EMPTY	"Aucun module trouvé."
+	IDS_PLUGIN_LOCATION	"Pour utiliser les extensions, lancez FsRover depuis un disque fixe local hors du dossier temporaire."
+	IDS_PLUGIN_ADMIN	"En mode administrateur, seuls les modules fournis avec cette version et validés par SHA-256 sont autorisés."
+	IDS_PLUGIN_TRUST	"Activez uniquement les extensions fiables. Les analyseurs de fichiers utilisent un processus restreint. Les outils de périphérique disposent de vos droits."
 	IDS_MENU_SETTINGS	"&Paramètres"
 	IDS_MENU_FS_ENCODING	"&Encodage des noms de fichiers"
 	IDS_MENU_DOKAN		"&Montage"
@@ -212,7 +252,7 @@ BEGIN
 	IDS_BACKEND_START_FAILED	"Impossible de démarrer le processus du moteur."
 	IDS_BACKEND_STOP_FAILED	"Le processus du moteur ne s'est pas arrêté correctement."
 #if FSROVER_EMBED_DOKAN
-	IDS_DOKAN_NEED_ADMIN	"Dokan nécessite des droits d'administrateur"
+	IDS_DOKAN_NEED_ADMIN	"L’installation de Dokan nécessite des droits d’administrateur"
 	IDS_DOKAN_WOW64		"L'installation de Dokan nécessite la version 64 bits de FsRover"
 #endif
 	IDS_FMT_MOUNT_BACKEND	"Moteur : %s"
@@ -221,7 +261,7 @@ BEGIN
 	IDS_MD_TITLE		"Aperçu Markdown"
 	IDS_MD_ASK_LINK		"Ouvrir ce lien dans votre navigateur ?"
 	IDS_FMT_MD_TRUNC	"Seuls les premiers %s sur %s sont affichés."
-	IDS_CMDLINE_USAGE	"Utilisation : FsRover.exe [options]\n\n  -m, --minimize\t\tDémarrer réduit.\n  -f, --file=FILE\t\tMonter FILE comme disque virtuel.\n  -d, --file-dec=FILE\t\tIdem, en décompressant l'image à la volée.\n  -n, --no-times\t\tNe pas conserver les horodatages.\n  -c, --fs-encoding=ENC\tEncodage des noms de fichiers : UTF-8, GBK, Big5, Shift-JIS ou EUC-KR.\n      --efivars\t\tAfficher les variables UEFI comme (efivars) (administrateur uniquement).\n  -h, --help\t\tAfficher ce message."
+	IDS_CMDLINE_USAGE	"Utilisation : FsRover.exe [options]\n\n  -m, --minimize\t\tDémarrer réduit.\n  -f, --file=FILE\t\tMonter FILE comme disque virtuel.\n  -d, --file-dec=FILE\t\tIdem, en décompressant l'image à la volée.\n  -n, --no-times\t\tNe pas conserver les horodatages.\n  -c, --fs-encoding=ENC\tEncodage des noms de fichiers : UTF-8, GBK, Big5, Shift-JIS ou EUC-KR.\n      --no-plugins\tIgnorer les extensions externes.\n      --efivars\t\tAfficher les variables UEFI comme (efivars) (administrateur uniquement).\n  -h, --help\t\tAfficher ce message."
 	IDS_FMT_CMDLINE_ARG	"Argument inattendu -- '%s'"
 	IDS_MENU_HELPDOC	"&Documentation"
 	IDS_MENU_VERACRYPT	"Déverrouiller en tant que VeraCrypt"
@@ -342,7 +382,7 @@ END
 
 // File properties: libmagic description on top, hash calculator below
 // (layout borrowed from FileXRay's property page).
-IDD_PROPS DIALOGEX 0, 0, 227, 257
+IDD_PROPS DIALOGEX 0, 0, 227, 277
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Propriétés"
 FONT 9, "Segoe UI"
@@ -366,4 +406,5 @@ BEGIN
 	CONTROL		"", IDC_PROPS_PROGRESS, "msctls_progress32", WS_BORDER, 17, 143, 197, 10
 	LTEXT		"Prêt.", IDC_PROPS_STATUS, 17, 157, 197, 8
 	EDITTEXT	IDC_PROPS_RESULT, 17, 169, 197, 74, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+	PUSHBUTTON	"", IDC_PROPS_INSPECT, 7, 255, 213, 15
 END

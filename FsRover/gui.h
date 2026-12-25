@@ -94,6 +94,7 @@ struct cmdline_options
 	   process cannot read, and a session about someone's own image
 	   file has no use for them.  */
 	bool no_windisk = false;
+	bool no_plugins = false;
 	/* --efivars: show the UEFI variables as (efivars) from the start.
 	   Off unless asked for, every time; see mainmenu.cpp.  */
 	bool efivars = false;
@@ -161,6 +162,13 @@ void show_lost_scan (const backend_diskent &d);
 void lost_scan_done (backend_result *res);
 void lost_add_done (backend_result *res);
 
+namespace mainwnd
+{
+bool inspectors_enabled ();
+/* True requests application exit after the properties dialog unwinds. */
+bool inspect_property (HWND owner, const std::string &path, UINT64 source);
+}
+
 /* propsdlg.cpp */
 void show_props (const std::string &path);
 void props_on_type (backend_result *res);
@@ -192,7 +200,12 @@ void prompt_plainmount (const std::string &devname);
 void plainmount_done (backend_result *res);
 
 /* hexview.cpp */
-void show_hex (const std::string &path, const std::wstring &title = {}, UINT64 known_size = BACKEND_SIZE_UNKNOWN);
+struct hex_range
+{
+	UINT64 offset = 0, length = 0, source = 0;
+};
+void show_hex (const std::string &path, const std::wstring &title = {},
+	UINT64 known_size = BACKEND_SIZE_UNKNOWN, HWND owner = nullptr, hex_range range = {});
 void hex_on_chunk (backend_result *res);
 
 /* textview.cpp */
@@ -201,6 +214,8 @@ void text_on_chunk (backend_result *res);
 
 /* imageview.cpp */
 bool is_image_name (const std::string &name);
+struct ID2D1Factory;
+ID2D1Factory *image_factory ();
 void show_image (const std::string &path);
 void img_on_chunk (backend_result *res);
 

@@ -1702,7 +1702,7 @@ host.
 | Backend | Integration | Required permission |
 | --- | --- | --- |
 | WinFsp | WinFsp-FUSE 2.8 ABI | None |
-| Dokan | Dokany API 231 | Administrator (elevated) |
+| Dokan | Dokany API 231 | Current session with a compatible installed driver. Installation requires elevation. |
 
 ### Behaviour of a mounted volume
 
@@ -1746,13 +1746,81 @@ host.
 
 ## 7. S.M.A.R.T.
 
-**View S.M.A.R.T.** on a physical disk (`hd0`, `hd1`, …) in the tree opens the
-drive's own health report: status and temperature, identity and transfer mode,
-the counters the drive keeps, and every S.M.A.R.T. attribute it exposes with the
-values behind it. **Refresh** re-reads the drive; **HEX** shows raw values in
-hexadecimal.
+The **Diagnostics → SMART** plugin reads the selected physical disk.
+The separate **View S.M.A.R.T.** command opens the legacy viewer, which
+scans drives on first use. Both commands are available from the context
+menu of a whole physical disk (`hd0`, `hd1`, …) when their requirements are met.
 
-### Requirements
+### Experimental Diagnostics menu
+
+Standard Windows builds include a separate **Diagnostics → SMART** plugin.
+It works without libcdi and starts disabled. In an elevated session, open **Settings →
+Plugins**, check SMART and confirm both the plugin and direct disk access.
+Both approvals expire when the program closes. The host checks the bundled
+package against this build. Image-only sessions and `--no-plugins` disable
+this command.
+
+Right-click a whole physical disk in the tree. The host checks its identity
+before and after each request. **Refresh** is unavailable while a request
+is running. A failed refresh can leave the last successful report and its
+timestamp visible. If the device changes, refresh the tree and select it
+again. Closing a pending report requests cancellation and waits for the
+current call to return.
+
+- **ATA/SATA** shows the drive's SMART return status separately from
+  individual attribute thresholds. Blank thresholds are unavailable. The
+  **Decoded** column uses the built-in drive database. Some attributes have
+  vendor-specific units. Disabled SMART stays disabled.
+  On a confirmed rotating disk, check **HDD caution** even if **Drive status**
+  says **Passed**. A nonzero low 16-bit count for reallocated (05), pending
+  (C5) or offline uncorrectable (C6) sectors raises a separate warning.
+  An all-FF first four bytes is ignored. A normalized threshold failure
+  keeps its own status. The table uses decimal IDs 5, 197 and 198.
+- **NVMe** shows the controller health log, including critical warnings,
+  available spare, percentage used and full-width counters. The composite
+  temperature and up to eight numbered sensors show raw kelvin and °C.
+  Missing sensors are skipped. Warning and critical temperature times are
+  in minutes. Thermal management shows transitions and seconds at each
+  level. A zero counter alone does not establish feature support.
+  Capacity refers to the selected disk. A data unit represents 512,000
+  bytes, rounded up. Read and write totals in GiB are rounded to two
+  decimals. Percentage used is a wear estimate, not health remaining.
+- **SCSI/SAS** shows the supported exception, temperature and error pages.
+  Hardware coverage for this path is still pending.
+
+**Estimated life remaining (%)** is an endurance estimate, not a prediction
+of time to failure. Check **Life estimate source** for the selected ATA
+attribute or NVMe calculation. Values at or below 10% are highlighted.
+Unrecognized ATA layouts do not produce an estimate.
+
+In counter tables, **HEX** switches the displayed numeric column without
+querying the disk. The bytes column retains protocol order. Exported JSON
+includes both numeric columns and may include the drive serial number.
+Check it before sharing. USB bridges, RAID and virtual disks are excluded.
+SCSI/SAS requires matching device and adapter bus types. If access is
+revoked or the selected disk changes, the report closes. A blocked
+driver call must return before the plugin can finish closing. FsRover
+does not request elevation or launch the legacy viewer on failure.
+
+### Optional SSD Flash ID
+
+Experimental builds can include **SSD Flash ID**. Enable it separately
+in **Settings → Plugins** and approve direct access for this session.
+Choose **Diagnostics → SSD Flash ID** on a whole physical disk. Only that
+command and its own **Refresh** request standard Identify. SMART does
+not start it. No vendor commands or fallback scans are used.
+
+Only direct SATA and NVMe SSDs with a verified native driver qualify.
+NVMe Identify provides controller clues only. No SATA model and firmware
+pair has a confirmed embedded ID layout yet. An unsupported result
+means the plugin could not establish a NAND ID.
+
+Diagnostics on the same disk or NVMe controller can return **Device busy**.
+The legacy viewer’s first scan conflicts with all direct diagnostics.
+After cancelling, wait for the active call to return before retrying.
+This coordination applies only within this instance of FsRover.
+
+### Legacy SMART viewer requirements
 
 - **libcdi**, a DLL build of
   [CrystalDiskInfo](https://github.com/hiyohiyo/CrystalDiskInfo), next to
@@ -1760,11 +1828,12 @@ hexadecimal.
   (ARM64). Download it from [NWinfo Releases](https://github.com/a1ive/nwinfo/releases).
 - **Administrator rights**, as for any raw drive access.
 
-### Notes
+### Legacy SMART viewer notes
 
-- The first view scans every drive in the machine and takes a few seconds; the
-  result is kept for the rest of the session, so later views and other drives
-  open immediately.
+- **Refresh** queries the selected drive again. **HEX** shows raw values
+  in hexadecimal. The initial scan can take several seconds. Its results
+  are cached for this session. The library may try to enable SMART after
+  a failed read. Use the plugin for a read-only query of one direct disk.
 - ATA, SATA, NVMe and many USB bridges are read, along with Intel VROC, LSI
   MegaRAID and CSMI RAID members. What each attribute means is the vendor's
   business.
@@ -1802,6 +1871,263 @@ Standard Windows conventions apply everywhere else: <kbd>F10</kbd> or
 context-menu key opens the right-click menu for the current selection, and
 <kbd>Esc</kbd> closes the viewer and property dialogs.
 
+### Font Viewer
+
+Right-click a TTF, OTF, TTC or OTC file in an image or archive.
+
+- On Windows, enable **Font** under **Settings → Plugins** for this session.
+  Choose **Open with → Font Viewer** and confirm the preview.
+- On Linux x64, choose **Preview… → Font Viewer** in GtkRover. If the file
+  has a different extension or none, choosing **Preview…** checks its first
+  four bytes for a supported font signature. The menu can therefore be
+  enabled for other files too. Selecting the bundled plugin authorizes this
+  preview. Close the preview before detaching its image. The menu requires
+  a build with the Font plugin.
+
+You can also open files in nested images backed by
+an image file. Physical and decrypted devices are excluded. This viewer
+works without WebView2 and does not install fonts.
+
+The first pages show one specimen per face. The remaining pages show
+128 glyphs each, ordered by glyph ID (G). A U+ label gives the first
+mapped Unicode character when available. Missing characters are skipped.
+Symbol fonts can show glyphs without Unicode labels. Samples use the font's
+own outlines without complex shaping, system fallback or color layers.
+Variable fonts use their default instance. Some names outside the built-in
+label alphabet appear as question marks.
+
+Use Page Up, Page Down, Home and End, or enter a page number and press
+Enter. Drag to pan, scroll with the wheel and hold Ctrl while scrolling to
+zoom. Fit the page or its width, or choose 100% for the display DPI.
+**Copy** or Ctrl+C copies the entire page at the current resolution to
+the system clipboard. Zoom out if the 32 MiB image limit disables copying.
+
+The restricted parser reads the whole file into memory. The limits are
+128 MiB per file and 64 faces per collection. All faces must have scalable
+outlines. WOFF, WOFF2 and bitmap-only fonts are unsupported.
+
+### Web Viewer plugins
+
+The Windows GUI supports the frozen plugin ABI 1.2. Web Viewer packages
+require ABI 1.1 or later.
+The x64 build includes **PDF** in `plugins\pdf`. Enable it for this session
+under **Settings → Plugins**. Right-click one file in an image or archive,
+choose **Open with → PDF Viewer** and confirm it is trusted and non-sensitive.
+Use the reader toolbar to change pages, zoom, rotate or search. You can
+select text on pages with a text layer. For password-protected documents,
+enter the password in the reader. Press Esc or close the window to finish.
+
+PDF preview requires a file of known length up to 16 MiB, starting with
+a PDF version header. The reader may load the whole file before displaying
+the first page. Complex pages can use much more memory than their file size.
+For larger files, use **View hex** or extract the file manually.
+
+All Windows builds include **EPUB** in `plugins\epub`. Enable it in
+**Settings → Plugins**, then right-click a trusted, non-sensitive book and
+choose **Open with → EPUB Viewer**. Pick a chapter from the generated
+contents list. Scroll to read, follow a link in the text, or use **Previous**,
+**Contents** and **Next** at the top and bottom of each chapter.
+
+The list follows the book’s spine, including auxiliary pages such as the
+cover. It uses chapter labels from EPUB 3 navigation when available and
+file names otherwise. Static XHTML, CSS, common raster images and embedded
+fonts are supported. Some formatting and interactive content may be omitted.
+Scripts, remote resources, DRM, obfuscated fonts and ZIP64 are unsupported.
+The plugin reads the archive directly and keeps a bounded in-memory cache.
+
+Books are limited to 256 MiB on input, 4,095 ZIP entries and 128 MiB of
+declared uncompressed data. Each entry is limited to 16 MiB and a 200:1
+expansion ratio. Chapters are limited to 4 MiB of source XHTML. Repeated
+navigation after cache eviction can reach the 256 MiB session decoding
+limit. Reopen the book to start a new session.
+
+The host requires a compatible Microsoft Edge WebView2 Evergreen Runtime.
+FsRover does not install it. If the Runtime is missing, each Web Viewer entry
+is disabled. Web preview is unavailable with `--no-plugins` or on physical
+and decrypted devices. When running as administrator, only the bundled
+viewers verified against this build are eligible. Prefer an ordinary
+session for reading documents. System preview remains disabled when
+running as administrator.
+
+The host serves read-only resources from the image. It disables scripts,
+downloads, external navigation and permission requests. Each preview uses
+a separate InPrivate browser profile. The host attempts cleanup after
+browser exit and retries stale profiles on subsequent previews. Browser
+data may persist on disk. Native providers run with your account's access.
+
+### System preview
+
+1. Run FsRover without elevation from a fixed local drive outside the
+   temporary folder. In **Settings → Plugins** check **Enable system preview
+   for this session**. This works without any Rover plugin DLLs. It starts
+   off each time and is unavailable with `--no-plugins`.
+2. Right-click one file in an image or archive and choose **System preview**.
+   Check the selected handler, class ID, registered program and publisher
+   before confirming. The publisher check uses locally available signature
+   information. For RTF, select **Windows RTF Previewer** from the list if
+   Word is the default. This leaves your Windows file associations unchanged.
+3. If the handler accepts only a file path, **Preview via mounted drive**
+   becomes available when FsRover can verify the file on a read-only drive
+   mounted by this instance. Check the backend and drive letter before
+   approving. This exposes the mounted namespace to the handler, including
+   other files on that drive. Cancel if you want to share only a stream.
+4. Close the preview window to return to the list. You can also cancel from
+   the handler dialog. If a handler stops responding, FsRover revokes the
+   stream. A blocked system process may take longer to close.
+
+Use only trusted handlers and non-sensitive documents. A Windows handler
+runs out of process and may cache data or use the network. Physical disks
+and decrypted volumes are excluded. FsRover checks the machine registration
+and rejects per-user class overrides.
+
+FsRover tries a read-only stream first. It never switches to a path after a
+stream error. For some Office and PDF handlers, you may first need to
+right-click the image or partition in the tree and choose **Mount to drive
+letter**. System preview never mounts a drive, requests elevation or extracts
+a temporary copy. Links, ambiguous names, paths of 260 or more characters
+and stale mounts are ineligible. If the mapping cannot be verified, use
+**View hex**, **View text**, or extract manually.
+
+Unmounting closes the preview and waits for the handler to release the file.
+A stalled handler can delay unmounting and exit. After a device removal or
+a filename encoding change, remount the volume before using path preview.
+
+### Inspector plugins
+
+In GtkRover, right-click one file, choose **Inspect…**, then select a bundled
+handler. The window shows groups, fields and tables. File ranges are byte
+offsets and lengths in the selected logical file. Cancel the scan in the
+status bar. Changing the selection discards pending results. Start with
+`--no-plugins` to disable inspection, plugin previews and diagnostics.
+
+CliRover and LinuxRover accept `--inspect org.fsrover.entropy/file '(img0)/file'`
+after the image options. Other file handlers are `org.fsrover.pe/image`,
+`org.fsrover.pe/directories`, `org.fsrover.exif/metadata`, `org.fsrover.cert/x509`,
+`org.fsrover.cert/pkcs7` and `org.fsrover.cert/authenticode`. Add `--json` for
+typed records. Failures return a nonzero exit code and diagnostics on stderr.
+Use a shell that passes the path as one argument.
+
+These three frontends load only the requested build-matched package. A device
+query also needs an eligible whole disk, administrator or root privileges
+and separate approval for the selected package. In GtkRover, choose a plugin
+under **Diagnostics…** on that disk to approve one query. Access granted for
+browsing does not grant plugin access. Font, Web and Shell previews remain Windows
+GUI features.
+
+#### Windows GUI
+
+The Windows GUI can run a native Inspector against one file, including a file
+inside a virtual disk or archive. Plugins are disabled by default.
+To build a plugin, see the C example and manifest schema 1 in the separate
+`FsRover-Plugin-SDK-1.2.zip`. Run without elevation to try local file
+plugins. For web previews, see Web Viewer plugins above.
+
+**Entropy Inspector** ships in `plugins\entropy`. To use it, skip to step 2.
+Select **Inspect → Entropy Inspector** to scan all logical bytes of the
+selected file. For an archive member, this measures its extracted content
+without writing it to a temporary file. The dialog shows bytes read and
+Shannon entropy in bits per byte. A single repeated byte gives 0, a uniform
+distribution over all 256 byte values gives 8, and an empty file shows
+**No data**. High entropy alone cannot identify encryption or compression.
+A cancelled scan, read failure or size mismatch produces no complete report.
+
+**PE Inspector** ships in `plugins\pe`. Enable it in step 2. **PE Headers and
+Sections** shows PE32 or PE32+ header fields and a table of sections. **PE
+Data Directories** lists the directory entries, including unused slots.
+The certificate address is a file offset. Other addresses are relative
+virtual addresses (RVAs). A warning marks an invalid directory address or
+a non-printable section name. The plugin reads metadata without executing
+the file or following directory addresses.
+
+**Certificate Inspector** ships in `plugins\cert`. Enable it in step 2 and
+choose an entry under **Inspect**.
+
+- **X.509 Certificates** reads one DER certificate or multiple PEM certificate
+  blocks. Select a certificate to see its subject, issuer, serial number and UTC
+  dates. Other groups show public key details, extensions and fingerprints.
+  PEM links locate the original text. Other PEM blocks, including keys, are skipped.
+- **PKCS#7 and CMS** shows SignedData certificates, signer identifiers and
+  timestamps in binary or PEM containers, including detached signatures.
+- **PE Authenticode** reads embedded signatures from executable files, drivers
+  and EFI applications. It lists nested signatures and timestamp tokens separately.
+  A missing embedded table leaves catalog signing unknown.
+
+The report compares dates to the host clock. Issuer matches are suggestions.
+Signature values, claimed digests and timestamps are unverified. The inspector
+does not use system roots, contact certificate services, import keys or open
+PFX files. Files and PE certificate tables are limited to 16 MiB, individual
+certificates to 1 MiB. The PE limit applies only to the table.
+
+**EXIF Inspector** ships in `plugins\exif`. Enable it in step 2 and choose
+**Inspect → EXIF Inspector**. It reads JPEG APP1, classic TIFF, PNG eXIf and
+WebP EXIF. The overview lists available camera and exposure information,
+GPS coordinates in decimal degrees and links to the directories. Select
+**IFD0**, **Exif**, **GPS** or a thumbnail directory to see individual tags.
+**View hex** highlights the original value bytes, including an ASCII
+terminator when present. A directory pointer links to the pointer itself.
+
+The inspector keeps fractions and date strings as recorded. **(preview)**
+marks values longer than 256 bytes. For these, the report and JSON include
+only the first 256 bytes, while the file range covers the whole value.
+Private MakerNotes remain binary. Missing metadata and invalid structures
+produce different diagnostics. BigTIFF, HEIF and XMP-only metadata are
+outside this inspector’s scope. Check for GPS coordinates and device serial
+numbers before sharing an exported report.
+
+1. Place a trusted package in `plugins\<package>\` next to `FsRover.exe`.
+   Each package has a UTF-8 `plugin.json`, its matching DLL and any private DLL
+   dependencies. Use the same architecture as the running application.
+2. Restart FsRover and open **Settings → Plugins**. Check the name, ID,
+   version and location. Tick **Enabled** or press **Space** on the selected
+   row and confirm to enable the plugin for this session. Clear the checkbox
+   to disable it. A warning symbol replaces the checkbox when a plugin is
+   unavailable. Select that row to see the reason.
+3. Right-click a single file and choose **Inspect** and the handler. The
+   **Inspect** button in file properties opens the same menu. Opening
+   properties alone does not run a plugin. The dialog shows the report or
+   an error. **Cancel** requests a stop at the next checkpoint. A blocking
+   read may take time.
+4. Restart before updating or removing installed DLLs. Use `--no-plugins`
+   to skip discovery entirely.
+
+Select a group or table on the left and a row on the right. **Copy selected**
+copies that row with tab separators. **Export JSON** saves the complete report
+as UTF-8. Ranges show a decimal file offset and byte count. Use **View hex**
+or double-click a range to highlight those bytes in the selected file. The
+title gives the hexadecimal start and exclusive end plus the byte count.
+A section links to its raw data. A directory links to its 8-byte header entry.
+Empty ranges and files of unknown length have no active links. Removing a
+source invalidates open reports and their linked hex views.
+
+**Trust the entire package before enabling it.** Start FsRover from a fixed
+local drive outside the temporary folder. Each inspection, Web Viewer or Font Viewer
+session runs its parser in a separate Windows AppContainer without network
+capabilities. FsRover stages copies of the approved plugin DLLs for this
+session and supplies file bytes through a read-only stream. Windows may
+allow access to shared system files and the container's own storage.
+WebView2 maintains its own browser data. Only preview trusted, non-sensitive
+files. Device diagnostics still run with your account's privileges.
+
+FsRover ends the session after 10 seconds without a complete parser message
+or 15 minutes in a single call. Both timers pause while the host reads the
+source. You can cancel during a read, though a pending disk read must finish.
+A session can request up to 1 TiB of source data and send up to 8 million
+messages to the host. Exceeding either limit discards the report.
+
+If isolation setup or module loading fails, check the diagnostic for the
+failing operation and system error. You can continue browsing and retry.
+No plugin is needed for the built-in viewers.
+
+**Running as administrator** still requires you to enable each plugin for
+the session. Eligible packages are the bundled Entropy, PE, EXIF and Certificate
+Inspectors, EPUB Viewer, Font Viewer, SMART and, on x64, PDF Viewer. SMART also
+requires a separate approval for direct disk access.
+FsRover checks the SHA-256 hashes of `plugin.json` and the DLL against
+values built into this copy of `FsRover.exe`. Keep the original package
+directory names and do not add private DLLs. If verification fails, restore
+the complete package from the same release and restart FsRover. Run without
+elevation to use a trusted third-party plugin.
+
 ---
 
 ## 9. Command line
@@ -1817,6 +2143,7 @@ FsRover.exe [options]
 | `-d`, `--file-dec=FILE` | path | The same, but run the compression filters over the image first (a `.img.gz`, `.iso.xz`, …). |
 | `-n`, `--no-times` | — | Start with **Settings → Preserve Timestamps** turned off. |
 | `-c`, `--fs-encoding=ENCODING` | name | Select the byte-oriented file name encoding: `UTF-8`, `GBK`, `Big5`, `Shift-JIS`, or `EUC-KR`. |
+| `--no-plugins` | — | Skip plugin discovery and system preview. Built-in viewers remain available. |
 | `--efivars` | — | Show the [UEFI variables](#uefi-variables--efivarfs) as `(efivars)` from the start, without the confirmation the menu item asks for. Needs an elevated token. Long form only. |
 | `-h`, `--help` | — | Show the usage box and exit. |
 

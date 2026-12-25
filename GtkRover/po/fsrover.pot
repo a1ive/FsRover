@@ -1239,3 +1239,75 @@ msgstr ""
 #: window.cpp:2398
 msgid "Filter the names in this folder (Ctrl+F)"
 msgstr ""
+
+#: main.cpp
+msgid "Disable plugins"
+msgstr ""
+
+#: window.cpp
+msgid "Inspect…"
+msgstr ""
+
+#: window.cpp
+msgid "Diagnostics…"
+msgstr ""
+
+#: inspect.cpp
+msgid "Inspection failed"
+msgstr ""
+
+#: inspect.cpp
+msgid "No compatible bundled plugin is available."
+msgstr ""
+
+#: inspect.cpp
+msgid "Choosing a plugin grants it direct read access to this disk for one query."
+msgstr ""
+
+#: inspect.cpp
+msgid "Inspect"
+msgstr ""
+
+#: inspect.cpp
+msgid "Diagnostics"
+msgstr ""
+
+#: window.cpp
+msgid "Preview…"
+msgstr ""
+
+#: inspect.cpp
+msgid "Preview"
+msgstr ""
+
+#: inspect.cpp bitmapview.cpp
+msgid "Preview failed"
+msgstr ""
+
+#: bitmapview.cpp
+msgid "Previous page"
+msgstr ""
+
+#: bitmapview.cpp
+msgid "Page number"
+msgstr ""
+
+#: bitmapview.cpp
+msgid "Next page"
+msgstr ""
+
+#: bitmapview.cpp
+msgid "Copy page"
+msgstr ""
+
+#: bitmapview.cpp
+msgid "Fit page"
+msgstr ""
+
+#: bitmapview.cpp
+msgid "Fit width"
+msgstr ""
+
+#: bitmapview.cpp
+msgid "The preview process stopped unexpectedly."
+msgstr ""

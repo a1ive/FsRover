@@ -29,12 +29,16 @@ file (libmagic)          BSD-2-Clause             filetype/file/
 Dokany                   LGPL-3.0-or-later        FsRover/dokan/
 WinFsp-FUSE ABI          GPL-3.0 + FLOSS exc.     FsRover/winfsp_fuse.h
 libcdi                   MIT                      FsRover/libcdi/
+ssd-flash-id             MIT                      plugins/flashid/
+FreeType                 GPL-2.0-or-later, MIT    plugins/font/third_party/freetype/
+libsmartmon              GPL-2.0-or-later, BSD    plugins/smart/third_party/smartmontools/
 MD4C                     MIT                      FsRover/md4c/
 NanoSVG                  zlib                     FsRover/nanosvg/
 tiny-webp                BSD-3-Clause             FsRover/tiny-webp/
 stb_image                Public domain / MIT      FsRover/stb_image.h
 BLAKE2 (reference)       CC0-1.0                  FsRover/blake2/
 BLAKE3                   CC0-1.0 or Apache-2.0    FsRover/blake3/
+OpenSSL 3 libcrypto      Apache-2.0               Linux system library or AppImage
 Optparse                 Public domain            common/optparse.*
 7-Zip LZMA SDK           Public domain            grub/grub-core/lib/7z/
 Brotli                   MIT                      grub/grub-core/lib/brotli/
@@ -54,6 +58,7 @@ VirtualBox               GPL-3.0-only or CDDL-1.0 grub/grub-core/lib/vbox/
 TestDisk (derived)       GPL-2.0-or-later         grub/rover/lost*.c
 unRAR                    unRAR freeware license   grub/grub-core/lib/unrar/
 vgmstream (FSB data)     ISC-style                grub/grub-core/fs/fmod_vorbis.h
+WebView2LoaderStatic     BSD-3-Clause             Microsoft.Web.WebView2 1.0.3650.58 (NuGet)
 VC-LTL                   EPL-2.0                  (NuGet)
 YY-Thunks                MIT                      (NuGet)
 YY.NuGet.Import.Helper   MIT                      (NuGet)
@@ -72,6 +77,10 @@ sources where the upstream project provides one.
 Applies to:
 * libcdi
     Copyright (c) 2008-2023 hiyohiyo
+* ssd-flash-id 0.2.2 (decoder and optional SSD Flash ID plugin)
+    Copyright (c) 2026
+    Original by pseudolabel and Windows fork by DeSitterUniverse.
+    See plugins/flashid/LICENSE and plugins/flashid/README.rover.md.
 * MD4C
     Copyright © 2016-2024 Martin Mitáš
 * Brotli
@@ -189,6 +198,38 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
+Microsoft.Web.WebView2 1.0.3650.58 (static Loader, Windows GUI)
+<https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58>
+
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * The name of Microsoft Corporation, or the names of its contributors
+may not be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
 2.4 zlib License (NanoSVG)
 --------------------------
 
@@ -297,6 +338,18 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 
+2.8 OpenSSL 3 libcrypto (Linux)
+-------------------------------
+
+LinuxRover and GtkRover use libcrypto for SHA-256 verification of plugin
+packages. Certificate Inspector also uses it to decode X.509, PKCS#7 and
+CMS data and compute certificate fingerprints. Native builds link against
+the system library. The AppImage can include a copy with the distribution's
+libssl copyright file under usr/share/doc/. OpenSSL is distributed under
+the Apache License 2.0.
+<https://www.openssl.org/>.
+
+
 3. COPYLEFT COMPONENTS
 ----------------------
 
@@ -387,6 +440,61 @@ under the GNU General Public License, version 2 or (at your option) any
 later version; Rover uses it under GPL-3.0-or-later.  See
 <https://www.gnu.org/licenses/old-licenses/gpl-2.0.html> and
 <https://www.cgsecurity.org/wiki/TestDisk>.
+
+
+3.8 libsmartmon - SMART plugin
+------------------------------
+
+The SMART plugin statically links a subset of smartmontools from
+https://github.com/smartmontools/smartmontools at commit
+2c2bd31b83800e2a1f654c0d0c6324bf4ef4910c. Core sources are
+GPL-2.0-or-later. See plugins/smart/README.rover.md for the independent
+configuration, local patches and build instructions.
+
+Windows distributions containing this plugin include the following
+files under licenses/smartmontools/ alongside the main license:
+
+* COPYING and AUTHORS from smartmontools (COPYING and doc/AUTHORS).
+* BSD_LICENSE for sg_unaligned.h, Copyright (c) 2014-2018 Douglas Gilbert.
+  Retain the notice, conditions and disclaimer in binary distributions.
+* Linux-syscall-note for the Linux NVMe UAPI header used in Linux builds
+  (GPL-2.0 WITH Linux-syscall-note).
+
+
+3.9 FreeType - Font Viewer
+--------------------------
+
+The Windows and Linux Font Viewer plugin statically links selected FreeType 2.14.3 modules
+from https://github.com/freetype/freetype at commit
+0a0221a1347e2f1e07c395263540026e9a0aa7c7.
+Copyright (C) 1996-2026 David Turner, Robert Wilhelm, and Werner Lemberg.
+Rover uses the GPL-2.0-or-later option under GPL-3.0-or-later.
+See LICENSE.TXT and GPLv2.TXT under licenses/freetype on Windows or
+share/licenses/fsrover/freetype on Linux.
+
+Additional notice for src/base/fthash.c and include/freetype/internal/fthash.h
+
+Copyright 2000 Computing Research Labs, New Mexico State University
+Copyright 2001-2015
+  Francesco Zappa Nardelli
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+THE COMPUTING RESEARCH LAB OR NEW MEXICO STATE UNIVERSITY BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT
+OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 4. COMPONENTS WITH SPECIAL LICENSES

@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "../common/plugin/isolation.h"
 #include <windows.h>
 
 #include <algorithm>
@@ -33,6 +34,7 @@
 #include "../common/optparse.h"
 #include "extract.h"
 #include "../common/blocklist.h"
+#include "../common/plugin/inspect.h"
 #include "../common/lostpart.h"
 
 namespace
@@ -55,6 +57,8 @@ struct mount_options
 struct command_options
 {
 	std::vector<mount_options> mounts;
+	bool no_plugins = false;
+	plugins::inspection inspect;
 	bool list = false;
 	bool blocklist = false;
 	std::wstring blocklist_path;
@@ -92,6 +96,10 @@ enum
 	OPT_NO_TIMES,
 	OPT_FS_ENCODING,
 	OPT_EFIVARS,
+	OPT_NO_PLUGINS,
+	OPT_INSPECT,
+	OPT_JSON,
+	OPT_ALLOW_DEVICE,
 	OPT_HELP,
 };
 
@@ -113,6 +121,10 @@ const struct optparse_option OPTIONS[] =
 	{ L"fs-encoding", L'c', OPTPARSE_REQUIRED },
 	/* Long form only: it runs firmware code, see rover_efivars_enable. */
 	{ L"efivars", 0, OPTPARSE_NONE },
+	{ L"no-plugins", 0, OPTPARSE_NONE },
+	{ L"inspect", 0, OPTPARSE_REQUIRED },
+	{ L"json", 0, OPTPARSE_NONE },
+	{ L"allow-device", 0, OPTPARSE_REQUIRED },
 	{ L"help", L'h', OPTPARSE_NONE },
 	{ nullptr, 0, OPTPARSE_NONE },
 };
@@ -127,6 +139,10 @@ const char USAGE[] =
 	"  -w, --lost=DEV:OFFSET:SIZE[:REMAPS]\r\n"
 	"                        Mount SIZE bytes at byte OFFSET of device DEV\r\n"
 	"                         as (lostN), e.g. a --scan-lost window.\r\n"
+	"      --no-plugins         Disable plugin inspection.\r\n"
+	"      --inspect=ID/HANDLER PATH  Run a bundled report on one GRUB path or (hdN).\r\n"
+	"      --json               Emit a complete JSON report on success.\r\n"
+	"      --allow-device=ID    Allow direct disk access for this plugin only.\r\n"
 	"  -l, --list[=PATH]     List devices, a directory, or a file.\r\n"
 	"  -b, --blocklist=PATH  Enumerate metadata mappings as byte-based TSV.\r\n"
 	"  -s, --scan-lost=DEV   Search device DEV for lost partitions; results\r\n"
@@ -347,6 +363,33 @@ parse_options (int argc, wchar_t **argv, command_options *options,
 		case OPT_EFIVARS:
 			options->efivars = true;
 			break;
+		case OPT_NO_PLUGINS:
+			options->no_plugins = true;
+			break;
+		case OPT_INSPECT:
+			if (!options->inspect.handler.empty () || !parser.optarg[0])
+			{
+				*error = "empty or repeated inspection option";
+				return false;
+			}
+			options->inspect.handler = narrow (parser.optarg);
+			break;
+		case OPT_JSON:
+			if (options->inspect.json)
+			{
+				*error = "empty or repeated inspection option";
+				return false;
+			}
+			options->inspect.json = true;
+			break;
+		case OPT_ALLOW_DEVICE:
+			if (!options->inspect.approval.empty () || !parser.optarg[0])
+			{
+				*error = "empty or repeated inspection option";
+				return false;
+			}
+			options->inspect.approval = narrow (parser.optarg);
+			break;
 		case OPT_HELP:
 			*show_help = true;
 			return true;
@@ -357,6 +400,11 @@ parse_options (int argc, wchar_t **argv, command_options *options,
 	   option.  Accept the familiar separated form, "-l (hd0)/dir", as
 	   the one remaining positional argument too.  */
 	wchar_t *arg = optparse_arg (&parser);
+	if (!options->inspect.handler.empty () && arg)
+	{
+		options->inspect.path = narrow (arg);
+		arg = optparse_arg (&parser);
+	}
 	if (arg && options->list && options->list_path.empty ())
 	{
 		options->list_path = arg;
@@ -373,9 +421,9 @@ parse_options (int argc, wchar_t **argv, command_options *options,
 		return true;
 	}
 	if (int (options->list) + int (options->blocklist) + int (options->scan_lost)
-		+ int (!options->extracts.empty ()) > 1)
+		+ int (!options->extracts.empty ()) + int (!options->inspect.handler.empty ()) > 1)
 	{
-		*error = "--list, --blocklist, --scan-lost and --extract are mutually exclusive";
+		*error = "--list, --blocklist, --scan-lost, --inspect and --extract are mutually exclusive";
 		return false;
 	}
 	if (options->scan_lost_flags && !options->scan_lost)
@@ -393,9 +441,22 @@ parse_options (int argc, wchar_t **argv, command_options *options,
 		*error = "--output requires --extract";
 		return false;
 	}
-	if (!options->list && !options->blocklist && !options->scan_lost && options->extracts.empty ())
+	if (options->no_plugins && !options->inspect.handler.empty ())
 	{
-		*error = "no operation specified; use --list, --blocklist, --scan-lost or --extract";
+		*error = "--no-plugins excludes --inspect";
+		return false;
+	}
+	if (options->inspect.handler.empty ()
+		? options->inspect.json || !options->inspect.approval.empty ()
+		: options->inspect.path.empty () || (!options->inspect.approval.empty ()
+			&& (!options->mounts.empty () || options->efivars)))
+	{
+		*error = "--inspect requires one PATH. --json and --allow-device require --inspect. Direct access excludes mounts and --efivars";
+		return false;
+	}
+	if (options->inspect.handler.empty () && !options->list && !options->blocklist && !options->scan_lost && options->extracts.empty ())
+	{
+		*error = "no operation specified; use --list, --blocklist, --inspect, --scan-lost or --extract";
 		return false;
 	}
 	return true;
@@ -658,6 +719,9 @@ scan_progress (unsigned long long done, unsigned long long total)
 int
 wmain (int argc, wchar_t **argv)
 {
+	if (argc == 2 && !wcscmp (argv[1], L"--rover-parser"))
+		return plugins::parser_main ();
+
 	command_options options;
 	bool show_help;
 	std::string error;
@@ -729,7 +793,16 @@ wmain (int argc, wchar_t **argv)
 			img_seq++;
 	}
 
-	if (options.scan_lost)
+	if (!options.inspect.handler.empty ())
+	{
+		rp_job_impl job;
+		auto report = plugins::run_inspection (options.inspect, job);
+		if (!report.error.empty ())
+			result = report_error (report.error);
+		else if (!write_stream (STD_OUTPUT_HANDLE, report.format (options.inspect.json)))
+			result = report_error ("cannot write report");
+	}
+	else if (options.scan_lost)
 	{
 		if (!rover_lostpart::run (narrow (options.scan_lost_device), options.scan_lost_flags,
 			[] (const std::string &line) { return write_stream (STD_OUTPUT_HANDLE, line); },

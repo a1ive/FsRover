@@ -42,6 +42,7 @@
 #include <vector>
 
 #include "gui.h"
+#include "plugindevice.h"
 #include "resource.h"
 #include "strconv.h"
 
@@ -169,6 +170,7 @@ struct sm_attr
 	int status;
 };
 
+std::shared_ptr<plugins::disk_target> g_sm_target;
 HWND g_smart;	/* the viewer, null when closed */
 INT g_sm_disk = -1;	/* libcdi disk index the sheet is about */
 bool g_sm_hex;	/* HEX: raw values in hexadecimal, kept across views */
@@ -874,6 +876,22 @@ sm_init (HWND dlg)
 	sm_fill (list);
 }
 
+rp_status
+sm_refresh ()
+{
+	plugins::diagnostic access;
+	// No direct locator in legacy-only sessions or on unsupported buses.
+	if (!access.reserve (g_sm_target ? g_sm_target->number : 0, !g_sm_target))
+		return RP_E_BUSY;
+	if (g_sm_target)
+		if (auto status = plugins::bind_disk (access, *g_sm_target))
+			return status;
+	HCURSOR prev = SetCursor (LoadCursorW (nullptr, IDC_WAIT));
+	g_cdi.update (g_cdi_smart, g_sm_disk);
+	SetCursor (prev);
+	return g_sm_target ? plugins::verify_disk (*g_sm_target) : RP_OK;
+}
+
 INT_PTR CALLBACK
 smart_dlg_proc (HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -944,10 +962,14 @@ smart_dlg_proc (HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 		{
 		case IDC_SMART_REFRESH:
 		{
-			HCURSOR prev = SetCursor (LoadCursorW (nullptr, IDC_WAIT));
-
-			g_cdi.update (g_cdi_smart, g_sm_disk);
-			SetCursor (prev);
+			if (auto status = sm_refresh ())
+			{
+				msg_box (dlg, res_str (status == RP_E_BUSY ? IDS_DIAG_BUSY : IDS_DIAG_GONE).c_str (),
+					res_str (IDS_SM_TITLE).c_str (), MB_ICONWARNING | MB_OK);
+				if (status != RP_E_BUSY)
+					EndDialog (dlg, 0);
+				return TRUE;
+			}
 			sm_reload (dlg);
 			return TRUE;
 		}
@@ -978,26 +1000,32 @@ smart_dlg_proc (HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 	return FALSE;
 }
 
+rp_status
+sm_scan ()
+{
+	plugins::diagnostic scan;
+	if (!scan.reserve (0, true))
+		return RP_E_BUSY;
+	HCURSOR prev = SetCursor (LoadCursorW (nullptr, IDC_WAIT));
+	g_cdi_smart = g_cdi.create ();
+	if (g_cdi_smart)
+		g_cdi.init (g_cdi_smart, CDI_FLAG_DEFAULT);
+	SetCursor (prev);
+	return g_cdi_smart ? RP_OK : RP_E_UNSUPPORTED;
+}
+
 /* Bring libcdi up if it is not already, and find the drive D stands
    for.  The scan is what takes the seconds, so it happens once.  */
-bool
+rp_status
 sm_open (const backend_diskent &d)
 {
 	INT drive, count;
 
 	if (!cdi_load ())
-		return false;
+		return RP_E_UNSUPPORTED;
 	if (!g_cdi_smart)
-	{
-		HCURSOR prev = SetCursor (LoadCursorW (nullptr, IDC_WAIT));
-
-		g_cdi_smart = g_cdi.create ();
-		if (g_cdi_smart)
-			g_cdi.init (g_cdi_smart, CDI_FLAG_DEFAULT);
-		SetCursor (prev);
-	}
-	if (!g_cdi_smart)
-		return false;
+		if (auto status = sm_scan ())
+			return status;
 
 	/* "hdN" is \\.\PhysicalDriveN, which is what libcdi reports as the
 	   disk id -- its own indexes are in scan order.  */
@@ -1007,9 +1035,9 @@ sm_open (const backend_diskent &d)
 		if (g_cdi.get_int (g_cdi_smart, i, CDI_INT_DISK_ID) == drive)
 		{
 			g_sm_disk = i;
-			return true;
+			return RP_OK;
 		}
-	return false;
+	return RP_E_UNSUPPORTED;
 }
 
 } // namespace
@@ -1028,15 +1056,28 @@ smart_available (void)
 void
 show_smart (const backend_diskent &d)
 {
-	if (!sm_open (d))
+	if (auto status = sm_open (d))
 	{
 		modal_scope hold;
 
-		msg_box (g_main, res_str (IDS_SM_NO_DATA).c_str (),
+		msg_box (g_main, res_str (status == RP_E_BUSY ? IDS_DIAG_BUSY : IDS_SM_NO_DATA).c_str (),
 			res_str (IDS_SM_TITLE).c_str (), MB_ICONWARNING | MB_OK);
 		return;
 	}
 
+	g_sm_target = plugins::select_disk (d);
+	if (g_sm_target)
+	{
+		auto status = plugins::verify_disk (*g_sm_target);
+		if (status == RP_E_UNSUPPORTED)
+			g_sm_target.reset ();
+		else if (status)
+		{
+			g_sm_target.reset ();
+			msg_box (g_main, res_str (IDS_DIAG_GONE).c_str (), res_str (IDS_SM_TITLE).c_str (), MB_ICONWARNING | MB_OK);
+			return;
+		}
+	}
 	g_sm_dev = widen (d.name);
 	g_sm_size = format_size (d.size);
 	g_sm_caption = g_sm_dev + L" - " + res_str (IDS_SM_TITLE);
@@ -1046,6 +1087,7 @@ show_smart (const backend_diskent &d)
 		dialog_box (IDD_SMART, g_main, smart_dlg_proc, 0);
 	}
 	g_smart = nullptr;
+	g_sm_target.reset ();
 	g_sm_left.clear ();
 	g_sm_right.clear ();
 	g_sm_format.clear ();
